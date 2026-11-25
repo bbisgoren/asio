@@ -12,6 +12,47 @@ export interface TrackVisualMeta {
 }
 
 /**
+ * Generates an offline-ready SVG gradient artwork or wide banner as a data URI.
+ * Eliminates external `picsum.photos` network dependency in Demo Mode and fallbacks.
+ */
+export function createArtworkDataUri(
+  label: string,
+  c1: string,
+  c2: string,
+  accent: string,
+  wide = false
+): string {
+  const w = wide ? 1600 : 480;
+  const h = wide ? 900 : 480;
+  const safe = label
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
+    <defs>
+      <linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="${c1}"/>
+        <stop offset="100%" stop-color="${c2}"/>
+      </linearGradient>
+      <radialGradient id="r" cx="72%" cy="28%" r="60%">
+        <stop offset="0%" stop-color="${accent}" stop-opacity="0.55"/>
+        <stop offset="100%" stop-color="${c2}" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    <rect width="${w}" height="${h}" fill="url(#g)"/>
+    <rect width="${w}" height="${h}" fill="url(#r)"/>
+    <circle cx="${Math.round(w * 0.24)}" cy="${Math.round(h * 0.78)}" r="${Math.round(h * 0.42)}" fill="#ffffff" fill-opacity="0.05"/>
+    ${
+      wide
+        ? ''
+        : `<text x="40" y="428" fill="#ffffff" fill-opacity="0.86" font-family="Inter,Segoe UI,sans-serif" font-size="30" font-weight="700" letter-spacing="-0.03em">${safe}</text>`
+    }
+  </svg>`;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+}
+
+/**
  * Parses standard LRC format "[mm:ss.xx] Line text" into sorted SyncedLyricLine entries.
  */
 export function parseLrc(lrc: string): SyncedLyricLine[] {
@@ -49,69 +90,68 @@ export function findActiveLyricIndex(lines: SyncedLyricLine[], currentTimeMs: nu
   return active;
 }
 
+/**
+ * Royalty-free original sample lyrics used exclusively in Demo Mode.
+ * Live playback fetches real synchronized lyrics on demand from LRCLIB.
+ */
 export const DEMO_TRACK_VISUALS: Record<string, TrackVisualMeta> = {
-  'isrc:USUG11904206': {
+  'demo:neon-horizon': {
     bgColor: '#230645',
-    artistBannerUrl: 'https://picsum.photos/seed/asio-artist-weeknd/1600/900',
+    artistBannerUrl: createArtworkDataUri('Kuzey Sinyali', '#1c0b3b', '#09090b', '#ff7a59', true),
     syncedLyrics: [
-      { timeMs: 0, text: 'I been tryna call' },
-      { timeMs: 2500, text: "I been on my own for long enough" },
-      { timeMs: 5500, text: 'Maybe you can show me how to love, maybe' },
-      { timeMs: 9000, text: "I'm going through withdrawals" },
-      { timeMs: 12000, text: "You don't even have to do too much" },
-      { timeMs: 15000, text: 'You can turn me on with just a touch, baby' },
-      { timeMs: 18500, text: 'I look around and Sin City is cold and empty' },
-      { timeMs: 22000, text: 'No one is around to judge me' },
-      { timeMs: 25500, text: "I said, ooh, I'm blinded by the lights" }
+      { timeMs: 0, text: 'Gece boyu akan ışıklar camda kırılır' },
+      { timeMs: 3500, text: 'Uzak istasyonlardan tanıdık bir frekans gelir' },
+      { timeMs: 7500, text: 'Şehrin uğultusu yavaşça geride kalırken' },
+      { timeMs: 11500, text: 'Her kavşakta yeni bir ritim başlar' },
+      { timeMs: 16000, text: 'Ufuk çizgisinde turuncu bir parıltı' },
+      { timeMs: 20500, text: 'Sabaha kadar süren sessiz yolculuk' },
+      { timeMs: 25000, text: 'Rüzgârla karışan son akor' }
     ]
   },
-  'isrc:GBUM71029604': {
+  'demo:velvet-rain': {
     bgColor: '#1b2631',
-    artistBannerUrl: 'https://picsum.photos/seed/asio-artist-am/1600/900',
+    artistBannerUrl: createArtworkDataUri('Mavi Dalga', '#0f2027', '#131822', '#38bdf8', true),
     syncedLyrics: [
-      { timeMs: 0, text: 'Have you got colour in your cheeks?' },
-      { timeMs: 3500, text: "Do you ever get that fear that you can't shift the type" },
-      { timeMs: 7500, text: 'That sticks around like summat in your teeth?' },
-      { timeMs: 11500, text: 'Are there some aces up your sleeve?' },
-      { timeMs: 15500, text: 'Have you no idea that you are in deep?' },
-      { timeMs: 19500, text: "I've dreamt about you nearly every night this week" },
-      { timeMs: 24000, text: 'Crawling back to you' }
+      { timeMs: 0, text: 'Yağmur sonrası kaldırımlarda yansıyan gökyüzü' },
+      { timeMs: 4000, text: 'Adımlarımız aynı tempoda buluşuyor' },
+      { timeMs: 8500, text: 'Söylenmemiş cümleler müziğe karışır' },
+      { timeMs: 13500, text: 'Bir kıyıdan diğerine uzanan serin rüzgâr' },
+      { timeMs: 18500, text: 'Zaman yavaşlar, yalnızca melodi kalır' },
+      { timeMs: 23500, text: 'Bulutların ardında saklı berrak ses' }
     ]
   },
-  'isrc:USRC17607839': {
+  'demo:solar-echo': {
     bgColor: '#281138',
-    artistBannerUrl: 'https://picsum.photos/seed/asio-artist-m83/1600/900',
+    artistBannerUrl: createArtworkDataUri('Aether', '#2b1038', '#0d0d12', '#c084fc', true),
     syncedLyrics: [
-      { timeMs: 0, text: 'Waiting in a car' },
-      { timeMs: 3500, text: 'Waiting for a ride in the dark' },
-      { timeMs: 7500, text: 'The night city grows' },
-      { timeMs: 11000, text: 'Look and see her eyes, they glow' },
-      { timeMs: 15500, text: 'Waiting in a car' },
-      { timeMs: 19500, text: 'Waiting for a ride in the dark' },
-      { timeMs: 24000, text: 'The city is my church' }
+      { timeMs: 0, text: 'Drifting past the quiet satellites' },
+      { timeMs: 4000, text: 'Silver waves across an open sky' },
+      { timeMs: 8500, text: 'Every signal turns into a chord' },
+      { timeMs: 13000, text: 'Holding steady through the midnight tide' },
+      { timeMs: 18000, text: 'Echoes fading into warm horizon light' },
+      { timeMs: 23000, text: 'Carry on until the morning shines' }
     ]
   },
-  'sp:4PTG3Z6ehGkBFwjybzWkR8': {
+  'demo:midnight-tram': {
     bgColor: '#300b23',
-    artistBannerUrl: 'https://picsum.photos/seed/asio-artist-kavinsky/1600/900',
+    artistBannerUrl: createArtworkDataUri('Lodos', '#331024', '#09090b', '#fb7185', true),
     syncedLyrics: [
-      { timeMs: 0, text: "I'm giving you a nightcall to tell you how I feel" },
-      { timeMs: 5000, text: "I want to drive you through the night, down the hills" },
-      { timeMs: 10500, text: "I'm gonna tell you something you don't want to hear" },
-      { timeMs: 16000, text: "I'm gonna show you where it's dark, but have no fear" },
-      { timeMs: 22000, text: "There's something inside you, it's hard to explain" }
+      { timeMs: 0, text: 'Son tramvay geçerken boş caddeden' },
+      { timeMs: 4500, text: 'Rayların sesi eski bir şarkıyı fısıldar' },
+      { timeMs: 9500, text: 'Köşe başında bekleyen sarı sokak lambası' },
+      { timeMs: 15000, text: 'Kulaklıkta başlayan sıcak bas yürüyüşü' },
+      { timeMs: 21000, text: 'Eve dönen adımlara eşlik eder' }
     ]
   },
-  'isrc:TR0012024001': {
-    bgColor: '#1f162c',
-    artistBannerUrl: 'https://picsum.photos/seed/asio-artist-duman/1600/900',
+  'demo:local-aurora': {
+    bgColor: '#112924',
+    artistBannerUrl: createArtworkDataUri('Atlas Ensemble', '#0d2922', '#09090b', '#34d399', true),
     syncedLyrics: [
-      { timeMs: 0, text: 'Ah-ah' },
-      { timeMs: 2500, text: 'Ah-ah' },
-      { timeMs: 5500, text: "Kaçıyorum senden, çünkü bunun bi' nedeni var" },
-      { timeMs: 10500, text: 'Açıklama yok, kendine iyi bak (ah, ah-ah)' },
-      { timeMs: 16000, text: 'Geceler uzun, yollar hep aynı yere çıkar' },
-      { timeMs: 22000, text: 'Sorma neden, geriye tek bir melodi kalır' }
+      { timeMs: 0, text: 'Ahşap salonda yankılanan ilk piyano notası' },
+      { timeMs: 5000, text: 'Kayıpsız tınılarda saklı nefes payı' },
+      { timeMs: 10500, text: 'Yaylılar yükselirken sessizlik derinleşir' },
+      { timeMs: 16500, text: 'Her ayrıntı olduğu gibi odanın içinde' },
+      { timeMs: 22500, text: 'Son ölçüde asılı kalan sıcak armoni' }
     ]
   }
 };
@@ -120,60 +160,31 @@ export function getTrackVisualMeta(track: Track | null): TrackVisualMeta {
   if (!track) {
     return {
       bgColor: '#1a1228',
-      artistBannerUrl: 'https://picsum.photos/seed/asio-default-artist/1600/900',
+      artistBannerUrl: createArtworkDataUri('ASIO', '#1a1228', '#09090b', '#ff7a59', true),
       syncedLyrics: []
     };
   }
   const preset = DEMO_TRACK_VISUALS[track.canonicalId];
   if (preset) return preset;
 
-  // Deterministic deep rich backdrop color for any track
-  const palette = ['#230645', '#172636', '#2b1228', '#112924', '#2a1a12', '#1c1b36'];
+  const palette: Array<[string, string]> = [
+    ['#230645', '#ff7a59'],
+    ['#172636', '#38bdf8'],
+    ['#2b1228', '#f472b6'],
+    ['#112924', '#34d399'],
+    ['#2a1a12', '#fb923c'],
+    ['#1c1b36', '#a78bfa']
+  ];
   let hash = 0;
   for (let i = 0; i < track.canonicalId.length; i++) {
     hash = (hash * 31 + track.canonicalId.charCodeAt(i)) | 0;
   }
-  const bgColor = palette[Math.abs(hash) % palette.length];
+  const [bgColor, accent] = palette[Math.abs(hash) % palette.length];
+  const artistName = track.artists[0]?.name ?? track.title;
   return {
     bgColor,
-    artistBannerUrl: track.artworkUrl ?? 'https://picsum.photos/seed/asio-artist-fallback/1600/900',
+    artistBannerUrl:
+      track.artworkUrl ?? createArtworkDataUri(artistName, bgColor, '#09090b', accent, true),
     syncedLyrics: []
   };
-}
-
-export const HOME_MOOD_CHIPS = [
-  { id: 'all', label: 'Tümü' },
-  { id: 'energetic', label: 'Enerjik' },
-  { id: 'night', label: 'Gece Sürüşü' },
-  { id: 'focus', label: 'Odaklanma' },
-  { id: 'acoustic', label: 'Akustik' }
-] as const;
-
-export type HomeMoodId = (typeof HOME_MOOD_CHIPS)[number]['id'];
-
-export function filterTracksByMood(tracks: Track[], mood: HomeMoodId): Track[] {
-  if (mood === 'all') return tracks;
-  if (mood === 'energetic') {
-    return tracks.filter((_, i) => i % 2 === 0);
-  }
-  if (mood === 'night') {
-    return tracks.filter(
-      (t) =>
-        t.title.toLowerCase().includes('night') ||
-        t.title.toLowerCase().includes('lights') ||
-        t.title.toLowerCase().includes('midnight') ||
-        t.title.toLowerCase().includes('resonance')
-    );
-  }
-  if (mood === 'focus') {
-    return tracks.filter((t) => Boolean(t.ytVideoId));
-  }
-  if (mood === 'acoustic') {
-    return tracks.filter(
-      (t) =>
-        t.title.toLowerCase().includes('acoustic') ||
-        t.title.toLowerCase().includes('wanna')
-    );
-  }
-  return tracks;
 }

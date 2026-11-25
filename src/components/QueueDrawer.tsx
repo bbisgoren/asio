@@ -22,8 +22,10 @@ export function QueueDrawer({ overlay = false }: QueueDrawerProps) {
   const currentIndex = useAppStore((s) => s.currentIndex);
   const library = useAppStore((s) => s.library);
   const playQueue = useAppStore((s) => s.playQueue);
+  const removeFromQueue = useAppStore((s) => s.removeFromQueue);
   const seekTo = useAppStore((s) => s.seekTo);
   const openFullscreen = useAppStore((s) => s.openFullscreen);
+  const openTrackInfo = useAppStore((s) => s.openTrackInfo);
 
   const { lines: syncedLyrics, isLoading: isLyricsLoading } = useSyncedLyrics(currentTrack);
   const activeLyricIdx = findActiveLyricIndex(syncedLyrics, currentTimeMs);
@@ -109,6 +111,8 @@ export function QueueDrawer({ overlay = false }: QueueDrawerProps) {
                 key={`${track.canonicalId}-${idx}`}
                 track={track}
                 onClick={() => void playQueue(queue, currentIndex + 1 + idx)}
+                onRemove={() => removeFromQueue(currentIndex + 1 + idx)}
+                onContextMenu={() => openTrackInfo(track)}
               />
             ))
           )}
@@ -207,29 +211,64 @@ function Cover({ track, size }: { track: Track; size: string }) {
   );
 }
 
-function TrackRow({ track, highlighted = false, onClick }: { track: Track; highlighted?: boolean; onClick?: () => void }) {
+function TrackRow({
+  track,
+  highlighted = false,
+  onClick,
+  onRemove,
+  onContextMenu
+}: {
+  track: Track;
+  highlighted?: boolean;
+  onClick?: () => void;
+  onRemove?: () => void;
+  onContextMenu?: () => void;
+}) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={!onClick}
+    <div
+      onContextMenu={(e) => {
+        if (onContextMenu) {
+          e.preventDefault();
+          onContextMenu();
+        }
+      }}
       className={`group flex w-full items-center gap-3 rounded-lg p-1.5 text-left transition-colors ${
         highlighted ? 'bg-asio-accent/10' : 'hover:bg-white/[0.06]'
       }`}
     >
-      <div className="relative">
-        <Cover track={track} size="h-10 w-10" />
-        {onClick && (
-          <div className="absolute inset-0 flex items-center justify-center rounded-md bg-black/50 opacity-0 transition-opacity group-hover:opacity-100">
-            <Play size={14} weight="fill" className="text-white" />
-          </div>
-        )}
-      </div>
-      <div className="min-w-0 flex-1">
-        <div className="truncate text-[13px] font-medium text-asio-text">{track.title}</div>
-        <div className="truncate text-xs text-asio-faint">{formatArtists(track.artists)}</div>
-      </div>
-      <span className="text-xs tabular-nums text-asio-faint">{formatDuration(track.durationMs)}</span>
-    </button>
+      <button
+        type="button"
+        onClick={onClick}
+        disabled={!onClick}
+        className="flex min-w-0 flex-1 items-center gap-3 text-left"
+      >
+        <div className="relative">
+          <Cover track={track} size="h-10 w-10" />
+          {onClick && (
+            <div className="absolute inset-0 flex items-center justify-center rounded-md bg-black/50 opacity-0 transition-opacity group-hover:opacity-100">
+              <Play size={14} weight="fill" className="text-white" />
+            </div>
+          )}
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-[13px] font-medium text-asio-text">{track.title}</div>
+          <div className="truncate text-xs text-asio-faint">{formatArtists(track.artists)}</div>
+        </div>
+      </button>
+      {onRemove ? (
+        <button
+          type="button"
+          onClick={onRemove}
+          aria-label="Sıradan çıkar"
+          title="Sıradan çıkar"
+          className="hidden h-6 w-6 shrink-0 items-center justify-center rounded-full text-asio-faint hover:bg-white/10 hover:text-white group-hover:flex"
+        >
+          <X size={13} />
+        </button>
+      ) : null}
+      <span className={`text-xs tabular-nums text-asio-faint ${onRemove ? 'group-hover:hidden' : ''}`}>
+        {formatDuration(track.durationMs)}
+      </span>
+    </div>
   );
 }

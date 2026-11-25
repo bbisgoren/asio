@@ -5,11 +5,15 @@ import {
   DEFAULT_APP_SETTINGS,
   type AppSettings,
   type LibrarySnapshot,
+  type LocalFolder,
+  type PlaybackSource,
   type Playlist,
   type SyncJob,
+  type SyncTarget,
   type Track,
   type TrackMapping
 } from '../types';
+import { normalizeArtist, normalizeTitle, scoreCandidate } from './matcher';
 
 interface PersistedSecrets {
   spotifyClientId?: string;
@@ -19,21 +23,73 @@ interface PersistedSecrets {
   spotifyUserId?: string;
   spotifyDisplayName?: string;
   spotifyAvatarUrl?: string;
+  spotifyAuthMethod?: 'pkce' | 'web';
+  spotifyProduct?: string;
   appleDeveloperToken?: string;
   appleMusicUserToken?: string;
   appleStorefront?: string;
+  ytMusicCookies?: string;
+  ytMusicSapisid?: string;
+  ytMusicAccountName?: string;
 }
 
 interface PersistedLibrary {
   tracks: Record<string, Track>;
   mappings: Record<string, TrackMapping>;
   favoriteIds: string[];
+  mirroredFavoriteIds: string[];
   recentIds: string[];
+  localTrackIds: string[];
+  localFolders: LocalFolder[];
   playlists: Playlist[];
   syncJobs: SyncJob[];
   lastSyncedAt: number | null;
   autoSyncIntervalMinutes: number;
   settings: AppSettings;
+}
+
+function isSafeStorageReady(): boolean {
+  try {
+    return typeof safeStorage?.isEncryptionAvailable === 'function' && safeStorage.isEncryptionAvailable();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Writes data to a temporary sibling file first, backs up any existing target to `.bak`,
+ * and atomically renames into place so crashes or power loss never corrupt JSON/secrets.
+ */
+function writeFileAtomic(filePath: string, data: string | Buffer): void {
+  const tmpPath = `${filePath}.tmp.${process.pid}`;
+  const bakPath = `${filePath}.bak`;
+
+  fs.writeFileSync(tmpPath, data);
+
+  if (fs.existsSync(filePath)) {
+    try {
+      fs.copyFileSync(filePath, bakPath);
+    } catch {
+      // Non-fatal if backup copy fails
+    }
+  }
+
+  try {
+    fs.renameSync(tmpPath, filePath);
+  } catch {
+    // Windows fallback if target is momentarily locked by antivirus/indexer
+    fs.copyFileSync(tmpPath, filePath);
+    try {
+      fs.unlinkSync(tmpPath);
+    } catch {
+      // ignore
+    }
+  }
+}
+
+function isPathInsideFolder(filePath: string, folderPath: string): boolean {
+  const rel = path.relative(folderPath, filePath);
+  return Boolean(rel) && !rel.startsWith('..') && !path.isAbsolute(rel);
 }
 
 export class LocalDataStore {
@@ -43,8 +99,10 @@ export class LocalDataStore {
   private library: PersistedLibrary;
   private secrets: PersistedSecrets;
 
-  constructor() {
-    this.dirPath = path.join(app.getPath('userData'), 'asio-data');
+  constructor(customDirPath?: string) {
+    this.dirPath =
+      customDirPath ??
+      path.join(typeof app?.getPath === 'function' ? app.getPath('userData') : process.cwd(), 'asio-data');
     this.libraryPath = path.join(this.dirPath, 'library.json');
     this.secretsPath = path.join(this.dirPath, 'secrets.bin');
 
@@ -65,14 +123,16 @@ export class LocalDataStore {
   }
 
   clearSpotifyTokens(): void {
-    const { spotifyClientId, appleDeveloperToken, appleMusicUserToken, appleStorefront } =
-      this.secrets;
-    this.secrets = {
-      spotifyClientId,
-      appleDeveloperToken,
-      appleMusicUserToken,
-      appleStorefront
-    };
+    const rest = { ...this.secrets };
+    delete rest.spotifyAccessToken;
+    delete rest.spotifyRefreshToken;
+    delete rest.spotifyExpiresAt;
+    delete rest.spotifyUserId;
+    delete rest.spotifyDisplayName;
+    delete rest.spotifyAvatarUrl;
+    delete rest.spotifyAuthMethod;
+    delete rest.spotifyProduct;
+    this.secrets = rest;
     this.saveSecrets();
   }
 
@@ -83,25 +143,37 @@ export class LocalDataStore {
     this.saveSecrets();
   }
 
+  clearYouTubeMusicTokens(): void {
+    const rest = { ...this.secrets };
+    delete rest.ytMusicCookies;
+    delete rest.ytMusicSapisid;
+    delete rest.ytMusicAccountName;
+    this.secrets = rest;
+    this.saveSecrets();
+  }
+
   private loadSecrets(): PersistedSecrets {
-    try {
-      if (!fs.existsSync(this.secretsPath)) return {};
-      const raw = fs.readFileSync(this.secretsPath);
-      const jsonStr = safeStorage.isEncryptionAvailable()
-        ? safeStorage.decryptString(raw)
-        : raw.toString('utf8');
-      return JSON.parse(jsonStr) as PersistedSecrets;
-    } catch {
-      return {};
+    for (const candidate of [this.secretsPath, `${this.secretsPath}.bak`]) {
+      try {
+        if (!fs.existsSync(candidate)) continue;
+        const raw = fs.readFileSync(candidate);
+        const jsonStr = isSafeStorageReady()
+          ? safeStorage.decryptString(raw)
+          : raw.toString('utf8');
+        return JSON.parse(jsonStr) as PersistedSecrets;
+      } catch {
+        // Try backup next
+      }
     }
+    return {};
   }
 
   private saveSecrets(): void {
     const jsonStr = JSON.stringify(this.secrets);
-    const payload = safeStorage.isEncryptionAvailable()
+    const payload = isSafeStorageReady()
       ? safeStorage.encryptString(jsonStr)
       : Buffer.from(jsonStr, 'utf8');
-    fs.writeFileSync(this.secretsPath, payload);
+    writeFileAtomic(this.secretsPath, payload);
   }
 
   // --- Tracks & Mappings ---
@@ -118,7 +190,15 @@ export class LocalDataStore {
             appleId: track.appleId ?? existing.appleId,
             ytVideoId: track.ytVideoId ?? existing.ytVideoId,
             artworkUrl: track.artworkUrl ?? existing.artworkUrl,
-            isrc: track.isrc ?? existing.isrc
+            isrc: track.isrc ?? existing.isrc,
+            localPath: track.localPath ?? existing.localPath,
+            localFormat: track.localFormat ?? existing.localFormat,
+            localSampleRate: track.localSampleRate ?? existing.localSampleRate,
+            localBitDepth: track.localBitDepth ?? existing.localBitDepth,
+            localBitrateKbps: track.localBitrateKbps ?? existing.localBitrateKbps,
+            localFileSize: track.localFileSize ?? existing.localFileSize,
+            hasLocalArtwork: track.hasLocalArtwork ?? existing.hasLocalArtwork,
+            preferredSource: track.preferredSource ?? existing.preferredSource
           }
         : track;
       changed = true;
@@ -130,6 +210,17 @@ export class LocalDataStore {
     return this.library.tracks[canonicalId];
   }
 
+  setTrackPreferredSource(canonicalId: string, source: PlaybackSource | null): Track | undefined {
+    const existing = this.library.tracks[canonicalId];
+    if (!existing) return undefined;
+    const next: Track = { ...existing };
+    if (source) next.preferredSource = source;
+    else delete next.preferredSource;
+    this.library.tracks[canonicalId] = next;
+    this.saveLibrary();
+    return next;
+  }
+
   getMapping(spotifyId: string): TrackMapping | undefined {
     return this.library.mappings[spotifyId];
   }
@@ -137,6 +228,156 @@ export class LocalDataStore {
   saveMapping(mapping: TrackMapping): void {
     this.library.mappings[mapping.spotifyId] = mapping;
     this.saveLibrary();
+  }
+
+  // --- Local Music ("Bilgisayarım") ---
+
+  addLocalFiles(tracks: Track[]): number {
+    if (tracks.length === 0) return 0;
+    this.upsertTracks(tracks);
+    let added = 0;
+    const existingSet = new Set(this.library.localTrackIds);
+    for (const t of tracks) {
+      if (!existingSet.has(t.canonicalId)) {
+        this.library.localTrackIds.unshift(t.canonicalId);
+        existingSet.add(t.canonicalId);
+        added++;
+      }
+    }
+    this.saveLibrary();
+    return added;
+  }
+
+  addOrUpdateLocalFolder(folderPath: string, scannedTracks: Track[]): LocalFolder {
+    const resolved = path.resolve(folderPath);
+    const normCmp = process.platform === 'win32' ? resolved.toLowerCase() : resolved;
+
+    // Remove previous localTrackIds from this folder that no longer exist in scan
+    const scannedSet = new Set(scannedTracks.map((t) => t.canonicalId));
+    this.library.localTrackIds = this.library.localTrackIds.filter((id) => {
+      const existing = this.library.tracks[id];
+      if (!existing?.localPath) return false;
+      const inFolder = isPathInsideFolder(
+        process.platform === 'win32' ? existing.localPath.toLowerCase() : existing.localPath,
+        normCmp
+      );
+      return !inFolder || scannedSet.has(id);
+    });
+
+    this.upsertTracks(scannedTracks);
+    const currentSet = new Set(this.library.localTrackIds);
+    for (const t of scannedTracks) {
+      if (!currentSet.has(t.canonicalId)) {
+        this.library.localTrackIds.push(t.canonicalId);
+        currentSet.add(t.canonicalId);
+      }
+    }
+
+    const now = Date.now();
+    const existingIdx = this.library.localFolders.findIndex((f) =>
+      process.platform === 'win32'
+        ? f.path.toLowerCase() === normCmp
+        : f.path === normCmp
+    );
+    const folderEntry: LocalFolder = {
+      path: resolved,
+      trackCount: scannedTracks.length,
+      addedAt: existingIdx >= 0 ? this.library.localFolders[existingIdx].addedAt : now,
+      lastScannedAt: now
+    };
+    if (existingIdx >= 0) {
+      this.library.localFolders[existingIdx] = folderEntry;
+    } else {
+      this.library.localFolders.push(folderEntry);
+    }
+
+    this.saveLibrary();
+    return folderEntry;
+  }
+
+  removeLocalFolder(folderPath: string): void {
+    const resolved = path.resolve(folderPath);
+    const normCmp = process.platform === 'win32' ? resolved.toLowerCase() : resolved;
+
+    this.library.localFolders = this.library.localFolders.filter((f) =>
+      process.platform === 'win32' ? f.path.toLowerCase() !== normCmp : f.path !== normCmp
+    );
+
+    this.library.localTrackIds = this.library.localTrackIds.filter((id) => {
+      const t = this.library.tracks[id];
+      if (!t?.localPath) return false;
+      const p = process.platform === 'win32' ? t.localPath.toLowerCase() : t.localPath;
+      return !isPathInsideFolder(p, normCmp);
+    });
+
+    this.saveLibrary();
+  }
+
+  removeLocalTrack(canonicalId: string): void {
+    this.library.localTrackIds = this.library.localTrackIds.filter((id) => id !== canonicalId);
+    this.saveLibrary();
+  }
+
+  getLocalFolders(): LocalFolder[] {
+    return [...this.library.localFolders];
+  }
+
+  getLocalTracks(): Track[] {
+    return this.library.localTrackIds
+      .map((id) => this.library.tracks[id])
+      .filter((t): t is Track => Boolean(t?.localPath));
+  }
+
+  findMatchingLocalTrack(source: Track): Track | undefined {
+    if (!this.getSettings().localFilesEnabled) return undefined;
+    if (source.localPath && fs.existsSync(source.localPath)) return source;
+
+    const localTracks = this.getLocalTracks();
+    if (localTracks.length === 0) return undefined;
+
+    if (source.isrc) {
+      const isrcUpper = source.isrc.toUpperCase();
+      const byIsrc = localTracks.find(
+        (lt) => lt.isrc?.toUpperCase() === isrcUpper && lt.localPath && fs.existsSync(lt.localPath)
+      );
+      if (byIsrc) return byIsrc;
+    }
+
+    let best: { track: Track; score: number } | null = null;
+    for (const cand of localTracks) {
+      if (!cand.localPath || !fs.existsSync(cand.localPath)) continue;
+      const score = scoreCandidate(source, cand);
+      if (score >= 0.78 && (!best || score > best.score)) {
+        best = { track: cand, score };
+      }
+    }
+    return best?.track;
+  }
+
+  searchLocalTracks(query: string, limit = 30): Track[] {
+    if (!this.getSettings().localFilesEnabled) return [];
+    const normQ = normalizeTitle(query);
+    if (!normQ) return [];
+
+    const scored: Array<{ track: Track; score: number }> = [];
+    for (const t of this.getLocalTracks()) {
+      const titleNorm = normalizeTitle(t.title);
+      const artistNorm = normalizeArtist(t.artists.map((a) => a.name).join(' '));
+      const albumNorm = normalizeTitle(t.albumTitle ?? '');
+
+      if (titleNorm === normQ) {
+        scored.push({ track: t, score: 3 });
+      } else if (titleNorm.includes(normQ) || artistNorm.includes(normQ)) {
+        scored.push({ track: t, score: 2 });
+      } else if (albumNorm.includes(normQ)) {
+        scored.push({ track: t, score: 1 });
+      }
+    }
+
+    return scored
+      .sort((a, b) => b.score - a.score)
+      .slice(0, limit)
+      .map((s) => s.track);
   }
 
   // --- Favorites & History ---
@@ -156,14 +397,35 @@ export class LocalDataStore {
     return isFav;
   }
 
-  mergeFavorites(tracks: Track[]): void {
+  mergeFavorites(tracks: Track[]): Track[] {
     this.upsertTracks(tracks);
+    const newlyAdded: Track[] = [];
     for (const t of tracks) {
       if (!this.library.favoriteIds.includes(t.canonicalId)) {
         this.library.favoriteIds.push(t.canonicalId);
+        newlyAdded.push(t);
+      }
+      if (!this.library.mirroredFavoriteIds.includes(t.canonicalId)) {
+        this.library.mirroredFavoriteIds.push(t.canonicalId);
       }
     }
     this.saveLibrary();
+    return newlyAdded;
+  }
+
+  isFavoriteMirrored(canonicalId: string): boolean {
+    return this.library.mirroredFavoriteIds.includes(canonicalId);
+  }
+
+  markFavoritesMirrored(canonicalIds: string[]): void {
+    let changed = false;
+    for (const id of canonicalIds) {
+      if (!this.library.mirroredFavoriteIds.includes(id)) {
+        this.library.mirroredFavoriteIds.push(id);
+        changed = true;
+      }
+    }
+    if (changed) this.saveLibrary();
   }
 
   recordPlay(track: Track): void {
@@ -209,15 +471,38 @@ export class LocalDataStore {
     return playlist;
   }
 
+  renamePlaylist(playlistId: string, newTitle: string): Playlist | undefined {
+    const trimmed = newTitle.trim();
+    if (!trimmed) return undefined;
+    const pl = this.library.playlists.find((p) => p.id === playlistId);
+    if (!pl) return undefined;
+    pl.title = trimmed;
+    pl.lastSyncedAt = Date.now();
+    this.saveLibrary();
+    return pl;
+  }
+
+  deletePlaylist(playlistId: string): boolean {
+    const before = this.library.playlists.length;
+    this.library.playlists = this.library.playlists.filter((p) => p.id !== playlistId);
+    if (this.library.playlists.length !== before) {
+      this.saveLibrary();
+      return true;
+    }
+    return false;
+  }
+
   mergePlaylistsIntoUnified(title: string, sourcePlaylistIds: string[]): Playlist {
     const selected = this.library.playlists.filter((p) => sourcePlaylistIds.includes(p.id));
     const mergedMap = new Map<string, Track>();
     let spotifyLink: string | undefined;
     let appleLink: string | undefined;
+    let youtubeLink: string | undefined;
 
     for (const pl of selected) {
       if (pl.source === 'SPOTIFY' && pl.remoteId && !spotifyLink) spotifyLink = pl.remoteId;
       if (pl.source === 'APPLE_MUSIC' && pl.remoteId && !appleLink) appleLink = pl.remoteId;
+      if (pl.source === 'YOUTUBE_MUSIC' && pl.remoteId && !youtubeLink) youtubeLink = pl.remoteId;
       for (const t of pl.tracks) {
         const existing = mergedMap.get(t.canonicalId);
         mergedMap.set(
@@ -245,7 +530,8 @@ export class LocalDataStore {
       source: 'LOCAL',
       linkedRemoteIds: {
         spotify: spotifyLink,
-        appleMusic: appleLink
+        appleMusic: appleLink,
+        youtubeMusic: youtubeLink
       },
       trackCount: tracks.length,
       tracks,
@@ -255,6 +541,17 @@ export class LocalDataStore {
     this.library.playlists.unshift(unified);
     this.saveLibrary();
     return unified;
+  }
+
+  linkPlaylistRemoteId(playlistId: string, target: SyncTarget, remoteId: string): void {
+    const pl = this.library.playlists.find((p) => p.id === playlistId);
+    if (!pl) return;
+    pl.linkedRemoteIds = { ...(pl.linkedRemoteIds ?? {}) };
+    if (target === 'SPOTIFY') pl.linkedRemoteIds.spotify = remoteId;
+    else if (target === 'APPLE_MUSIC') pl.linkedRemoteIds.appleMusic = remoteId;
+    else if (target === 'YOUTUBE_MUSIC') pl.linkedRemoteIds.youtubeMusic = remoteId;
+    pl.lastSyncedAt = Date.now();
+    this.saveLibrary();
   }
 
   addTrackToPlaylist(playlistId: string, track: Track): Playlist | undefined {
@@ -313,7 +610,7 @@ export class LocalDataStore {
   }
 
   setAutoSyncIntervalMinutes(minutes: number): number {
-    const normalized = [0, 5, 15, 30, 60].includes(minutes) ? minutes : 15;
+    const normalized = [0, 2, 5, 15, 30, 60].includes(minutes) ? minutes : 15;
     this.library.autoSyncIntervalMinutes = normalized;
     this.saveLibrary();
     return normalized;
@@ -335,19 +632,28 @@ export class LocalDataStore {
   }
 
   getLibrarySnapshot(): LibrarySnapshot {
+    const hydrate = (t: Track): Track => this.library.tracks[t.canonicalId] ?? t;
+
     const favorites = this.library.favoriteIds
       .map((id) => this.library.tracks[id])
       .filter((t): t is Track => Boolean(t));
     const recentTracks = this.library.recentIds
       .map((id) => this.library.tracks[id])
       .filter((t): t is Track => Boolean(t));
+    const localTracks = this.getLocalTracks();
+    const playlists = this.library.playlists.map((pl) => ({
+      ...pl,
+      tracks: pl.tracks.map(hydrate)
+    }));
     const pendingCount = this.library.syncJobs.filter((j) => j.status === 'pending').length;
     const failedCount = this.library.syncJobs.filter((j) => j.status === 'failed').length;
 
     return {
       favorites,
       recentTracks,
-      playlists: this.library.playlists,
+      playlists,
+      localTracks,
+      localFolders: [...this.library.localFolders],
       mappingCount: Object.keys(this.library.mappings).length,
       syncStatus: {
         pendingCount,
@@ -364,7 +670,10 @@ export class LocalDataStore {
       tracks: {},
       mappings: {},
       favoriteIds: [],
+      mirroredFavoriteIds: [],
       recentIds: [],
+      localTrackIds: [],
+      localFolders: [],
       playlists: [],
       syncJobs: [],
       lastSyncedAt: null,
@@ -372,32 +681,37 @@ export class LocalDataStore {
       settings: { ...DEFAULT_APP_SETTINGS }
     });
 
-    try {
-      if (!fs.existsSync(this.libraryPath)) {
-        return empty();
+    for (const candidate of [this.libraryPath, `${this.libraryPath}.bak`]) {
+      try {
+        if (!fs.existsSync(candidate)) continue;
+        const parsed = JSON.parse(fs.readFileSync(candidate, 'utf8')) as Partial<PersistedLibrary>;
+        return {
+          tracks: parsed.tracks ?? {},
+          mappings: parsed.mappings ?? {},
+          favoriteIds: parsed.favoriteIds ?? [],
+          mirroredFavoriteIds: parsed.mirroredFavoriteIds ?? [],
+          recentIds: parsed.recentIds ?? [],
+          localTrackIds: parsed.localTrackIds ?? [],
+          localFolders: parsed.localFolders ?? [],
+          playlists: parsed.playlists ?? [],
+          syncJobs: parsed.syncJobs ?? [],
+          lastSyncedAt: parsed.lastSyncedAt ?? null,
+          autoSyncIntervalMinutes:
+            typeof parsed.autoSyncIntervalMinutes === 'number' ? parsed.autoSyncIntervalMinutes : 15,
+          settings: {
+            ...DEFAULT_APP_SETTINGS,
+            ...(parsed.settings ?? {})
+          }
+        };
+      } catch {
+        // Try .bak fallback next
       }
-      const parsed = JSON.parse(fs.readFileSync(this.libraryPath, 'utf8')) as Partial<PersistedLibrary>;
-      return {
-        tracks: parsed.tracks ?? {},
-        mappings: parsed.mappings ?? {},
-        favoriteIds: parsed.favoriteIds ?? [],
-        recentIds: parsed.recentIds ?? [],
-        playlists: parsed.playlists ?? [],
-        syncJobs: parsed.syncJobs ?? [],
-        lastSyncedAt: parsed.lastSyncedAt ?? null,
-        autoSyncIntervalMinutes:
-          typeof parsed.autoSyncIntervalMinutes === 'number' ? parsed.autoSyncIntervalMinutes : 15,
-        settings: {
-          ...DEFAULT_APP_SETTINGS,
-          ...(parsed.settings ?? {})
-        }
-      };
-    } catch {
-      return empty();
     }
+
+    return empty();
   }
 
   private saveLibrary(): void {
-    fs.writeFileSync(this.libraryPath, JSON.stringify(this.library, null, 2), 'utf8');
+    writeFileAtomic(this.libraryPath, JSON.stringify(this.library, null, 2));
   }
 }

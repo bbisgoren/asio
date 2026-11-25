@@ -1,4 +1,16 @@
-import { Heart, MusicNote, Play, Shuffle } from '@phosphor-icons/react';
+import { useEffect, useState } from 'react';
+import {
+  ArrowsClockwise,
+  Check,
+  Heart,
+  MusicNote,
+  PencilSimple,
+  Play,
+  Shuffle,
+  Trash,
+  X
+} from '@phosphor-icons/react';
+import { AppleMusicGlyph, SpotifyGlyph, YouTubeMusicGlyph } from '../components/PlatformIcons';
 import { TrackList } from '../components/TrackList';
 import { useAppStore } from '../store/useAppStore';
 
@@ -9,18 +21,48 @@ interface PlaylistPageProps {
 
 export function PlaylistPage({ mode, playlistId }: PlaylistPageProps) {
   const library = useAppStore((s) => s.library);
+  const spotifyAuth = useAppStore((s) => s.spotifyAuth);
+  const appleAuth = useAppStore((s) => s.appleAuth);
+  const ytMusicAuth = useAppStore((s) => s.ytMusicAuth);
   const playQueue = useAppStore((s) => s.playQueue);
+  const renamePlaylist = useAppStore((s) => s.renamePlaylist);
+  const deletePlaylist = useAppStore((s) => s.deletePlaylist);
+  const pushPlaylistToConnected = useAppStore((s) => s.pushPlaylistToConnected);
+
+  const [pushing, setPushing] = useState(false);
 
   const playlist = mode === 'playlist' ? library.playlists.find((p) => p.id === playlistId) : undefined;
+  const isEditableLocal = mode === 'playlist' && playlist?.source === 'LOCAL';
+  const anyRemoteConnected =
+    spotifyAuth.isConnected || appleAuth.isConnected || ytMusicAuth.isConnected;
   const title = mode === 'liked' ? 'Beğenilenler' : playlist?.title ?? 'Çalma listesi';
   const description = mode === 'liked' ? 'Beğendiğin tüm şarkılar tek yerde.' : playlist?.description;
   const tracks = mode === 'liked' ? library.favorites : playlist?.tracks ?? [];
   const artwork = playlist?.artworkUrl ?? tracks[0]?.artworkUrl;
   const minutes = Math.round(tracks.reduce((sum, t) => sum + t.durationMs, 0) / 60000);
 
+  const [isRenaming, setIsRenaming] = useState(false);
+  const [draftTitle, setDraftTitle] = useState(title);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  useEffect(() => {
+    setIsRenaming(false);
+    setConfirmDelete(false);
+    setDraftTitle(title);
+  }, [playlistId, title]);
+
   const playShuffled = () => {
     if (tracks.length === 0) return;
     void playQueue([...tracks].sort(() => Math.random() - 0.5), 0);
+  };
+
+  const submitRename = async () => {
+    if (!playlist) return;
+    const trimmed = draftTitle.trim();
+    if (trimmed && trimmed !== playlist.title) {
+      await renamePlaylist(playlist.id, trimmed);
+    }
+    setIsRenaming(false);
   };
 
   return (
@@ -41,13 +83,60 @@ export function PlaylistPage({ mode, playlistId }: PlaylistPageProps) {
         </div>
 
         <div className="min-w-0 flex-1">
-          <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-asio-muted">Çalma listesi</div>
-          <h1 className="mt-2 truncate text-[28px] font-bold tracking-[-0.035em] text-asio-text sm:text-[34px]">{title}</h1>
+          <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-asio-muted">
+            {(playlist?.source === 'SPOTIFY' || playlist?.linkedRemoteIds?.spotify) && (
+              <SpotifyGlyph size={13} />
+            )}
+            {(playlist?.source === 'YOUTUBE_MUSIC' || playlist?.linkedRemoteIds?.youtubeMusic) && (
+              <YouTubeMusicGlyph size={13} />
+            )}
+            {(playlist?.source === 'APPLE_MUSIC' || playlist?.linkedRemoteIds?.appleMusic) && (
+              <AppleMusicGlyph size={13} />
+            )}
+            <span>Çalma listesi</span>
+          </div>
+
+          {isRenaming ? (
+            <div className="mt-2 flex max-w-md items-center gap-2">
+              <input
+                autoFocus
+                value={draftTitle}
+                onChange={(e) => setDraftTitle(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') void submitRename();
+                  if (e.key === 'Escape') setIsRenaming(false);
+                }}
+                className="h-10 min-w-0 flex-1 rounded-xl bg-asio-elevated px-3.5 text-lg font-semibold text-white outline-none focus:ring-2 focus:ring-white/50"
+              />
+              <button
+                type="button"
+                onClick={() => void submitRename()}
+                aria-label="Kaydet"
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-asio-accent text-asio-accent-ink"
+              >
+                <Check size={16} weight="bold" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsRenaming(false)}
+                aria-label="İptal"
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-white/[0.08] text-asio-muted hover:text-white"
+              >
+                <X size={16} />
+              </button>
+            </div>
+          ) : (
+            <h1 className="mt-2 truncate text-[28px] font-bold tracking-[-0.035em] text-asio-text sm:text-[34px]">
+              {title}
+            </h1>
+          )}
+
           {description && <p className="mt-1.5 line-clamp-2 max-w-[68ch] text-[13px] text-asio-muted">{description}</p>}
           <p className="mt-1.5 text-[13px] tabular-nums text-asio-muted">
             {tracks.length} şarkı{minutes > 0 ? ` · ${minutes} dk` : ''}
           </p>
-          <div className="mt-5 flex items-center gap-2.5">
+
+          <div className="mt-5 flex flex-wrap items-center gap-2.5">
             <button
               type="button"
               disabled={tracks.length === 0}
@@ -68,6 +157,66 @@ export function PlaylistPage({ mode, playlistId }: PlaylistPageProps) {
               <Shuffle size={16} />
               <span className="hidden sm:inline">Karıştır</span>
             </button>
+
+            {isEditableLocal && playlist && (
+              <>
+                {anyRemoteConnected && tracks.length > 0 && (
+                  <button
+                    type="button"
+                    disabled={pushing}
+                    onClick={() => {
+                      setPushing(true);
+                      void pushPlaylistToConnected(playlist.id).finally(() => setPushing(false));
+                    }}
+                    className="flex h-10 items-center gap-2 rounded-full bg-white/[0.08] px-4 text-[13px] font-medium text-asio-text transition-colors hover:bg-white/[0.13] disabled:opacity-40"
+                  >
+                    <ArrowsClockwise size={15} className={pushing ? 'animate-spin' : ''} />
+                    <span>{pushing ? 'Eşitleniyor…' : 'Hesaplarıma Eşitle'}</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDraftTitle(playlist.title);
+                    setIsRenaming(true);
+                  }}
+                  title="Liste adını değiştir"
+                  aria-label="Liste adını değiştir"
+                  className="flex h-10 w-10 items-center justify-center rounded-full bg-white/[0.07] text-asio-muted transition-colors hover:bg-white/[0.13] hover:text-white"
+                >
+                  <PencilSimple size={16} />
+                </button>
+                {confirmDelete ? (
+                  <div className="flex items-center gap-1.5 rounded-full bg-rose-500/15 py-1 pl-3 pr-1.5 ring-1 ring-rose-500/30">
+                    <span className="text-xs text-rose-200">Silinsin mi?</span>
+                    <button
+                      type="button"
+                      onClick={() => void deletePlaylist(playlist.id)}
+                      className="rounded-full bg-rose-500 px-2.5 py-1 text-xs font-semibold text-white hover:bg-rose-400"
+                    >
+                      Sil
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDelete(false)}
+                      className="rounded-full px-2 py-1 text-xs text-asio-muted hover:text-white"
+                    >
+                      Vazgeç
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDelete(true)}
+                    title="Listeyi sil"
+                    aria-label="Listeyi sil"
+                    className="flex h-10 w-10 items-center justify-center rounded-full bg-white/[0.07] text-asio-muted transition-colors hover:bg-rose-500/20 hover:text-rose-300"
+                  >
+                    <Trash size={16} />
+                  </button>
+                )}
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -78,7 +227,7 @@ export function PlaylistPage({ mode, playlistId }: PlaylistPageProps) {
             Bu listede henüz şarkı yok. Yukarıdaki aramadan şarkı ekleyebilirsin.
           </div>
         ) : (
-          <TrackList tracks={tracks} playlistIdForRemoval={playlist?.source === 'LOCAL' ? playlist.id : undefined} />
+          <TrackList tracks={tracks} playlistIdForRemoval={mode === 'playlist' ? playlist?.id : undefined} />
         )}
       </div>
     </div>

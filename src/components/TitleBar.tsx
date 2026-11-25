@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Code, MagnifyingGlass, Minus, SpeakerSlash, Square, X } from '@phosphor-icons/react';
 import { getAsioBridge } from '../data/demoData';
 import { useAppStore } from '../store/useAppStore';
+import { AsioLogo } from './PlatformIcons';
 
 interface TitleBarProps {
   /** Mobil düzende yalnız marka + pencere düğmeleri gösterilir. */
@@ -48,8 +49,8 @@ export function TitleBar({ compact = false }: TitleBarProps) {
         className="app-no-drag flex w-fit items-center gap-2 text-[17px] font-bold tracking-[-0.04em] text-asio-text"
         title="Ana Sayfa"
       >
-        <span className="h-2 w-2 rounded-full bg-asio-accent" />
-        asio
+        <AsioLogo size={24} />
+        <span>ASIO</span>
       </button>
 
       {!compact && (
@@ -113,11 +114,15 @@ export function TitleBar({ compact = false }: TitleBarProps) {
             onClick={() => setView({ type: 'accounts' })}
             title="Ayarlar"
             aria-label="Ayarlar"
-            className={`mx-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-pink-400 to-orange-400 text-xs font-semibold text-white transition-shadow ${
+            className={`mx-1.5 flex h-7 w-7 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-pink-400 to-orange-400 text-xs font-semibold text-white transition-shadow ${
               view.type === 'accounts' ? 'ring-2 ring-white/70' : 'hover:ring-2 hover:ring-white/30'
             }`}
           >
-            {initial}
+            {spotifyAuth.avatarUrl ? (
+              <img src={spotifyAuth.avatarUrl} alt="" className="h-full w-full object-cover" />
+            ) : (
+              initial
+            )}
           </button>
         )}
 

@@ -7,10 +7,12 @@ import { PlayerBar } from './components/PlayerBar';
 import { QueueDrawer } from './components/QueueDrawer';
 import { Sidebar } from './components/Sidebar';
 import { TitleBar } from './components/TitleBar';
+import { TrackInfoModal } from './components/TrackInfoModal';
 import { useLayoutMode } from './hooks/useLayoutMode';
 import { AccountsPage } from './pages/AccountsPage';
 import { HomePage } from './pages/HomePage';
 import { LibraryPage } from './pages/LibraryPage';
+import { LocalFilesPage } from './pages/LocalFilesPage';
 import { PlaylistPage } from './pages/PlaylistPage';
 import { SearchPage } from './pages/SearchPage';
 import { ShiftPage } from './pages/ShiftPage';
@@ -25,6 +27,8 @@ function CurrentPage({ view }: { view: AppView }) {
       return <SearchPage />;
     case 'liked':
       return <PlaylistPage mode="liked" />;
+    case 'local':
+      return <LocalFilesPage />;
     case 'playlist':
       return <PlaylistPage mode="playlist" playlistId={view.playlistId} />;
     case 'shift':
@@ -104,6 +108,7 @@ export function App() {
           <CurrentPage view={view} />
         </MobileShell>
         <AltSourceModal />
+        <TrackInfoModal />
         <DevPanel />
         {toast}
       </>
@@ -135,6 +140,7 @@ export function App() {
       <PlayerBar compact={compact} />
       <div className="h-3 shrink-0" />
       <AltSourceModal />
+      <TrackInfoModal />
       <DevPanel />
       {toast}
     </div>

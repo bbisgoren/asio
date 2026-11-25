@@ -53,7 +53,11 @@ function MobileTabBar() {
     {
       label: 'Kitaplık',
       icon: Books,
-      active: view.type === 'library' || view.type === 'playlist' || view.type === 'liked',
+      active:
+        view.type === 'library' ||
+        view.type === 'playlist' ||
+        view.type === 'liked' ||
+        view.type === 'local',
       go: () => setView({ type: 'library' })
     }
   ];

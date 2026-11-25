@@ -14,6 +14,7 @@ export function useSyncedLyrics(track: Track | null): {
   isLoading: boolean;
 } {
   const autoFetchLyrics = useAppStore((s) => s.settings.autoFetchLyrics);
+  const demoMode = useAppStore((s) => s.settings.demoMode);
   const [lines, setLines] = useState<SyncedLyricLine[]>([]);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -40,7 +41,7 @@ export function useSyncedLyrics(track: Track | null): {
       return;
     }
 
-    if (!autoFetchLyrics) {
+    if (!autoFetchLyrics || demoMode) {
       setLines([]);
       setIsLoading(false);
       return;

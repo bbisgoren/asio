@@ -4,7 +4,48 @@ interface IconProps {
 }
 
 /**
- * Clean 15px Spotify glyph — replaces boxed SaaS pills.
+ * ASIO marka logosu (public/icon.svg ile uyumlu yuvarlatılmış kare + mercan ekolayzır).
+ */
+export function AsioLogo({ className = '', size = 26 }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 256 256"
+      aria-label="ASIO"
+      className={`shrink-0 ${className}`}
+    >
+      <defs>
+        <linearGradient id="asio-logo-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#1e1e24" />
+          <stop offset="100%" stopColor="#09090b" />
+        </linearGradient>
+        <linearGradient id="asio-logo-accent" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#ff9478" />
+          <stop offset="100%" stopColor="#ff6b47" />
+        </linearGradient>
+      </defs>
+      <rect
+        x="8"
+        y="8"
+        width="240"
+        height="240"
+        rx="58"
+        fill="url(#asio-logo-bg)"
+        stroke="#ffffff"
+        strokeOpacity="0.12"
+        strokeWidth="6"
+      />
+      <rect x="62" y="102" width="22" height="52" rx="11" fill="url(#asio-logo-accent)" />
+      <rect x="98" y="68" width="22" height="120" rx="11" fill="url(#asio-logo-accent)" />
+      <rect x="134" y="84" width="22" height="88" rx="11" fill="#f4f4f5" />
+      <rect x="170" y="108" width="22" height="40" rx="11" fill="url(#asio-logo-accent)" />
+    </svg>
+  );
+}
+
+/**
+ * Spotify vektör ikonu.
  */
 export function SpotifyGlyph({ className = 'text-[#1ed760]', size = 15 }: IconProps) {
   return (
@@ -22,7 +63,7 @@ export function SpotifyGlyph({ className = 'text-[#1ed760]', size = 15 }: IconPr
 }
 
 /**
- * Clean 15px Apple Music glyph.
+ * Apple Music vektör ikonu.
  */
 export function AppleMusicGlyph({ className = 'text-[#fa243c]', size = 15 }: IconProps) {
   return (
@@ -40,7 +81,7 @@ export function AppleMusicGlyph({ className = 'text-[#fa243c]', size = 15 }: Ico
 }
 
 /**
- * Clean 15px YouTube Music glyph (audio stream engine).
+ * YouTube Music vektör ikonu.
  */
 export function YouTubeMusicGlyph({ className = 'text-[#ff0033]', size = 15 }: IconProps) {
   return (
@@ -55,4 +96,84 @@ export function YouTubeMusicGlyph({ className = 'text-[#ff0033]', size = 15 }: I
       <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 16.5c-3.58 0-6.5-2.92-6.5-6.5S8.42 5.5 12 5.5s6.5 2.92 6.5 6.5-2.92 6.5-6.5 6.5zm0-11.5c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5zm-1.8 7.6V9.4l4.6 2.6-4.6 2.6z" />
     </svg>
   );
+}
+
+/**
+ * Bilgisayarım (yerel müzik dosyaları) ikonu.
+ */
+export function LocalMusicGlyph({ className = 'text-emerald-400', size = 15 }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-label="Bilgisayarım"
+      className={`shrink-0 ${className}`}
+    >
+      <rect x="2.5" y="4" width="19" height="13" rx="2.5" stroke="currentColor" strokeWidth="2" />
+      <path d="M8 20h8M12 17v3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      <path
+        d="M9 12.5V9.2l5-1.1v3.7"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="8.2" cy="12.7" r="1.2" fill="currentColor" />
+      <circle cx="13.2" cy="11.9" r="1.2" fill="currentColor" />
+    </svg>
+  );
+}
+
+export function SpotifyBadge({ size = 36, className = '' }: IconProps) {
+  const iconSize = Math.round(size * 0.56);
+  return (
+    <div
+      style={{ width: size, height: size }}
+      className={`flex shrink-0 items-center justify-center rounded-xl bg-[#1db954]/15 ring-1 ring-inset ring-[#1db954]/25 ${className}`}
+    >
+      <SpotifyGlyph size={iconSize} className="text-[#1ed760]" />
+    </div>
+  );
+}
+
+export function AppleMusicBadge({ size = 36, className = '' }: IconProps) {
+  const iconSize = Math.round(size * 0.56);
+  return (
+    <div
+      style={{ width: size, height: size }}
+      className={`flex shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#fa233b]/25 to-[#fb5c74]/15 ring-1 ring-inset ring-[#fa243c]/30 ${className}`}
+    >
+      <AppleMusicGlyph size={iconSize} className="text-[#ff3b52]" />
+    </div>
+  );
+}
+
+export function YouTubeMusicBadge({ size = 36, className = '' }: IconProps) {
+  const iconSize = Math.round(size * 0.56);
+  return (
+    <div
+      style={{ width: size, height: size }}
+      className={`flex shrink-0 items-center justify-center rounded-xl bg-[#ff0033]/15 ring-1 ring-inset ring-[#ff0033]/25 ${className}`}
+    >
+      <YouTubeMusicGlyph size={iconSize} className="text-[#ff274f]" />
+    </div>
+  );
+}
+
+export function LocalMusicBadge({ size = 36, className = '' }: IconProps) {
+  const iconSize = Math.round(size * 0.56);
+  return (
+    <div
+      style={{ width: size, height: size }}
+      className={`flex shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 ring-1 ring-inset ring-emerald-400/25 ${className}`}
+    >
+      <LocalMusicGlyph size={iconSize} className="text-emerald-400" />
+    </div>
+  );
+}
+
+export function AsioBadge({ size = 36, className = '' }: IconProps) {
+  return <AsioLogo size={size} className={className} />;
 }

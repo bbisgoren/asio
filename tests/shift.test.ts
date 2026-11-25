@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { parseAppleMusicUrl, parseSpotifyUrl } from '../electron/services/urlParsers';
+import {
+  parseAppleMusicUrl,
+  parseSpotifyUrl,
+  parseYouTubePlaylistUrl,
+  parseYouTubeVideoUrl
+} from '../electron/services/urlParsers';
 
 test('parseAppleMusicUrl parses playlist and album URLs across storefronts', () => {
   const pl = parseAppleMusicUrl(
@@ -39,4 +44,21 @@ test('parseSpotifyUrl parses playlist and album URLs with query params', () => {
   });
 
   assert.equal(parseSpotifyUrl('https://music.apple.com/tr/playlist/foo/pl.123'), null);
+});
+
+test('parseYouTubePlaylistUrl and parseYouTubeVideoUrl parse YouTube and YouTube Music URLs', () => {
+  assert.deepEqual(
+    parseYouTubePlaylistUrl('https://music.youtube.com/playlist?list=RDCLAK5uy_kmPRjHDECIcuVwnKsx2Ng7fyNgFKWNJFs'),
+    { playlistId: 'RDCLAK5uy_kmPRjHDECIcuVwnKsx2Ng7fyNgFKWNJFs' }
+  );
+  assert.deepEqual(
+    parseYouTubePlaylistUrl('https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=VLPL1234567890'),
+    { playlistId: 'PL1234567890' }
+  );
+  assert.equal(parseYouTubePlaylistUrl('https://open.spotify.com/playlist/123'), null);
+
+  assert.equal(parseYouTubeVideoUrl('https://music.youtube.com/watch?v=fHI8X4OXluQ&si=xyz'), 'fHI8X4OXluQ');
+  assert.equal(parseYouTubeVideoUrl('https://youtu.be/bpOSxM0rNPM?t=12'), 'bpOSxM0rNPM');
+  assert.equal(parseYouTubeVideoUrl('https://www.youtube.com/shorts/dX3k_QDnzHE'), 'dX3k_QDnzHE');
+  assert.equal(parseYouTubeVideoUrl('not-a-youtube-url'), null);
 });

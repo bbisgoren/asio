@@ -6,10 +6,14 @@ export type {
   AudioQuality,
   DemoLatency,
   LibrarySnapshot,
+  LocalFolder,
   Platform,
   PlaybackRate,
+  PlaybackSource,
+  PlaybackStreamInfo,
   Playlist,
   PreferredAudioCodec,
+  RepeatModeSetting,
   SearchFilter,
   ShiftDestination,
   ShiftExecuteRequest,
@@ -18,11 +22,16 @@ export type {
   ShiftMatchStatus,
   ShiftSourcePreview,
   SpotifyAuthState,
+  SpotifyDevice,
+  SpotifyPlaybackErrorCode,
+  SpotifyPlaybackState,
+  SpotifyPlayResult,
   SyncJob,
   SyncJobType,
   SyncStatusSnapshot,
   SyncTarget,
-  Track
+  Track,
+  YouTubeMusicAuthState
 } from '../../electron/types';
 export { DEFAULT_APP_SETTINGS } from '../../electron/types';
 
@@ -36,6 +45,7 @@ export type AppView =
   | { type: 'home' }
   | { type: 'search' }
   | { type: 'liked' }
+  | { type: 'local' }
   | { type: 'shift' }
   | { type: 'accounts' }
   | { type: 'library' }
@@ -52,4 +62,10 @@ export function formatDuration(ms: number): string {
 
 export function formatArtists(artists: Array<{ name: string }>): string {
   return artists.map((a) => a.name).join(', ') || 'Bilinmeyen Sanatçı';
+}
+
+export function formatFileSize(bytes?: number): string {
+  if (!bytes || bytes <= 0) return '–';
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }

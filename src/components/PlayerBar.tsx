@@ -60,6 +60,7 @@ export function PlayerBar({ compact = false }: PlayerBarProps) {
   const closeFullscreen = useAppStore((s) => s.closeFullscreen);
   const setFullscreenTab = useAppStore((s) => s.setFullscreenTab);
   const toggleFavorite = useAppStore((s) => s.toggleFavorite);
+  const openTrackInfo = useAppStore((s) => s.openTrackInfo);
 
   const isFav = currentTrack ? favorites.some((f) => f.canonicalId === currentTrack.canonicalId) : false;
   const lyricsActive = isFullscreenOpen ? fullscreenTab === 'lyrics' : isQueueOpen && rightPanelTab === 'lyrics';
@@ -82,7 +83,15 @@ export function PlayerBar({ compact = false }: PlayerBarProps) {
   return (
     <footer className="mx-3 mt-2.5 grid h-[76px] shrink-0 grid-cols-[1fr_minmax(0,1.3fr)_1fr] items-center gap-4 rounded-[14px] bg-asio-surface px-4 select-none">
       {/* Şimdi çalan */}
-      <div className="flex min-w-0 items-center gap-3">
+      <div
+        onContextMenu={(e) => {
+          if (currentTrack) {
+            e.preventDefault();
+            openTrackInfo(currentTrack);
+          }
+        }}
+        className="flex min-w-0 items-center gap-3"
+      >
         {currentTrack ? (
           <>
             {currentTrack.artworkUrl ? (

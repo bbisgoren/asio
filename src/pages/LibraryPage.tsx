@@ -1,10 +1,12 @@
 import { useState, type ReactNode } from 'react';
-import { Heart, MusicNote, Plus } from '@phosphor-icons/react';
+import { Desktop, Heart, MusicNote, Plus } from '@phosphor-icons/react';
+import { AppleMusicGlyph, SpotifyGlyph, YouTubeMusicGlyph } from '../components/PlatformIcons';
 import { useAppStore } from '../store/useAppStore';
 
 /** Mobil düzende "Kitaplık" sekmesi. */
 export function LibraryPage() {
   const library = useAppStore((s) => s.library);
+  const localFilesEnabled = useAppStore((s) => s.settings.localFilesEnabled);
   const setView = useAppStore((s) => s.setView);
   const createPlaylist = useAppStore((s) => s.createPlaylist);
 
@@ -22,10 +24,18 @@ export function LibraryPage() {
     <div className="px-4 pb-6 pt-4">
       <h1 className="text-[24px] font-bold tracking-[-0.03em] text-asio-text">Kitaplık</h1>
       <div className="mt-3 flex gap-2">
-        <span className="flex h-8 items-center rounded-full bg-asio-text px-3.5 text-[13px] font-semibold text-asio-bg">Listeler</span>
-        <span className="flex h-8 items-center gap-1.5 rounded-full bg-white/[0.06] px-3.5 text-[13px] text-asio-faint" title="Yakında">
-          Bilgisayarım
+        <span className="flex h-8 items-center rounded-full bg-asio-text px-3.5 text-[13px] font-semibold text-asio-bg">
+          Listeler
         </span>
+        {localFilesEnabled && (
+          <button
+            type="button"
+            onClick={() => setView({ type: 'local' })}
+            className="flex h-8 items-center gap-1.5 rounded-full bg-white/[0.08] px-3.5 text-[13px] font-medium text-asio-text hover:bg-white/[0.14]"
+          >
+            Bilgisayarım ({library.localTracks.length})
+          </button>
+        )}
       </div>
 
       <div className="mt-3">
@@ -39,11 +49,32 @@ export function LibraryPage() {
             </div>
           }
         />
+        {localFilesEnabled && (
+          <Row
+            title="Bilgisayarım"
+            subtitle={`${library.localTracks.length} şarkı`}
+            onClick={() => setView({ type: 'local' })}
+            cover={
+              <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-emerald-500 to-teal-800">
+                <Desktop size={18} weight="fill" className="text-white" />
+              </div>
+            }
+          />
+        )}
         {library.playlists.map((pl) => (
           <Row
             key={pl.id}
             title={pl.title}
             subtitle={`${pl.trackCount} şarkı`}
+            badge={
+              pl.source === 'SPOTIFY' ? (
+                <SpotifyGlyph size={11} />
+              ) : pl.source === 'APPLE_MUSIC' ? (
+                <AppleMusicGlyph size={11} />
+              ) : pl.source === 'YOUTUBE_MUSIC' ? (
+                <YouTubeMusicGlyph size={11} />
+              ) : undefined
+            }
             onClick={() => setView({ type: 'playlist', playlistId: pl.id })}
             cover={
               pl.artworkUrl ? (
@@ -94,11 +125,13 @@ export function LibraryPage() {
 function Row({
   title,
   subtitle,
+  badge,
   cover,
   onClick
 }: {
   title: string;
   subtitle: string;
+  badge?: ReactNode;
   cover: ReactNode;
   onClick: () => void;
 }) {
@@ -107,7 +140,10 @@ function Row({
       <div className="h-12 w-12 shrink-0 overflow-hidden rounded-md">{cover}</div>
       <div className="min-w-0">
         <div className="truncate text-sm font-medium text-asio-text">{title}</div>
-        <div className="truncate text-xs text-asio-faint">{subtitle}</div>
+        <div className="flex items-center gap-1.5 truncate text-xs text-asio-faint">
+          {badge}
+          <span className="truncate">{subtitle}</span>
+        </div>
       </div>
     </button>
   );

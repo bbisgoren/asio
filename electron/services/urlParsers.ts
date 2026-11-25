@@ -33,3 +33,38 @@ export function parseSpotifyUrl(rawUrl: string): { kind: 'playlist' | 'album'; i
     return null;
   }
 }
+
+export function parseYouTubePlaylistUrl(rawUrl: string): { playlistId: string } | null {
+  try {
+    const u = new URL(rawUrl.trim());
+    const host = u.hostname.toLowerCase();
+    if (!host.includes('youtube.com') && !host.includes('youtu.be')) return null;
+    const list = u.searchParams.get('list')?.trim();
+    if (!list) return null;
+    const playlistId = list.startsWith('VL') && list.length > 4 ? list.slice(2) : list;
+    return playlistId ? { playlistId } : null;
+  } catch {
+    return null;
+  }
+}
+
+export function parseYouTubeVideoUrl(rawUrl: string): string | null {
+  try {
+    const u = new URL(rawUrl.trim());
+    const host = u.hostname.toLowerCase();
+    if (host === 'youtu.be' || host.endsWith('.youtu.be')) {
+      const id = u.pathname.split('/').filter(Boolean)[0];
+      return id && /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
+    }
+    if (!host.includes('youtube.com')) return null;
+    const v = u.searchParams.get('v')?.trim();
+    if (v && /^[A-Za-z0-9_-]{11}$/.test(v)) return v;
+    const parts = u.pathname.split('/').filter(Boolean);
+    if ((parts[0] === 'shorts' || parts[0] === 'embed') && parts[1] && /^[A-Za-z0-9_-]{11}$/.test(parts[1])) {
+      return parts[1];
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}

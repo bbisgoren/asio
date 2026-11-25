@@ -4,97 +4,109 @@ import {
   type AppSettings,
   type AppleMusicAuthState,
   type LibrarySnapshot,
+  type PlaybackSource,
+  type PlaybackStreamInfo,
   type Playlist,
   type SearchFilter,
   type SpotifyAuthState,
   type SyncJob,
   type SyncJobType,
   type SyncTarget,
-  type Track
+  type Track,
+  type YouTubeMusicAuthState
 } from '../types/asio';
+import { createArtworkDataUri } from './demoContent';
 
 export const DEMO_TRACKS: Track[] = [
   {
-    canonicalId: 'isrc:USUG11904206',
-    title: 'Blinding Lights',
-    artists: [{ id: 'sp:1', name: 'The Weeknd' }],
-    albumTitle: 'After Hours',
-    durationMs: 200_040,
-    artworkUrl: 'https://picsum.photos/seed/asio-weeknd/400/400',
-    isrc: 'USUG11904206',
-    spotifyId: '0VjIjW4GlUZAMYd2vXMi3b',
-    appleId: '1488408568',
-    ytVideoId: 'fHI8X4OXluQ',
+    canonicalId: 'demo:neon-horizon',
+    title: 'Gece Frekansı',
+    artists: [{ id: 'demo_artist:1', name: 'Kuzey Sinyali' }],
+    albumTitle: 'Turuncu Ufuk',
+    durationMs: 204_000,
+    artworkUrl: createArtworkDataUri('Gece Frekansı', '#2a0e4a', '#0f172a', '#ff7a59'),
+    isrc: 'TRDM02600001',
+    spotifyId: 'sp_demo_1',
+    appleId: 'am_demo_1',
+    ytVideoId: 'yt_demo_1',
     isOfficialTopicChannel: true
   },
   {
-    canonicalId: 'isrc:GBUM71029604',
-    title: 'Do I Wanna Know?',
-    artists: [{ id: 'sp:2', name: 'Arctic Monkeys' }],
-    albumTitle: 'AM',
-    durationMs: 272_394,
-    artworkUrl: 'https://picsum.photos/seed/asio-am/400/400',
-    isrc: 'GBUM71029604',
-    spotifyId: '5FVd6KXrgO9B3JPmC8OPst',
-    appleId: '663097964',
-    ytVideoId: 'bpOSxM0rNPM',
+    canonicalId: 'demo:velvet-rain',
+    title: 'Kıyıdan Uzağa',
+    artists: [{ id: 'demo_artist:2', name: 'Mavi Dalga' }],
+    albumTitle: 'Kuzey Rüzgârı',
+    durationMs: 248_000,
+    artworkUrl: createArtworkDataUri('Kıyıdan Uzağa', '#0f293a', '#090d16', '#38bdf8'),
+    isrc: 'TRDM02600002',
+    spotifyId: 'sp_demo_2',
+    appleId: 'am_demo_2',
+    ytVideoId: 'yt_demo_2',
     isOfficialTopicChannel: true
   },
   {
-    canonicalId: 'isrc:USRC17607839',
-    title: 'Midnight City',
-    artists: [{ id: 'sp:3', name: 'M83' }],
-    albumTitle: "Hurry Up, We're Dreaming",
-    durationMs: 243_960,
-    artworkUrl: 'https://picsum.photos/seed/asio-m83/400/400',
-    isrc: 'USRC17607839',
-    spotifyId: '1eyzqe2QqGZUmfcPZtrIyt',
-    appleId: '470109544',
-    ytVideoId: 'dX3k_QDnzHE',
+    canonicalId: 'demo:solar-echo',
+    title: 'Quiet Satellites',
+    artists: [{ id: 'demo_artist:3', name: 'Aether' }],
+    albumTitle: 'Silver Tide',
+    durationMs: 236_000,
+    artworkUrl: createArtworkDataUri('Quiet Satellites', '#2c123d', '#111118', '#c084fc'),
+    isrc: 'USDM02600003',
+    spotifyId: 'sp_demo_3',
+    appleId: 'am_demo_3',
+    ytVideoId: 'yt_demo_3',
     isOfficialTopicChannel: true
   },
   {
-    canonicalId: 'sp:4PTG3Z6ehGkBFwjybzWkR8',
-    title: 'Nightcall',
-    artists: [{ id: 'sp:4', name: 'Kavinsky' }],
-    albumTitle: 'OutRun',
-    durationMs: 258_413,
-    artworkUrl: 'https://picsum.photos/seed/asio-kavinsky/400/400',
-    spotifyId: '0U0ldCRmgCqhVvD6ksG63j',
+    canonicalId: 'demo:midnight-tram',
+    title: 'Son Tramvay',
+    artists: [{ id: 'demo_artist:4', name: 'Lodos' }],
+    albumTitle: 'Şehir Işıkları',
+    durationMs: 219_000,
+    artworkUrl: createArtworkDataUri('Son Tramvay', '#381024', '#0b0b0f', '#fb7185'),
+    spotifyId: 'sp_demo_4',
+    ytVideoId: 'yt_demo_4',
+    isOfficialTopicChannel: true
+  },
+  {
+    canonicalId: 'demo:local-aurora',
+    title: 'Kuzey Işığı (Stüdyo Kaydı)',
+    artists: [{ id: 'demo_artist:5', name: 'Atlas Ensemble' }],
+    albumTitle: 'Ahşap Salon Oturumları',
+    durationMs: 262_000,
+    artworkUrl: createArtworkDataUri('Kuzey Işığı', '#0d2e26', '#0a0f12', '#34d399'),
+    isrc: 'TRDM02600005',
+    ytVideoId: 'yt_demo_5',
+    localPath: 'D:\\Müzik\\Atlas Ensemble\\01 - Kuzey Işığı.flac',
+    localFormat: 'FLAC',
+    localSampleRate: 96_000,
+    localBitDepth: 24,
+    localBitrateKbps: 2850,
+    localFileSize: 93_400_000,
+    isOfficialTopicChannel: true
+  },
+  {
+    canonicalId: 'demo:local-amber',
+    title: 'Sabah Kahvesi (Akustik)',
+    artists: [{ id: 'demo_artist:6', name: ' Eylül Trio' }],
+    albumTitle: 'Balkon Kayıtları',
+    durationMs: 194_000,
+    artworkUrl: createArtworkDataUri('Sabah Kahvesi', '#362110', '#0c0a09', '#fbbf24'),
+    localPath: 'D:\\Müzik\\Eylül Trio\\Sabah Kahvesi.mp3',
+    localFormat: 'MP3',
+    localSampleRate: 44_100,
+    localBitrateKbps: 320,
+    localFileSize: 7_760_000,
     isOfficialTopicChannel: false
-  },
-  {
-    canonicalId: 'yt:5qap5aO4i9A',
-    title: 'Resonance',
-    artists: [{ id: 'yt:5', name: 'HOME' }],
-    albumTitle: 'Odyssey',
-    durationMs: 212_000,
-    artworkUrl: 'https://picsum.photos/seed/asio-home/400/400',
-    appleId: '1122334455',
-    ytVideoId: '8GW6sLrK40k',
-    isOfficialTopicChannel: true
-  },
-  {
-    canonicalId: 'isrc:TR0012024001',
-    title: 'Geceler (Acoustic Session)',
-    artists: [{ id: 'sp:6', name: 'Duman' }],
-    albumTitle: 'Kufi',
-    durationMs: 234_500,
-    artworkUrl: 'https://picsum.photos/seed/asio-duman/400/400',
-    isrc: 'TR0012024001',
-    spotifyId: 'sp_duman_1',
-    appleId: 'am_duman_1',
-    ytVideoId: 'yt_duman_1',
-    isOfficialTopicChannel: true
   }
 ];
 
 export const DEMO_PLAYLISTS: Playlist[] = [
   {
     id: 'sp:demo-night-drive',
-    title: 'Gece Sürüşü // OLED',
-    description: 'Synthwave, dark pop ve gece enerjisi — Spotify senkronize',
-    artworkUrl: 'https://picsum.photos/seed/asio-pl-night/400/400',
+    title: 'Gece Sürüşü',
+    description: 'Synthwave ve gece temposu — Spotify listesi',
+    artworkUrl: DEMO_TRACKS[0].artworkUrl,
     source: 'SPOTIFY',
     remoteId: 'demo-night-drive',
     trackCount: 4,
@@ -103,9 +115,9 @@ export const DEMO_PLAYLISTS: Playlist[] = [
   },
   {
     id: 'am:demo-apple-chill',
-    title: 'Apple Music — Gece Modu',
-    description: 'Apple Music kütüphanesinden senkronize liste',
-    artworkUrl: 'https://picsum.photos/seed/asio-pl-apple/400/400',
+    title: 'Sakin Akşamlar',
+    description: 'Apple Music kitaplığından eşitlenen liste',
+    artworkUrl: DEMO_TRACKS[1].artworkUrl,
     source: 'APPLE_MUSIC',
     remoteId: 'p.demo-apple-chill',
     trackCount: 3,
@@ -114,9 +126,9 @@ export const DEMO_PLAYLISTS: Playlist[] = [
   },
   {
     id: 'local:demo-unified',
-    title: 'Spotify + Apple Ortak',
-    description: 'İki platformdan tek listede birleştirilen favoriler',
-    artworkUrl: 'https://picsum.photos/seed/asio-pl-mix/400/400',
+    title: 'Ortak Seçki',
+    description: 'Spotify ve Apple Music listelerinin birleşimi',
+    artworkUrl: DEMO_TRACKS[2].artworkUrl,
     source: 'LOCAL',
     linkedRemoteIds: {
       spotify: 'demo-night-drive',
@@ -129,10 +141,20 @@ export const DEMO_PLAYLISTS: Playlist[] = [
 ];
 
 export function createDemoSnapshot(): LibrarySnapshot {
+  const localTracks = DEMO_TRACKS.filter((t) => Boolean(t.localPath));
   return {
     favorites: [DEMO_TRACKS[0], DEMO_TRACKS[1], DEMO_TRACKS[4]],
     recentTracks: DEMO_TRACKS.slice(0, 5),
-    playlists: DEMO_PLAYLISTS,
+    playlists: structuredClone(DEMO_PLAYLISTS),
+    localTracks: structuredClone(localTracks),
+    localFolders: [
+      {
+        path: 'D:\\Müzik',
+        trackCount: localTracks.length,
+        addedAt: Date.now() - 86_400_000,
+        lastScannedAt: Date.now() - 120_000
+      }
+    ],
     mappingCount: 14,
     syncStatus: {
       pendingCount: 0,
@@ -143,7 +165,7 @@ export function createDemoSnapshot(): LibrarySnapshot {
         {
           id: 'sync:demo-1',
           type: 'LIKE',
-          trackTitle: 'Blinding Lights',
+          trackTitle: DEMO_TRACKS[0].title,
           track: DEMO_TRACKS[0],
           targets: ['SPOTIFY', 'APPLE_MUSIC'],
           syncedTargets: ['SPOTIFY', 'APPLE_MUSIC'],
@@ -241,22 +263,45 @@ export function installBrowserDemoBridgeIfNeeded(): void {
 function createDemoBridge(): AsioBridge {
   let snapshot: LibrarySnapshot = createDemoSnapshot();
   let demoSettings: AppSettings = { ...readStoredBrowserSettings(), demoMode: true };
+  const browserBlobUrls = new Map<string, string>();
+
   let spAuth: SpotifyAuthState = {
     isConnected: true,
     clientId: 'demo-client-id',
-    displayName: 'Barış (Demo)',
-    userId: 'baris_demo'
+    displayName: 'Demo Kullanıcı',
+    userId: 'asio_demo',
+    product: 'premium',
+    isPremium: true
   };
   let amAuth: AppleMusicAuthState = {
     isConnected: true,
     storefront: 'tr',
     hasDeveloperToken: true
   };
+  let ytAuth: YouTubeMusicAuthState = {
+    isConnected: false,
+    accountName: 'YouTube Music'
+  };
+
+  const allKnownTracks = (): Track[] => {
+    const map = new Map<string, Track>();
+    for (const t of [
+      ...DEMO_TRACKS,
+      ...snapshot.localTracks,
+      ...snapshot.favorites,
+      ...snapshot.recentTracks,
+      ...snapshot.playlists.flatMap((p) => p.tracks)
+    ]) {
+      map.set(t.canonicalId, t);
+    }
+    return Array.from(map.values());
+  };
 
   const recordSyncJob = (type: SyncJobType, track: Track, playlistId?: string) => {
     const targets: SyncTarget[] = [];
     if (spAuth.isConnected) targets.push('SPOTIFY');
     if (amAuth.isConnected) targets.push('APPLE_MUSIC');
+    if (ytAuth.isConnected) targets.push('YOUTUBE_MUSIC');
     if (targets.length === 0) return;
 
     const failed = demoSimulation.failSync;
@@ -338,11 +383,25 @@ function createDemoBridge(): AsioBridge {
         spAuth = {
           isConnected: true,
           clientId: clientId || spAuth.clientId || 'demo-client-id',
-          displayName: 'Barış (Demo)',
-          userId: 'baris_demo'
+          displayName: 'Demo Kullanıcı',
+          userId: 'asio_demo',
+          product: 'premium',
+          isPremium: true
         };
         return { ...spAuth };
       },
+      connectSpotifyWeb: async () => {
+        spAuth = {
+          isConnected: true,
+          clientId: spAuth.clientId || 'demo-client-id',
+          displayName: 'Demo Kullanıcı',
+          userId: 'asio_demo',
+          product: 'premium',
+          isPremium: true
+        };
+        return { ...spAuth };
+      },
+      refreshSpotifyProfile: async () => ({ ...spAuth }),
       disconnectSpotify: async () => {
         spAuth = { isConnected: false, clientId: spAuth.clientId };
         return { ...spAuth };
@@ -359,6 +418,15 @@ function createDemoBridge(): AsioBridge {
       disconnectAppleMusic: async () => {
         amAuth = { isConnected: false, storefront: amAuth.storefront, hasDeveloperToken: true };
         return { ...amAuth };
+      },
+      getYouTubeMusicState: async () => ({ ...ytAuth }),
+      connectYouTubeMusicWeb: async () => {
+        ytAuth = { isConnected: true, accountName: 'YouTube Music (Demo)' };
+        return { ...ytAuth };
+      },
+      disconnectYouTubeMusic: async () => {
+        ytAuth = { isConnected: false };
+        return { ...ytAuth };
       }
     },
     shift: {
@@ -401,7 +469,7 @@ function createDemoBridge(): AsioBridge {
       },
       searchManual: async (query) => {
         const q = query.trim().toLowerCase();
-        return DEMO_TRACKS.filter(
+        return allKnownTracks().filter(
           (t) =>
             t.title.toLowerCase().includes(q) ||
             t.artists.some((a) => a.name.toLowerCase().includes(q))
@@ -414,9 +482,16 @@ function createDemoBridge(): AsioBridge {
         const created: Playlist = {
           id: `local:shift-${Date.now()}`,
           title: req.title,
-          description: req.description ?? 'ASIO Shift ile aktarıldı',
+          description: req.description ?? 'Listeleri taşı ile aktarıldı',
           artworkUrl: req.artworkUrl ?? approved[0]?.artworkUrl,
-          source: req.destination === 'SPOTIFY' ? 'SPOTIFY' : req.destination === 'APPLE_MUSIC' ? 'APPLE_MUSIC' : 'LOCAL',
+          source:
+            req.destination === 'SPOTIFY'
+              ? 'SPOTIFY'
+              : req.destination === 'YOUTUBE_MUSIC'
+                ? 'YOUTUBE_MUSIC'
+                : req.destination === 'APPLE_MUSIC'
+                  ? 'APPLE_MUSIC'
+                  : 'LOCAL',
           trackCount: approved.length,
           tracks: approved,
           lastSyncedAt: Date.now()
@@ -437,7 +512,7 @@ function createDemoBridge(): AsioBridge {
       unified: async (query: string, filter: SearchFilter) => {
         await simulateLatency();
         const q = query.trim().toLowerCase();
-        return DEMO_TRACKS.filter((t) => {
+        return allKnownTracks().filter((t) => {
           const matchesText =
             t.title.toLowerCase().includes(q) ||
             t.artists.some((a) => a.name.toLowerCase().includes(q)) ||
@@ -508,13 +583,33 @@ function createDemoBridge(): AsioBridge {
           source: 'LOCAL',
           linkedRemoteIds: {
             spotify: selected.find((p) => p.source === 'SPOTIFY')?.remoteId,
-            appleMusic: selected.find((p) => p.source === 'APPLE_MUSIC')?.remoteId
+            appleMusic: selected.find((p) => p.source === 'APPLE_MUSIC')?.remoteId,
+            youtubeMusic: selected.find((p) => p.source === 'YOUTUBE_MUSIC')?.remoteId
           },
           trackCount: tracks.length,
           tracks,
           lastSyncedAt: Date.now()
         };
         snapshot = { ...snapshot, playlists: [unified, ...snapshot.playlists] };
+        return structuredClone(snapshot);
+      },
+      pushPlaylistToConnected: async (playlistId) => {
+        snapshot = {
+          ...snapshot,
+          playlists: snapshot.playlists.map((pl) =>
+            pl.id === playlistId
+              ? {
+                  ...pl,
+                  linkedRemoteIds: {
+                    spotify: spAuth.isConnected ? pl.linkedRemoteIds?.spotify ?? `sp_${pl.id}` : pl.linkedRemoteIds?.spotify,
+                    appleMusic: amAuth.isConnected ? pl.linkedRemoteIds?.appleMusic ?? `am_${pl.id}` : pl.linkedRemoteIds?.appleMusic,
+                    youtubeMusic: ytAuth.isConnected ? pl.linkedRemoteIds?.youtubeMusic ?? `VL_${pl.id}` : pl.linkedRemoteIds?.youtubeMusic
+                  },
+                  lastSyncedAt: Date.now()
+                }
+              : pl
+          )
+        };
         return structuredClone(snapshot);
       },
       toggleFavorite: async (track) => {
@@ -552,6 +647,41 @@ function createDemoBridge(): AsioBridge {
         snapshot = { ...snapshot, playlists: [pl, ...snapshot.playlists] };
         return structuredClone(snapshot);
       },
+      importPlaylistUrl: async (url) => {
+        const isSp = url.includes('spotify');
+        const isYt = url.includes('youtube') || url.includes('youtu.be');
+        const pl: Playlist = {
+          id: `local:import-${Date.now()}`,
+          title: isSp ? 'Spotify Liste' : isYt ? 'YouTube Liste' : 'Apple Music Liste',
+          description: 'Bağlantıdan eklendi',
+          artworkUrl: DEMO_TRACKS[0].artworkUrl,
+          source: 'LOCAL',
+          trackCount: 4,
+          tracks: DEMO_TRACKS.slice(0, 4),
+          lastSyncedAt: Date.now()
+        };
+        snapshot = { ...snapshot, playlists: [pl, ...snapshot.playlists] };
+        return { playlist: pl, snapshot: structuredClone(snapshot) };
+      },
+      renamePlaylist: async (playlistId, title) => {
+        const trimmed = title.trim();
+        if (trimmed) {
+          snapshot = {
+            ...snapshot,
+            playlists: snapshot.playlists.map((pl) =>
+              pl.id === playlistId ? { ...pl, title: trimmed } : pl
+            )
+          };
+        }
+        return structuredClone(snapshot);
+      },
+      deletePlaylist: async (playlistId) => {
+        snapshot = {
+          ...snapshot,
+          playlists: snapshot.playlists.filter((pl) => pl.id !== playlistId)
+        };
+        return structuredClone(snapshot);
+      },
       addToPlaylist: async (playlistId, track) => {
         snapshot = {
           ...snapshot,
@@ -586,31 +716,212 @@ function createDemoBridge(): AsioBridge {
         return structuredClone(snapshot);
       }
     },
+    local: {
+      pickFiles: async () => {
+        if (typeof document === 'undefined') {
+          return { addedCount: 0, snapshot: structuredClone(snapshot) };
+        }
+        const files = await new Promise<File[]>((resolve) => {
+          const input = document.createElement('input');
+          input.type = 'file';
+          input.multiple = true;
+          input.accept = '.mp3,.flac,.m4a,.wav,.ogg,.opus,.aac,audio/*';
+          input.onchange = () => resolve(Array.from(input.files ?? []));
+          input.oncancel = () => resolve([]);
+          input.click();
+        });
+        if (files.length === 0) return { addedCount: 0, snapshot: structuredClone(snapshot) };
+        const added: Track[] = files.map((file, idx) => {
+          const ext = file.name.includes('.') ? file.name.split('.').pop()!.toUpperCase() : 'MP3';
+          const base = file.name.replace(/\.[^.]+$/, '');
+          const parts = base.split(/\s+-\s+/);
+          const artist = parts.length >= 2 ? parts[0] : 'Bilgisayarım';
+          const title = parts.length >= 2 ? parts.slice(1).join(' - ') : base;
+          const id = `local:browser-${Date.now()}-${idx}`;
+          browserBlobUrls.set(id, URL.createObjectURL(file));
+          return {
+            canonicalId: id,
+            title,
+            artists: [{ id: `local_artist:${artist}`, name: artist }],
+            albumTitle: 'Bilgisayarım',
+            durationMs: 180_000,
+            artworkUrl: createArtworkDataUri(title, '#142822', '#0b0e12', '#34d399'),
+            localPath: `Bilgisayarım\\${file.name}`,
+            localFormat: ext,
+            localFileSize: file.size
+          };
+        });
+        snapshot = {
+          ...snapshot,
+          localTracks: [...added, ...snapshot.localTracks]
+        };
+        return { addedCount: added.length, snapshot: structuredClone(snapshot) };
+      },
+      pickFolder: async () => {
+        const sampleTrack: Track = {
+          canonicalId: `demo:local-folder-${Date.now()}`,
+          title: 'Gece Yürüyüşü (Kayıpsız)',
+          artists: [{ id: 'demo_artist:7', name: 'Pera Quartet' }],
+          albumTitle: 'Konser Kayıtları',
+          durationMs: 215_000,
+          artworkUrl: createArtworkDataUri('Gece Yürüyüşü', '#1b2838', '#09090b', '#60a5fa'),
+          localPath: 'D:\\Arşiv\\Pera Quartet - Gece Yürüyüşü.flac',
+          localFormat: 'FLAC',
+          localSampleRate: 48_000,
+          localBitDepth: 24,
+          localBitrateKbps: 1620,
+          localFileSize: 43_500_000
+        };
+        const folderPath = 'D:\\Arşiv';
+        if (!snapshot.localFolders.some((f) => f.path === folderPath)) {
+          snapshot = {
+            ...snapshot,
+            localTracks: [sampleTrack, ...snapshot.localTracks],
+            localFolders: [
+              ...snapshot.localFolders,
+              { path: folderPath, trackCount: 1, addedAt: Date.now(), lastScannedAt: Date.now() }
+            ]
+          };
+          return { addedCount: 1, snapshot: structuredClone(snapshot) };
+        }
+        return { addedCount: 0, snapshot: structuredClone(snapshot) };
+      },
+      importPaths: async () => ({ addedCount: 0, snapshot: structuredClone(snapshot) }),
+      rescanFolders: async () => ({
+        totalCount: snapshot.localTracks.length,
+        snapshot: structuredClone(snapshot)
+      }),
+      removeFolder: async (folderPath) => {
+        snapshot = {
+          ...snapshot,
+          localFolders: snapshot.localFolders.filter((f) => f.path !== folderPath),
+          localTracks: snapshot.localTracks.filter((t) => !t.localPath?.startsWith(folderPath))
+        };
+        return structuredClone(snapshot);
+      },
+      removeTrack: async (canonicalId) => {
+        snapshot = {
+          ...snapshot,
+          localTracks: snapshot.localTracks.filter((t) => t.canonicalId !== canonicalId)
+        };
+        return structuredClone(snapshot);
+      },
+      showInFolder: async () => {},
+      getPathForDroppedFile: () => ''
+    },
     playback: {
-      prepareTrackUrl: async () => {
+      prepareTrackUrl: async (track) => {
         await simulateLatency();
         if (demoSimulation.failPlayback) {
           throw new Error('Simüle edilmiş oynatma hatası (geliştirici ayarı).');
         }
-        return demoAudioUrl;
+        return browserBlobUrls.get(track.canonicalId) ?? demoAudioUrl;
+      },
+      getStreamInfo: async (track): Promise<PlaybackStreamInfo> => {
+        const localMatch = snapshot.localTracks.find(
+          (lt) => lt.canonicalId === track.canonicalId || (track.isrc && lt.isrc === track.isrc)
+        );
+        const useLocal =
+          track.preferredSource === 'local' ||
+          (!track.preferredSource && Boolean(localMatch) && demoSettings.preferredPrimarySource === 'local');
+        if (useLocal && localMatch) {
+          return {
+            canonicalId: track.canonicalId,
+            activeSource: 'local',
+            formatLabel: `${localMatch.localFormat ?? 'FLAC'}${localMatch.localBitDepth ? ` ${localMatch.localBitDepth}/${(localMatch.localSampleRate ?? 48000) / 1000} kHz` : ''}`,
+            bitrateKbps: localMatch.localBitrateKbps,
+            localPath: localMatch.localPath,
+            availableLocalTrack: localMatch
+          };
+        }
+        const useSpotify =
+          track.preferredSource === 'spotify' ||
+          (!track.preferredSource &&
+            !demoSettings.autoSourceSelect &&
+            demoSettings.preferredPrimarySource === 'spotify');
+        if (useSpotify) {
+          return {
+            canonicalId: track.canonicalId,
+            activeSource: 'spotify',
+            formatLabel: 'Spotify Premium (Demo)',
+            deviceName: 'Demo Bilgisayar',
+            availableLocalTrack: localMatch
+          };
+        }
+        return {
+          canonicalId: track.canonicalId,
+          activeSource: 'demo',
+          formatLabel: 'Demo · Sessiz WAV',
+          availableLocalTrack: localMatch
+        };
+      },
+      setPreferredSource: async (canonicalId: string, source: PlaybackSource | null) => {
+        const patchTrack = (t: Track): Track => {
+          if (t.canonicalId !== canonicalId) return t;
+          const copy = { ...t };
+          if (source) copy.preferredSource = source;
+          else delete copy.preferredSource;
+          return copy;
+        };
+        snapshot = {
+          ...snapshot,
+          localTracks: snapshot.localTracks.map(patchTrack),
+          favorites: snapshot.favorites.map(patchTrack),
+          recentTracks: snapshot.recentTracks.map(patchTrack),
+          playlists: snapshot.playlists.map((pl) => ({ ...pl, tracks: pl.tracks.map(patchTrack) }))
+        };
+        const found = allKnownTracks().find((t) => t.canonicalId === canonicalId);
+        return { track: found, snapshot: structuredClone(snapshot) };
+      },
+      bindLocalFile: async (track) => {
+        const merged: Track = {
+          ...track,
+          localPath: `Bilgisayarım\\${track.title}.flac`,
+          localFormat: 'FLAC',
+          localSampleRate: 48_000,
+          localBitDepth: 24,
+          preferredSource: 'local'
+        };
+        snapshot = {
+          ...snapshot,
+          localTracks: [merged, ...snapshot.localTracks.filter((t) => t.canonicalId !== merged.canonicalId)]
+        };
+        return { track: merged, snapshot: structuredClone(snapshot) };
       },
       findAlternatives: async (track) => [
         {
           ...track,
           canonicalId: `yt:alt1-${track.canonicalId}`,
-          title: `${track.title} (Official Audio)`,
+          title: `${track.title} (Stüdyo Sürümü)`,
           ytVideoId: 'alt_official_1'
         },
         {
           ...track,
           canonicalId: `yt:alt2-${track.canonicalId}`,
-          title: `${track.title} (Live Session)`,
+          title: `${track.title} (Canlı Kayıt)`,
           durationMs: track.durationMs + 14_000,
           ytVideoId: 'alt_live_2'
         }
       ],
       overrideMapping: async () => {},
-      clearCache: async () => 0
+      clearCache: async () => 0,
+      spotify: {
+        play: async (track) => ({
+          ok: true,
+          deviceId: 'demo-pc',
+          deviceName: 'Demo Bilgisayar',
+          spotifyId: track.spotifyId ?? 'sp_demo_1'
+        }),
+        pause: async () => {},
+        resume: async () => {},
+        seek: async () => {},
+        setVolume: async () => {},
+        getState: async () => null,
+        getDevices: async () => [
+          { id: 'demo-pc', name: 'Demo Bilgisayar', type: 'Computer', isActive: true, volumePercent: 85 }
+        ],
+        openClient: async () => {}
+      }
     },
     settings: {
       get: async () => ({ ...demoSettings, demoMode: true }),

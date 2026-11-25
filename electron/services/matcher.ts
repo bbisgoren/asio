@@ -203,11 +203,12 @@ export class MetadataMatchingEngine {
   ) {}
 
   async resolveVideoId(track: Track): Promise<string> {
-    if (track.ytVideoId) return track.ytVideoId;
     const cacheKey = track.spotifyId ?? track.appleId ?? track.canonicalId;
 
-    // 1. Local mapping cache hit
+    // 1. Local mapping cache hit (manual overrides always win)
     const cached = this.store.getMapping(cacheKey);
+    if (cached?.isManualOverride) return cached.ytVideoId;
+    if (track.ytVideoId) return track.ytVideoId;
     if (cached) return cached.ytVideoId;
 
     // 2. Stage 1: ISRC search

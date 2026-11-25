@@ -5,10 +5,21 @@ import { getAsioBridge } from '../data/demoData';
 import { useAppStore } from '../store/useAppStore';
 import type { SearchFilter, Track } from '../types/asio';
 
+const QUICK_SUGGESTIONS = [
+  'Türkçe Alternatif',
+  'Gece Sürüşü',
+  'Akustik',
+  'Lo-Fi',
+  'Synthwave',
+  'Klasik'
+];
+
 export function SearchPage() {
   const query = useAppStore((s) => s.searchQuery);
   const setSearchQuery = useAppStore((s) => s.setSearchQuery);
+  const advancedMode = useAppStore((s) => s.settings.advancedMode);
   const showTechnical = useAppStore((s) => s.settings.showQualityBadge);
+  const showSourceFilter = advancedMode && showTechnical;
   const logDev = useAppStore((s) => s.logDev);
   const [filter, setFilter] = useState<SearchFilter>('ALL');
   const [results, setResults] = useState<Track[]>([]);
@@ -50,10 +61,10 @@ export function SearchPage() {
     };
   }, [query, filter, logDev]);
 
-  // Kaynak filtresi yalnızca "Teknik bilgileri göster" açıkken kullanılabilir.
+  // Kaynak filtresi yalnızca Gelişmiş mod + "Teknik bilgileri göster" açıkken kullanılabilir.
   useEffect(() => {
-    if (!showTechnical) setFilter('ALL');
-  }, [showTechnical]);
+    if (!showSourceFilter) setFilter('ALL');
+  }, [showSourceFilter]);
 
   const filters: Array<{ id: SearchFilter; label: string }> = [
     { id: 'ALL', label: 'Tümü' },
@@ -75,7 +86,7 @@ export function SearchPage() {
         />
       </div>
 
-      {showTechnical && (
+      {showSourceFilter && (
       <div className="frosted-bar sticky top-0 z-20 flex items-center gap-2.5 px-6 py-3.5">
         {filters.map((f) => {
           const active = filter === f.id;
@@ -123,20 +134,32 @@ export function SearchPage() {
             <h1 className="mb-3 text-[20px] font-bold tracking-[-0.02em] text-white">
               Şarkılar
             </h1>
-            <TrackList tracks={results} stickyTopClass={showTechnical ? 'top-[60px]' : 'top-0'} />
+            <TrackList tracks={results} stickyTopClass={showSourceFilter ? 'top-[60px]' : 'top-0'} />
           </>
         ) : query.trim() ? (
           <div className="py-16 text-sm text-[#a7a7a7]">
             &ldquo;{query}&rdquo; için sonuç bulunamadı.
           </div>
         ) : (
-          <div className="py-16">
+          <div className="py-12">
             <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-asio-text">
               Ne dinlemek istersin?
             </h1>
             <p className="mt-1.5 text-sm text-asio-muted">
-              Bir şarkı, sanatçı veya albüm adı yaz.
+              Bir şarkı, sanatçı veya albüm adı yaz ya da hızlıca keşfet.
             </p>
+            <div className="mt-5 flex flex-wrap gap-2">
+              {QUICK_SUGGESTIONS.map((term) => (
+                <button
+                  key={term}
+                  type="button"
+                  onClick={() => setSearchQuery(term)}
+                  className="rounded-full bg-asio-elevated px-4 py-2 text-[13px] font-medium text-asio-text ring-1 ring-white/[0.06] transition-colors hover:bg-white/[0.1]"
+                >
+                  {term}
+                </button>
+              ))}
+            </div>
           </div>
         )}
       </div>

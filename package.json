@@ -1,7 +1,9 @@
 {
   "name": "asio-desktop",
-  "version": "0.1.0",
-  "description": "ASIO (All Songs In One) — Unified Spotify & YouTube Music Desktop Client for Windows",
+  "version": "1.0.0",
+  "description": "ASIO (All Songs In One) — Unified Spotify, Apple Music & Local Lossless Desktop Music Client for Windows",
+  "license": "MIT",
+  "author": "ASIO Contributors",
   "main": "dist-electron/main.cjs",
   "scripts": {
     "dev:renderer": "vite",
@@ -9,13 +11,13 @@
     "dev": "npm run build:electron && concurrently -k \"vite\" \"wait-on http://localhost:5173 && electron .\"",
     "build": "vite build && npm run build:electron",
     "start": "npm run build && electron .",
+    "pack": "npm run build && electron-builder --dir",
+    "dist:win": "npm run build && electron-builder --win nsis portable",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test tests/matcher.test.ts tests/shift.test.ts tests/audioQuality.test.ts"
+    "test": "tsx --test tests/matcher.test.ts tests/shift.test.ts tests/audioQuality.test.ts tests/localMusic.test.ts tests/store.test.ts"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",
-    "framer-motion": "^14.14.0",
-    "lucide-react": "^0.469.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "zustand": "^5.0.3"
@@ -28,11 +30,54 @@
     "@vitejs/plugin-react": "^4.3.4",
     "concurrently": "^9.1.2",
     "electron": "^34.2.0",
+    "electron-builder": "^26.18.0",
     "esbuild": "^0.25.0",
     "tailwindcss": "^4.0.9",
     "tsx": "^4.19.3",
     "typescript": "^5.7.3",
     "vite": "^6.1.1",
     "wait-on": "^8.0.2"
+  },
+  "build": {
+    "appId": "com.asio.desktop",
+    "productName": "ASIO",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*",
+      "build/icon.ico",
+      "package.json",
+      "!node_modules/**/*"
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "ASIO"
+    },
+    "portable": {
+      "artifactName": "${productName}-${version}-Portable.${ext}"
+    }
   }
 }

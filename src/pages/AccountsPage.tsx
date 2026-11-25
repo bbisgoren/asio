@@ -1,28 +1,31 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import {
+  ArrowRight,
   ArrowsClockwise,
+  Books,
   CaretDown,
   CheckCircle,
   Copy,
+  FileAudio,
+  FolderOpen,
+  Link as LinkIcon,
+  PlugsConnected,
   SlidersHorizontal,
-  User,
+  Trash,
   Waveform,
-  WarningCircle,
-  Books
+  WarningCircle
 } from '@phosphor-icons/react';
-import { AppleMusicGlyph, SpotifyGlyph } from '../components/PlatformIcons';
+import {
+  AppleMusicBadge,
+  LocalMusicBadge,
+  SpotifyBadge,
+  YouTubeMusicBadge
+} from '../components/PlatformIcons';
 import { getAsioBridge } from '../data/demoData';
 import { useAppStore } from '../store/useAppStore';
-import type { AudioQuality, PlaybackRate, PreferredAudioCodec } from '../types/asio';
+import type { AudioQuality, PlaybackRate, PlaybackSource, PreferredAudioCodec } from '../types/asio';
 
 type SettingsTab = 'accounts' | 'playback' | 'library' | 'advanced';
-
-const TABS: Array<{ id: SettingsTab; label: string; icon: typeof User }> = [
-  { id: 'accounts', label: 'Hesaplar', icon: User },
-  { id: 'playback', label: 'Çalma', icon: Waveform },
-  { id: 'library', label: 'Kitaplık', icon: Books },
-  { id: 'advanced', label: 'Gelişmiş', icon: SlidersHorizontal }
-];
 
 const QUALITY_OPTIONS: Array<{ val: AudioQuality; label: string }> = [
   { val: 'low', label: 'Düşük' },
@@ -41,21 +44,45 @@ const SPEED_OPTIONS: PlaybackRate[] = [0.75, 1, 1.25, 1.5];
 
 const SYNC_OPTIONS = [
   { val: 0, label: 'Kapalı' },
+  { val: 2, label: '2 dk' },
   { val: 5, label: '5 dk' },
   { val: 15, label: '15 dk' },
   { val: 30, label: '30 dk' }
 ];
 
-/** Ayarlar: Hesaplar / Çalma / Kitaplık / Gelişmiş */
+/** Ayarlar: Bağlantılar / Dinleme / Kitaplık / (Gelişmiş mod açıksa) Gelişmiş */
 export function AccountsPage() {
+  const advancedMode = useAppStore((s) => s.settings.advancedMode);
+  const updateSettings = useAppStore((s) => s.updateSettings);
   const [tab, setTab] = useState<SettingsTab>('accounts');
 
+  useEffect(() => {
+    if (!advancedMode && tab === 'advanced') {
+      setTab('accounts');
+    }
+  }, [advancedMode, tab]);
+
+  const tabs: Array<{ id: SettingsTab; label: string; icon: typeof PlugsConnected }> = [
+    { id: 'accounts', label: 'Bağlantılar', icon: PlugsConnected },
+    { id: 'playback', label: 'Dinleme', icon: Waveform },
+    { id: 'library', label: 'Kitaplık', icon: Books },
+    ...(advancedMode ? [{ id: 'advanced' as const, label: 'Gelişmiş', icon: SlidersHorizontal }] : [])
+  ];
+
+  const handleToggleAdvanced = () => {
+    const next = !advancedMode;
+    void updateSettings({ advancedMode: next });
+    if (next) setTab('advanced');
+  };
+
   return (
-    <div className="flex min-h-full w-full flex-col sm:grid sm:grid-cols-[200px_minmax(0,1fr)]">
-      <nav aria-label="Ayarlar" className="border-white/[0.06] px-3 pt-5 sm:border-r sm:pt-8">
-        <h1 className="px-2.5 pb-3 text-xl font-semibold tracking-[-0.02em] text-asio-text sm:pb-4">Ayarlar</h1>
+    <div className="flex min-h-full w-full flex-col sm:grid sm:grid-cols-[220px_minmax(0,1fr)]">
+      <nav aria-label="Ayarlar" className="flex flex-col border-white/[0.06] px-3 pt-5 sm:border-r sm:pb-6 sm:pt-8">
+        <h1 className="px-2.5 pb-3 text-xl font-semibold tracking-[-0.02em] text-asio-text sm:pb-4">
+          Ayarlar
+        </h1>
         <div className="flex gap-1 overflow-x-auto pb-2 sm:flex-col sm:gap-0.5 sm:pb-0">
-          {TABS.map((t) => {
+          {tabs.map((t) => {
             const Icon = t.icon;
             const active = tab === t.id;
             return (
@@ -65,7 +92,9 @@ export function AccountsPage() {
                 onClick={() => setTab(t.id)}
                 aria-current={active ? 'page' : undefined}
                 className={`flex h-9 shrink-0 items-center gap-3 rounded-[9px] px-2.5 text-[13px] transition-colors ${
-                  active ? 'bg-asio-elevated text-asio-text' : 'text-asio-muted hover:bg-white/[0.04] hover:text-asio-text'
+                  active
+                    ? 'bg-asio-elevated text-asio-text'
+                    : 'text-asio-muted hover:bg-white/[0.04] hover:text-asio-text'
                 }`}
               >
                 <Icon size={17} weight={active ? 'fill' : 'regular'} />
@@ -74,80 +103,184 @@ export function AccountsPage() {
             );
           })}
         </div>
+
+        <div className="mt-3 flex items-center justify-between gap-2.5 rounded-xl bg-asio-elevated/80 px-3 py-2.5 ring-1 ring-white/[0.05] sm:mt-auto">
+          <div className="min-w-0">
+            <div className="text-[12.5px] font-medium text-asio-text">Gelişmiş mod</div>
+            <div className="text-[11px] text-asio-faint">Teknik ayarlar</div>
+          </div>
+          <Toggle label="Gelişmiş mod" checked={advancedMode} onChange={handleToggleAdvanced} />
+        </div>
       </nav>
 
       <div className="w-full max-w-[840px] px-4 pb-14 pt-4 sm:px-12 sm:pt-8">
-        {tab === 'accounts' && <AccountsTab onOpenAdvanced={() => setTab('advanced')} />}
+        {tab === 'accounts' && <AccountsTab />}
         {tab === 'playback' && <PlaybackTab />}
         {tab === 'library' && <LibraryTab />}
-        {tab === 'advanced' && <AdvancedTab />}
+        {tab === 'advanced' && advancedMode && <AdvancedTab />}
       </div>
     </div>
   );
 }
 
-/* ---------------- Hesaplar ---------------- */
+/* ---------------- Bağlantılar ---------------- */
 
-function AccountsTab({ onOpenAdvanced }: { onOpenAdvanced: () => void }) {
+function AccountsTab() {
   const spotifyAuth = useAppStore((s) => s.spotifyAuth);
   const appleAuth = useAppStore((s) => s.appleAuth);
+  const ytMusicAuth = useAppStore((s) => s.ytMusicAuth);
+  const advancedMode = useAppStore((s) => s.settings.advancedMode);
   const connectSpotify = useAppStore((s) => s.connectSpotify);
+  const connectSpotifyWeb = useAppStore((s) => s.connectSpotifyWeb);
   const disconnectSpotify = useAppStore((s) => s.disconnectSpotify);
   const connectAppleMusicWeb = useAppStore((s) => s.connectAppleMusicWeb);
   const disconnectAppleMusic = useAppStore((s) => s.disconnectAppleMusic);
+  const connectYouTubeMusicWeb = useAppStore((s) => s.connectYouTubeMusicWeb);
+  const disconnectYouTubeMusic = useAppStore((s) => s.disconnectYouTubeMusic);
+  const importPlaylistUrl = useAppStore((s) => s.importPlaylistUrl);
   const logDev = useAppStore((s) => s.logDev);
 
-  const [busy, setBusy] = useState<'spotify' | 'apple' | null>(null);
+  const [busy, setBusy] = useState<'spotify' | 'apple' | 'ytmusic' | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const run = async (which: 'spotify' | 'apple', fn: () => Promise<void>) => {
+  const [playlistUrl, setPlaylistUrl] = useState('');
+  const [importing, setImporting] = useState(false);
+  const [importError, setImportError] = useState<string | null>(null);
+
+  const run = async (which: 'spotify' | 'apple' | 'ytmusic', fn: () => Promise<void>) => {
     setError(null);
     setBusy(which);
     try {
       await fn();
     } catch (err) {
-      logDev(`Hesap bağlantı hatası (${which}): ${err instanceof Error ? err.message : String(err)}`, 'error');
-      setError(which === 'spotify' ? 'Spotify bağlanamadı. Tekrar dene.' : 'Apple Music bağlanamadı. Tekrar dene.');
+      logDev(
+        `Hesap bağlantı hatası (${which}): ${err instanceof Error ? err.message : String(err)}`,
+        'error'
+      );
+      setError('Bağlantı tamamlanamadı. Giriş penceresinden hesabınla oturum açıp tekrar dene.');
     } finally {
       setBusy(null);
     }
   };
 
-  const hasSpotifyClient = spotifyAuth.clientId.trim().length > 0;
+  const handleSpotifyConnect = () => {
+    if (advancedMode && spotifyAuth.clientId.trim()) {
+      return connectSpotify(spotifyAuth.clientId);
+    }
+    return connectSpotifyWeb();
+  };
+
+  const handleImportUrl = async () => {
+    const trimmed = playlistUrl.trim();
+    if (!trimmed) return;
+    setImportError(null);
+    setImporting(true);
+    try {
+      await importPlaylistUrl(trimmed);
+      setPlaylistUrl('');
+    } catch (err) {
+      setImportError(err instanceof Error ? err.message : 'Liste bağlantısı okunamadı.');
+    } finally {
+      setImporting(false);
+    }
+  };
 
   return (
     <>
-      <Header title="Hesaplar" subtitle="Kitaplığını getirmek için müzik hesaplarını bağla." />
+      <Header
+        title="Bağlantılar"
+        subtitle="Hesabını tek tıkla bağla ya da giriş yapmadan bir çalma listesi linki ekle."
+      />
 
+      <Label>Giriş yapmadan liste ekle</Label>
+      <div className="rounded-xl bg-asio-elevated p-4">
+        <div className="flex items-center gap-2.5">
+          <SpotifyBadge size={28} />
+          <YouTubeMusicBadge size={28} />
+          <AppleMusicBadge size={28} />
+          <div className="text-[13px] font-medium text-asio-text">
+            Spotify, YouTube Music veya Apple Music bağlantısı yapıştır
+          </div>
+        </div>
+        <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+          <div className="relative flex flex-1 items-center">
+            <LinkIcon size={15} className="pointer-events-none absolute left-3 text-asio-faint" />
+            <input
+              type="url"
+              value={playlistUrl}
+              onChange={(e) => setPlaylistUrl(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && playlistUrl.trim()) void handleImportUrl();
+              }}
+              placeholder="https://open.spotify.com/playlist/... veya https://music.youtube.com/playlist?list=..."
+              className="h-9 w-full rounded-lg bg-asio-surface pl-9 pr-3 text-[13px] text-white placeholder-asio-faint outline-none focus:ring-1 focus:ring-white/50"
+            />
+          </div>
+          <PrimaryButton disabled={importing || !playlistUrl.trim()} onClick={() => void handleImportUrl()}>
+            <span>{importing ? 'Ekleniyor…' : 'Kitaplığıma Ekle'}</span>
+            <ArrowRight size={13} weight="bold" />
+          </PrimaryButton>
+        </div>
+        {importError && (
+          <div role="alert" className="mt-2.5 flex items-center gap-1.5 text-xs text-amber-300">
+            <WarningCircle size={14} />
+            <span>{importError}</span>
+          </div>
+        )}
+      </div>
+
+      <Label>Hesaplarını bağla (tek tıkla giriş)</Label>
       <Group>
         <Row
-          icon={<SpotifyGlyph size={22} />}
+          icon={<SpotifyBadge size={38} />}
           title="Spotify"
-          subtitle={spotifyAuth.isConnected ? `Bağlı · ${spotifyAuth.displayName ?? spotifyAuth.userId ?? ''}` : 'Bağlı değil'}
+          subtitle={
+            spotifyAuth.isConnected
+              ? `Bağlı · ${spotifyAuth.displayName ?? spotifyAuth.userId ?? ''} · ${
+                  spotifyAuth.isPremium ? 'Premium' : 'Ücretsiz (Spotify çalmak için Premium gerekir)'
+                }`
+              : 'Listelerin ve beğenilen şarkıların otomatik gelir'
+          }
         >
           {spotifyAuth.isConnected ? (
             <SecondaryButton onClick={() => void disconnectSpotify()}>Bağlantıyı kes</SecondaryButton>
           ) : (
             <PrimaryButton
-              disabled={busy === 'spotify' || !hasSpotifyClient}
-              onClick={() => void run('spotify', () => connectSpotify(spotifyAuth.clientId))}
+              disabled={busy === 'spotify'}
+              onClick={() => void run('spotify', handleSpotifyConnect)}
             >
-              {busy === 'spotify' ? 'Bağlanıyor…' : 'Spotify ile bağlan'}
+              {busy === 'spotify' ? 'Giriş bekleniyor…' : 'Bağlan'}
             </PrimaryButton>
           )}
         </Row>
-        {!spotifyAuth.isConnected && !hasSpotifyClient && (
-          <div className="border-t border-white/[0.06] px-[18px] py-3 text-[12.5px] text-asio-faint">
-            Spotify'ı bağlamak için önce uygulama kimliği gerekir.{' '}
-            <button type="button" onClick={onOpenAdvanced} className="font-medium text-asio-text underline-offset-2 hover:underline">
-              Gelişmiş › Bağlantı ayarları
-            </button>
-          </div>
-        )}
+
         <Row
-          icon={<AppleMusicGlyph size={22} />}
+          icon={<YouTubeMusicBadge size={38} />}
+          title="YouTube Music"
+          subtitle={
+            ytMusicAuth.isConnected
+              ? `Bağlı · Kişisel YouTube Music listelerin eşitleniyor`
+              : 'Çalmak için giriş gerekmez · Kendi YouTube listelerini getirmek için bağla'
+          }
+        >
+          {ytMusicAuth.isConnected ? (
+            <SecondaryButton onClick={() => void disconnectYouTubeMusic()}>Bağlantıyı kes</SecondaryButton>
+          ) : (
+            <PrimaryButton
+              disabled={busy === 'ytmusic'}
+              onClick={() => void run('ytmusic', connectYouTubeMusicWeb)}
+            >
+              {busy === 'ytmusic' ? 'Giriş bekleniyor…' : 'Bağlan'}
+            </PrimaryButton>
+          )}
+        </Row>
+
+        <Row
+          icon={<AppleMusicBadge size={38} />}
           title="Apple Music"
-          subtitle={appleAuth.isConnected ? 'Bağlı' : 'Bağlı değil'}
+          subtitle={
+            appleAuth.isConnected ? 'Bağlı' : 'Apple hesabınla giriş yaparak kitaplığını getir'
+          }
         >
           {appleAuth.isConnected ? (
             <SecondaryButton onClick={() => void disconnectAppleMusic()}>Bağlantıyı kes</SecondaryButton>
@@ -156,7 +289,7 @@ function AccountsTab({ onOpenAdvanced }: { onOpenAdvanced: () => void }) {
               disabled={busy === 'apple'}
               onClick={() => void run('apple', () => connectAppleMusicWeb(appleAuth.storefront || 'tr'))}
             >
-              {busy === 'apple' ? 'Giriş penceresi açık…' : 'Apple Music ile giriş yap'}
+              {busy === 'apple' ? 'Giriş bekleniyor…' : 'Bağlan'}
             </PrimaryButton>
           )}
         </Row>
@@ -172,16 +305,57 @@ function AccountsTab({ onOpenAdvanced }: { onOpenAdvanced: () => void }) {
   );
 }
 
-/* ---------------- Çalma ---------------- */
+/* ---------------- Dinleme ---------------- */
+
+type SimpleSourceMode = 'auto' | 'spotify' | 'ytmusic' | 'local';
 
 function PlaybackTab() {
   const settings = useAppStore((s) => s.settings);
+  const spotifyAuth = useAppStore((s) => s.spotifyAuth);
+  const showToast = useAppStore((s) => s.showToast);
   const updateSettings = useAppStore((s) => s.updateSettings);
+
+  const sourceMode: SimpleSourceMode = settings.autoSourceSelect
+    ? 'auto'
+    : settings.preferredPrimarySource;
+
+  const setSourceMode = (mode: SimpleSourceMode) => {
+    if (mode === 'spotify' && !settings.demoMode) {
+      if (!spotifyAuth.isConnected) {
+        showToast('Spotify üzerinden dinlemek için önce Bağlantılar sekmesinden hesabını bağla.');
+        return;
+      }
+      if (spotifyAuth.isPremium === false) {
+        showToast('Spotify üzerinden dinlemek için Spotify Premium hesabı zorunludur.');
+        return;
+      }
+    }
+    if (mode === 'auto') {
+      void updateSettings({ autoSourceSelect: true, preferredPrimarySource: 'local' });
+    } else {
+      void updateSettings({ autoSourceSelect: false, preferredPrimarySource: mode });
+    }
+  };
 
   return (
     <>
-      <Header title="Çalma" subtitle="Dinleme deneyimini kişiselleştir." />
+      <Header title="Dinleme" subtitle="Müzik dinleme deneyimini ve varsayılan ses kaynağını seç." />
       <Group>
+        <Row
+          title="Varsayılan ses kaynağı"
+          subtitle="Spotify seçilirse dinleme süren Spotify'a işlenir (Premium zorunludur)."
+        >
+          <Segmented<SimpleSourceMode>
+            options={[
+              { val: 'auto', label: 'Otomatik' },
+              { val: 'spotify', label: 'Spotify (Premium)' },
+              { val: 'ytmusic', label: 'YouTube Music' },
+              { val: 'local', label: 'Bilgisayarım' }
+            ]}
+            value={sourceMode}
+            onChange={setSourceMode}
+          />
+        </Row>
         <Row title="Ses kalitesi" subtitle="Yüksek kalite daha fazla internet kullanır.">
           <Segmented
             options={QUALITY_OPTIONS}
@@ -205,14 +379,21 @@ function PlaybackTab() {
 
 function LibraryTab() {
   const library = useAppStore((s) => s.library);
+  const settings = useAppStore((s) => s.settings);
   const spotifyAuth = useAppStore((s) => s.spotifyAuth);
   const appleAuth = useAppStore((s) => s.appleAuth);
+  const ytMusicAuth = useAppStore((s) => s.ytMusicAuth);
   const isSyncingAll = useAppStore((s) => s.isSyncingAll);
   const syncAllPlatforms = useAppStore((s) => s.syncAllPlatforms);
   const retryFailedSync = useAppStore((s) => s.retryFailedSync);
   const setAutoSyncInterval = useAppStore((s) => s.setAutoSyncInterval);
+  const updateSettings = useAppStore((s) => s.updateSettings);
+  const pickLocalFolder = useAppStore((s) => s.pickLocalFolder);
+  const pickLocalFiles = useAppStore((s) => s.pickLocalFiles);
+  const rescanLocalFolders = useAppStore((s) => s.rescanLocalFolders);
+  const removeLocalFolder = useAppStore((s) => s.removeLocalFolder);
 
-  const anyConnected = spotifyAuth.isConnected || appleAuth.isConnected;
+  const anyConnected = spotifyAuth.isConnected || appleAuth.isConnected || ytMusicAuth.isConnected;
   const failed = library.syncStatus.failedCount;
 
   return (
@@ -221,7 +402,10 @@ function LibraryTab() {
 
       <Label>Bağlı hesaplar</Label>
       <Group>
-        <Row title="Kitaplığı otomatik güncelle" subtitle="Diğer uygulamalarda yaptığın değişiklikler buraya gelir.">
+        <Row
+          title="Kitaplığı otomatik güncelle"
+          subtitle="Açılışta, pencereye döndüğünde ve arka planda otomatik eşitler."
+        >
           <Segmented
             options={SYNC_OPTIONS}
             value={library.syncStatus.autoSyncIntervalMinutes}
@@ -229,16 +413,32 @@ function LibraryTab() {
           />
         </Row>
         <Row
+          title="Hesaplar arası otomatik yaz ve eşitle"
+          subtitle="ASIO'da veya bağlı bir hesabında beğendiğin şarkıları ve oluşturduğun listeleri diğer bağlı hesaplarına otomatik yazar."
+        >
+          <Toggle
+            label="Hesaplar arası otomatik yaz ve eşitle"
+            checked={settings.crossPlatformSync}
+            onChange={() => void updateSettings({ crossPlatformSync: !settings.crossPlatformSync })}
+          />
+        </Row>
+        <Row
           title="Şimdi güncelle"
           subtitle={`${library.playlists.length} liste · ${library.favorites.length} beğeni`}
         >
-          <SecondaryButton disabled={!anyConnected || isSyncingAll} onClick={() => void syncAllPlatforms()}>
+          <SecondaryButton
+            disabled={!anyConnected || isSyncingAll}
+            onClick={() => void syncAllPlatforms()}
+          >
             <ArrowsClockwise size={14} className={isSyncingAll ? 'animate-spin' : ''} />
             {isSyncingAll ? 'Güncelleniyor…' : 'Güncelle'}
           </SecondaryButton>
         </Row>
         {failed > 0 && (
-          <Row title="Bazı değişiklikler kaydedilemedi" subtitle={`${failed} değişiklik diğer uygulamalara gönderilemedi.`}>
+          <Row
+            title="Bazı değişiklikler kaydedilemedi"
+            subtitle={`${failed} değişiklik diğer uygulamalara gönderilemedi.`}
+          >
             <SecondaryButton onClick={() => void retryFailedSync()}>Tekrar dene</SecondaryButton>
           </Row>
         )}
@@ -247,11 +447,52 @@ function LibraryTab() {
       <Label>Bilgisayarım</Label>
       <Group>
         <Row
+          icon={<LocalMusicBadge size={34} />}
           title="Bilgisayarımdaki müzikleri göster"
           subtitle="Seçtiğin klasörlerdeki şarkılar kitaplığına eklenir. Dosyaların yerinde kalır."
         >
-          <span className="rounded-full bg-white/[0.07] px-2.5 py-1 text-[11px] font-medium text-asio-muted">Yakında</span>
+          <Toggle
+            label="Bilgisayarımdaki müzikleri göster"
+            checked={settings.localFilesEnabled}
+            onChange={() => void updateSettings({ localFilesEnabled: !settings.localFilesEnabled })}
+          />
         </Row>
+        {settings.localFilesEnabled && (
+          <>
+            <Row
+              title="Müzik klasörleri ve dosyaları"
+              subtitle={`${library.localTracks.length} yerel şarkı · ${library.localFolders.length} klasör`}
+            >
+              <SecondaryButton onClick={() => void pickLocalFolder()}>
+                <FolderOpen size={14} />
+                Klasör ekle
+              </SecondaryButton>
+              <SecondaryButton onClick={() => void pickLocalFiles()}>
+                <FileAudio size={14} />
+                Dosya seç
+              </SecondaryButton>
+              {library.localFolders.length > 0 && (
+                <SecondaryButton onClick={() => void rescanLocalFolders()}>
+                  <ArrowsClockwise size={14} />
+                  Yeniden tara
+                </SecondaryButton>
+              )}
+            </Row>
+            {library.localFolders.map((folder) => (
+              <Row
+                key={folder.path}
+                icon={<FolderOpen size={18} className="text-asio-muted" />}
+                title={folder.path}
+                subtitle={`${folder.trackCount} şarkı`}
+              >
+                <SecondaryButton onClick={() => void removeLocalFolder(folder.path)}>
+                  <Trash size={13} />
+                  Kaldır
+                </SecondaryButton>
+              </Row>
+            ))}
+          </>
+        )}
       </Group>
     </>
   );
@@ -261,13 +502,29 @@ function LibraryTab() {
 
 function AdvancedTab() {
   const settings = useAppStore((s) => s.settings);
+  const spotifyAuth = useAppStore((s) => s.spotifyAuth);
+  const showToast = useAppStore((s) => s.showToast);
   const isElectron = useAppStore((s) => s.isElectron);
   const updateSettings = useAppStore((s) => s.updateSettings);
   const clearAudioCache = useAppStore((s) => s.clearAudioCache);
 
+  const setPrimarySource = (v: PlaybackSource) => {
+    if (v === 'spotify' && !settings.demoMode) {
+      if (!spotifyAuth.isConnected) {
+        showToast('Spotify üzerinden dinlemek için önce Bağlantılar sekmesinden hesabını bağla.');
+        return;
+      }
+      if (spotifyAuth.isPremium === false) {
+        showToast('Spotify üzerinden dinlemek için Spotify Premium hesabı zorunludur.');
+        return;
+      }
+    }
+    void updateSettings({ preferredPrimarySource: v });
+  };
+
   return (
     <>
-      <Header title="Gelişmiş" subtitle="Çoğu kişinin değiştirmesi gerekmez." />
+      <Header title="Gelişmiş" subtitle="Ses biçimi, kaynak önceliği ve teknik bağlantılar." />
 
       <Label>Ses</Label>
       <Group>
@@ -285,7 +542,10 @@ function AdvancedTab() {
             onChange={(v) => void updateSettings({ playbackRate: v })}
           />
         </Row>
-        <Row title="Teknik bilgileri göster" subtitle="Listelerde şarkının hangi uygulamadan geldiğini ve aramada kaynak filtresini gösterir.">
+        <Row
+          title="Teknik bilgileri göster"
+          subtitle="Listelerde dosya biçimini, platform ikonlarını ve aramada kaynak filtresini gösterir."
+        >
           <Toggle
             label="Teknik bilgileri göster"
             checked={settings.showQualityBadge}
@@ -296,11 +556,24 @@ function AdvancedTab() {
 
       <Label>Şarkılar nereden çalınsın</Label>
       <Group>
-        <Row title="1 · İnternet (YouTube Music)" subtitle="Ücretsiz, internetten çalar" />
-        <Row title="2 · Bilgisayarım" subtitle="Şarkı bilgisayarında varsa önce onu çal">
-          <span className="rounded-full bg-white/[0.07] px-2.5 py-1 text-[11px] font-medium text-asio-muted">Yakında</span>
+        <Row
+          title="Öncelikli ses kaynağı"
+          subtitle="Şarkı her iki kaynakta da varsa önce hangisinden çalınacağını belirler."
+        >
+          <Segmented<PlaybackSource>
+            options={[
+              { val: 'local', label: 'Önce Bilgisayarım' },
+              { val: 'spotify', label: 'Önce Spotify (Premium)' },
+              { val: 'ytmusic', label: 'Önce YouTube Music' }
+            ]}
+            value={settings.preferredPrimarySource}
+            onChange={setPrimarySource}
+          />
         </Row>
-        <Row title="Bulunamazsa diğerini dene">
+        <Row
+          title="Bulunamazsa diğerini dene"
+          subtitle="Seçilen kaynakta şarkı yoksa diğer kaynağa otomatik geçer."
+        >
           <Toggle
             label="Bulunamazsa diğerini dene"
             checked={settings.autoSourceSelect}
@@ -343,7 +616,11 @@ function AdvancedTab() {
               </Row>
               <Row
                 title="Demo modu"
-                subtitle={isElectron ? 'Örnek kitaplık, gerçek şarkı çalınmaz (Ctrl+Shift+D).' : 'Önizlemede demo daima açık.'}
+                subtitle={
+                  isElectron
+                    ? 'Örnek kitaplık, gerçek şarkı çalınmaz (Ctrl+Shift+D).'
+                    : 'Önizlemede demo daima açık.'
+                }
                 indent
               >
                 <Toggle
@@ -396,7 +673,10 @@ function ConnectionSettings() {
       setDevToken('');
       setUserToken('');
     } catch (err) {
-      logDev(`Apple manuel bağlantı hatası: ${err instanceof Error ? err.message : String(err)}`, 'error');
+      logDev(
+        `Apple manuel bağlantı hatası: ${err instanceof Error ? err.message : String(err)}`,
+        'error'
+      );
       showToast('Apple Music bağlanamadı. Bilgileri kontrol et.');
     } finally {
       setAppleBusy(false);
@@ -407,15 +687,27 @@ function ConnectionSettings() {
     'w-full rounded-lg bg-asio-surface px-3 py-2 text-[13px] text-white placeholder-asio-faint outline-none focus:ring-1 focus:ring-white/50';
 
   return (
-    <Disclosure title="Bağlantı ayarları" subtitle="Kendi Spotify uygulama kimliğin ve Apple Music için elle giriş">
+    <Disclosure
+      title="Özel API bağlantıları"
+      subtitle="İsteğe bağlı: Kendi Spotify Developer Client ID veya elle Apple token girişi"
+    >
       <div className="space-y-3 px-[18px] py-4">
-        <div className="text-[12.5px] font-semibold text-asio-text">Spotify</div>
+        <div className="text-[12.5px] font-semibold text-asio-text">Spotify (OAuth PKCE)</div>
         <label className="block text-[12px] text-asio-faint" htmlFor="sp-client">
-          Uygulama kimliği (Client ID)
+          Uygulama kimliği (Client ID — boş bırakırsan tek tıkla web girişi kullanılır)
         </label>
         <div className="flex gap-2">
-          <input id="sp-client" value={clientId} onChange={(e) => setClientId(e.target.value)} placeholder="Kimliği yapıştır" className={inputCls} />
-          <SecondaryButton disabled={!clientId.trim() || clientId === spotifyAuth.clientId} onClick={() => void saveClientId()}>
+          <input
+            id="sp-client"
+            value={clientId}
+            onChange={(e) => setClientId(e.target.value)}
+            placeholder="İsteğe bağlı Client ID"
+            className={inputCls}
+          />
+          <SecondaryButton
+            disabled={clientId.trim() === spotifyAuth.clientId}
+            onClick={() => void saveClientId()}
+          >
             Kaydet
           </SecondaryButton>
         </div>
@@ -435,12 +727,35 @@ function ConnectionSettings() {
         </div>
 
         <div className="pt-2 text-[12.5px] font-semibold text-asio-text">Apple Music (elle giriş)</div>
-        <input type="password" value={devToken} onChange={(e) => setDevToken(e.target.value)} placeholder="Developer Token" aria-label="Apple Developer Token" className={inputCls} />
+        <input
+          type="password"
+          value={devToken}
+          onChange={(e) => setDevToken(e.target.value)}
+          placeholder="Developer Token"
+          aria-label="Apple Developer Token"
+          className={inputCls}
+        />
         <div className="grid grid-cols-[1fr_88px] gap-2">
-          <input type="password" value={userToken} onChange={(e) => setUserToken(e.target.value)} placeholder="Music User Token" aria-label="Apple Music User Token" className={inputCls} />
-          <input value={storefront} onChange={(e) => setStorefront(e.target.value)} placeholder="tr" aria-label="Bölge" className={inputCls} />
+          <input
+            type="password"
+            value={userToken}
+            onChange={(e) => setUserToken(e.target.value)}
+            placeholder="Music User Token"
+            aria-label="Apple Music User Token"
+            className={inputCls}
+          />
+          <input
+            value={storefront}
+            onChange={(e) => setStorefront(e.target.value)}
+            placeholder="tr"
+            aria-label="Bölge"
+            className={inputCls}
+          />
         </div>
-        <SecondaryButton disabled={appleBusy || !devToken.trim() || !userToken.trim()} onClick={() => void connectManualApple()}>
+        <SecondaryButton
+          disabled={appleBusy || !devToken.trim() || !userToken.trim()}
+          onClick={() => void connectManualApple()}
+        >
           {appleBusy ? 'Bağlanıyor…' : 'Elle bağlan'}
         </SecondaryButton>
       </div>
@@ -451,10 +766,19 @@ function ConnectionSettings() {
 function SyncHistory() {
   const jobs = useAppStore((s) => s.library.syncStatus.recentJobs);
   const label = (type: string) =>
-    type === 'LIKE' ? 'Beğenildi' : type === 'UNLIKE' ? 'Beğeni kaldırıldı' : type === 'ADD_TO_PLAYLIST' ? 'Listeye eklendi' : 'Listeden çıkarıldı';
+    type === 'LIKE'
+      ? 'Beğenildi'
+      : type === 'UNLIKE'
+        ? 'Beğeni kaldırıldı'
+        : type === 'ADD_TO_PLAYLIST'
+          ? 'Listeye eklendi'
+          : 'Listeden çıkarıldı';
 
   return (
-    <Disclosure title="Değişiklik geçmişi" subtitle="Spotify ve Apple Music'e gönderilen son değişiklikler">
+    <Disclosure
+      title="Değişiklik geçmişi"
+      subtitle="Spotify ve Apple Music'e gönderilen son değişiklikler"
+    >
       <div className="space-y-1 px-[18px] py-3">
         {jobs.length === 0 ? (
           <div className="py-2 text-[12.5px] text-asio-faint">Henüz kayıt yok.</div>
@@ -489,7 +813,10 @@ function Header({ title, subtitle }: { title: string; subtitle: string }) {
 
 function Label({ children }: { children: ReactNode }) {
   return (
-    <div data-label className="mb-2.5 mt-6 text-[11px] font-semibold uppercase tracking-[0.06em] text-asio-faint">
+    <div
+      data-label
+      className="mb-2.5 mt-6 text-[11px] font-semibold uppercase tracking-[0.06em] text-asio-faint"
+    >
       {children}
     </div>
   );
@@ -517,11 +844,15 @@ function Row({
   children?: ReactNode;
 }) {
   return (
-    <div className={`flex flex-wrap items-center gap-x-4 gap-y-2 px-[18px] py-[13px] ${indent ? 'pl-9' : ''}`}>
+    <div
+      className={`flex flex-wrap items-center gap-x-4 gap-y-2 px-[18px] py-[13px] ${indent ? 'pl-9' : ''}`}
+    >
       {icon && <div className="shrink-0">{icon}</div>}
       <div className="min-w-0 flex-1">
         <div className="text-[13.5px] font-medium text-asio-text">{title}</div>
-        {subtitle && <div className="mt-0.5 text-[12.5px] leading-snug text-asio-faint">{subtitle}</div>}
+        {subtitle && (
+          <div className="mt-0.5 text-[12.5px] leading-snug text-asio-faint">{subtitle}</div>
+        )}
       </div>
       {children && <div className="flex shrink-0 items-center gap-2">{children}</div>}
     </div>
@@ -555,9 +886,14 @@ function Disclosure({
           <div className="mt-0.5 text-[12.5px] text-asio-faint">{subtitle}</div>
         </div>
         {status && <span className="text-[13px] text-asio-muted">{status}</span>}
-        <CaretDown size={14} className={`text-asio-faint transition-transform ${open ? 'rotate-180' : ''}`} />
+        <CaretDown
+          size={14}
+          className={`text-asio-faint transition-transform ${open ? 'rotate-180' : ''}`}
+        />
       </button>
-      {open && <div className="divide-y divide-white/[0.06] border-t border-white/[0.06]">{children}</div>}
+      {open && (
+        <div className="divide-y divide-white/[0.06] border-t border-white/[0.06]">{children}</div>
+      )}
     </div>
   );
 }
@@ -615,7 +951,9 @@ function Segmented<T extends string | number>({
           aria-checked={value === opt.val}
           onClick={() => onChange(opt.val)}
           className={`rounded-md px-3 py-1 text-[12.5px] tabular-nums transition-colors ${
-            value === opt.val ? 'bg-white/[0.14] text-asio-text' : 'text-asio-muted hover:text-asio-text'
+            value === opt.val
+              ? 'bg-white/[0.14] text-asio-text'
+              : 'text-asio-muted hover:text-asio-text'
           }`}
         >
           {opt.label}
@@ -625,20 +963,36 @@ function Segmented<T extends string | number>({
   );
 }
 
-function PrimaryButton({ children, onClick, disabled }: { children: ReactNode; onClick: () => void; disabled?: boolean }) {
+function PrimaryButton({
+  children,
+  onClick,
+  disabled
+}: {
+  children: ReactNode;
+  onClick: () => void;
+  disabled?: boolean;
+}) {
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="flex h-8 items-center gap-1.5 rounded-full bg-asio-accent px-4 text-[12.5px] font-semibold text-asio-accent-ink transition hover:brightness-110 disabled:opacity-40"
+      className="flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-asio-accent px-4 text-[12.5px] font-semibold text-asio-accent-ink transition hover:brightness-110 disabled:opacity-40"
     >
       {children}
     </button>
   );
 }
 
-function SecondaryButton({ children, onClick, disabled }: { children: ReactNode; onClick: () => void; disabled?: boolean }) {
+function SecondaryButton({
+  children,
+  onClick,
+  disabled
+}: {
+  children: ReactNode;
+  onClick: () => void;
+  disabled?: boolean;
+}) {
   return (
     <button
       type="button"

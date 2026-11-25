@@ -12,13 +12,14 @@ import { AppleMusicService, parseAppleMusicUrl } from './appleMusic';
 import { normalizeArtist, normalizeTitle, scoreCandidate } from './matcher';
 import { parseSpotifyUrl, SpotifyService } from './spotify';
 import { LocalDataStore } from './store';
+import { parseYouTubePlaylistUrl } from './urlParsers';
 import { YouTubeMusicService } from './ytmusic';
 
 const MATCH_CONCURRENCY = 4;
 
 /**
  * SongShift-style cross-platform playlist transfer engine.
- * Supports Apple Music URL, Spotify URL, and local/connected playlists as sources,
+ * Supports Apple Music URL, Spotify URL, YouTube Music URL, and local/connected playlists as sources,
  * and ASIO Local (playable immediately via YT Music), Spotify, or Apple Music as destinations.
  */
 export class ShiftEngine {
@@ -32,7 +33,7 @@ export class ShiftEngine {
   async previewSourceFromUrl(rawUrl: string): Promise<ShiftSourcePreview> {
     const trimmed = rawUrl.trim();
     if (!trimmed) {
-      throw new Error('Lütfen bir Apple Music veya Spotify çalma listesi linki girin.');
+      throw new Error('Lütfen bir Spotify, YouTube Music veya Apple Music çalma listesi linki girin.');
     }
 
     if (parseAppleMusicUrl(trimmed)) {
@@ -43,8 +44,12 @@ export class ShiftEngine {
       return this.spotify.fetchPublicPlaylistByUrl(trimmed);
     }
 
+    if (parseYouTubePlaylistUrl(trimmed)) {
+      return this.ytMusic.fetchPublicPlaylistByUrl(trimmed);
+    }
+
     throw new Error(
-      'Desteklenmeyen link formatı. Apple Music (music.apple.com) veya Spotify (open.spotify.com) çalma listesi/albüm linki yapıştırın.'
+      'Desteklenmeyen link formatı. Spotify (open.spotify.com), YouTube Music (music.youtube.com/playlist?list=...) veya Apple Music (music.apple.com) linki yapıştırın.'
     );
   }
 
@@ -84,6 +89,9 @@ export class ShiftEngine {
     if (destination === 'APPLE_MUSIC' && !this.appleMusic.getAuthState().isConnected) {
       throw new Error('Apple Music hedefine aktarmak için önce Apple Music hesabınızı bağlayın.');
     }
+    if (destination === 'YOUTUBE_MUSIC' && !this.ytMusic.getAuthState().isConnected) {
+      throw new Error('YouTube Music hedefine aktarmak için önce YouTube Music hesabınızı bağlayın.');
+    }
 
     const results: ShiftMatchItem[] = new Array(tracks.length);
     let cursor = 0;
@@ -113,7 +121,7 @@ export class ShiftEngine {
     const itemId = `shift-${index}-${sourceTrack.canonicalId}`;
 
     // Fast path: already has the target platform ID
-    if (destination === 'ASIO_LOCAL' && sourceTrack.ytVideoId) {
+    if ((destination === 'ASIO_LOCAL' || destination === 'YOUTUBE_MUSIC') && sourceTrack.ytVideoId) {
       return {
         id: itemId,
         sourceTrack,
@@ -148,7 +156,7 @@ export class ShiftEngine {
     let candidates: Track[] = [];
 
     try {
-      if (destination === 'ASIO_LOCAL') {
+      if (destination === 'ASIO_LOCAL' || destination === 'YOUTUBE_MUSIC') {
         if (sourceTrack.isrc) {
           const isrcRes = await this.ytMusic.searchSongs(sourceTrack.isrc, 5).catch(() => []);
           candidates.push(...isrcRes);
@@ -329,6 +337,56 @@ export class ShiftEngine {
         transferredCount: spotifyIds.length,
         skippedCount,
         failedCount: mergedTracks.length - spotifyIds.length,
+        snapshot: this.store.getLibrarySnapshot()
+      };
+    }
+
+    if (req.destination === 'YOUTUBE_MUSIC') {
+      const videoIds = mergedTracks
+        .map((t) => t.ytVideoId)
+        .filter((id): id is string => Boolean(id));
+      if (videoIds.length === 0) {
+        throw new Error('YouTube Music ID içeren eşleşmiş parça bulunamadı.');
+      }
+
+      let remoteId: string;
+      let finalTitle = req.title;
+      if (req.existingPlaylistId) {
+        const existing = this.store.getPlaylist(req.existingPlaylistId);
+        remoteId = existing?.remoteId ?? existing?.linkedRemoteIds?.youtubeMusic ?? '';
+        if (!remoteId) throw new Error('Seçilen YouTube Music listesinin uzak kimliği bulunamadı.');
+        finalTitle = existing?.title ?? req.title;
+        await this.ytMusic.addTracksToRemotePlaylistBatch(remoteId, videoIds);
+      } else {
+        const created = await this.ytMusic.createRemotePlaylist(
+          req.title,
+          req.description ?? 'ASIO ile aktarıldı',
+          videoIds
+        );
+        remoteId = created.id;
+        finalTitle = created.title;
+      }
+
+      const newPlaylist: Playlist = {
+        id: `ytm:${remoteId}`,
+        title: finalTitle,
+        description: req.description ?? 'ASIO ile aktarıldı',
+        artworkUrl: req.artworkUrl ?? mergedTracks[0]?.artworkUrl,
+        source: 'YOUTUBE_MUSIC',
+        remoteId,
+        trackCount: mergedTracks.length,
+        tracks: mergedTracks,
+        lastSyncedAt: Date.now()
+      };
+      this.store.upsertPlaylists([newPlaylist]);
+
+      return {
+        destination: 'YOUTUBE_MUSIC',
+        playlistId: newPlaylist.id,
+        playlistTitle: finalTitle,
+        transferredCount: videoIds.length,
+        skippedCount,
+        failedCount: mergedTracks.length - videoIds.length,
         snapshot: this.store.getLibrarySnapshot()
       };
     }

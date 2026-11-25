@@ -1,8 +1,10 @@
-node_modules
-dist
-dist-electron
-.env
-*.log
-
+node_modules/
+dist/
+dist-electron/
 release/
+.env
+.env.*
+!.env.example
+*.log
 *.tsbuildinfo
+

@@ -1,6 +1,6 @@
 export type Platform = 'SPOTIFY' | 'APPLE_MUSIC' | 'YOUTUBE_MUSIC' | 'LOCAL';
 
-export type SyncTarget = 'SPOTIFY' | 'APPLE_MUSIC';
+export type SyncTarget = 'SPOTIFY' | 'APPLE_MUSIC' | 'YOUTUBE_MUSIC';
 
 export type SearchFilter = 'ALL' | 'SPOTIFY' | 'YOUTUBE_MUSIC';
 
@@ -10,6 +10,10 @@ export type PreferredAudioCodec = 'auto' | 'opus' | 'aac';
 
 export type PlaybackRate = 0.75 | 1 | 1.25 | 1.5;
 
+export type PlaybackSource = 'local' | 'ytmusic' | 'spotify';
+
+export type RepeatModeSetting = 'off' | 'all' | 'one';
+
 export interface AppSettings {
   demoMode: boolean;
   audioQuality: AudioQuality;
@@ -18,8 +22,24 @@ export interface AppSettings {
   autoFetchLyrics: boolean;
   /** "Teknik bilgileri göster": kaynak/format ayrıntıları ve arama kaynak filtresi. */
   showQualityBadge: boolean;
-  /** Ses kaynağını otomatik seç (Yerel → YouTube Music). */
+  /** Bulunamazsa diğer kaynağı dene (otomatik kaynak seçimi). */
   autoSourceSelect: boolean;
+  /** Otomatik seçimde öncelikli çalma kaynağı ('local' = Bilgisayarım → YT Music). */
+  preferredPrimarySource: PlaybackSource;
+  /** Bilgisayarımdaki müzikleri kitaplıkta ve eşleştirmede kullan. */
+  localFilesEnabled: boolean;
+  /** Kalıcı ses yüksekliği (0–1). */
+  volume: number;
+  /** Kalıcı sessize alma durumu. */
+  isMuted: boolean;
+  /** Kalıcı karıştırma durumu. */
+  isShuffled: boolean;
+  /** Kalıcı tekrar modu. */
+  repeatMode: RepeatModeSetting;
+  /** Hesaplar arası otomatik yazma ve beğeni/liste yansıtma. */
+  crossPlatformSync: boolean;
+  /** Gelişmiş mod: teknik ayrıntılar, kodek/hız ayarları ve özel bağlantı seçenekleri. */
+  advancedMode: boolean;
   /** Geliştirici modu: hata ayıklama paneli, olay günlüğü ve DevTools kısayolu. */
   developerMode: boolean;
   /** Geliştirici modunda ses çıkışını zorla kapatır (gerçek şarkı duyulmaz). */
@@ -36,6 +56,7 @@ export type DemoLatency = 0 | 300 | 1500;
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
   demoMode: false,
+  advancedMode: false,
   developerMode: false,
   devSilentLock: true,
   demoLatencyMs: 0,
@@ -46,7 +67,14 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   playbackRate: 1,
   autoFetchLyrics: true,
   showQualityBadge: false,
-  autoSourceSelect: true
+  autoSourceSelect: true,
+  preferredPrimarySource: 'local',
+  localFilesEnabled: true,
+  crossPlatformSync: true,
+  volume: 0.85,
+  isMuted: false,
+  isShuffled: false,
+  repeatMode: 'off'
 };
 
 export interface ArtistSummary {
@@ -67,6 +95,40 @@ export interface Track {
   appleId?: string;
   ytVideoId?: string;
   isOfficialTopicChannel?: boolean;
+  /** Yerel ses dosyası tam yolu (Bilgisayarım). */
+  localPath?: string;
+  /** Yerel dosya biçimi (FLAC, MP3, M4A, WAV, OGG, OPUS). */
+  localFormat?: string;
+  /** Örnekleme hızı (Hz, ör. 44100, 96000). */
+  localSampleRate?: number;
+  /** Bit derinliği (ör. 16, 24). */
+  localBitDepth?: number;
+  /** Yaklaşık bit hızı (kbps). */
+  localBitrateKbps?: number;
+  /** Dosya boyutu (bayt). */
+  localFileSize?: number;
+  /** Dosya içinde gömülü kapak görseli var mı? */
+  hasLocalArtwork?: boolean;
+  /** Kullanıcı bu parça için belirli bir ses kaynağı seçtiyse. */
+  preferredSource?: PlaybackSource;
+}
+
+export interface LocalFolder {
+  path: string;
+  trackCount: number;
+  addedAt: number;
+  lastScannedAt: number;
+}
+
+export interface PlaybackStreamInfo {
+  canonicalId: string;
+  activeSource: 'local' | 'ytmusic' | 'spotify' | 'demo';
+  formatLabel: string;
+  bitrateKbps?: number;
+  mimeType?: string;
+  localPath?: string;
+  deviceName?: string;
+  availableLocalTrack?: Track;
 }
 
 export interface Playlist {
@@ -79,6 +141,7 @@ export interface Playlist {
   linkedRemoteIds?: {
     spotify?: string;
     appleMusic?: string;
+    youtubeMusic?: string;
   };
   trackCount: number;
   syncToken?: string;
@@ -108,12 +171,52 @@ export interface SpotifyAuthState {
   displayName?: string;
   userId?: string;
   avatarUrl?: string;
+  product?: string;
+  isPremium?: boolean;
+}
+
+export interface SpotifyDevice {
+  id: string;
+  name: string;
+  type: string;
+  isActive: boolean;
+  volumePercent: number | null;
+}
+
+export type SpotifyPlaybackErrorCode =
+  | 'NOT_CONNECTED'
+  | 'PREMIUM_REQUIRED'
+  | 'NO_ACTIVE_DEVICE'
+  | 'TRACK_NOT_FOUND'
+  | 'PLAYBACK_FAILED';
+
+export interface SpotifyPlayResult {
+  ok: boolean;
+  deviceId?: string;
+  deviceName?: string;
+  spotifyId?: string;
+  errorCode?: SpotifyPlaybackErrorCode;
+  message?: string;
+}
+
+export interface SpotifyPlaybackState {
+  isPlaying: boolean;
+  progressMs: number;
+  durationMs: number;
+  trackId?: string;
+  deviceId?: string;
+  deviceName?: string;
 }
 
 export interface AppleMusicAuthState {
   isConnected: boolean;
   storefront: string;
   hasDeveloperToken: boolean;
+}
+
+export interface YouTubeMusicAuthState {
+  isConnected: boolean;
+  accountName?: string;
 }
 
 export type SyncJobType = 'LIKE' | 'UNLIKE' | 'ADD_TO_PLAYLIST' | 'REMOVE_FROM_PLAYLIST';
@@ -143,11 +246,13 @@ export interface LibrarySnapshot {
   favorites: Track[];
   recentTracks: Track[];
   playlists: Playlist[];
+  localTracks: Track[];
+  localFolders: LocalFolder[];
   mappingCount: number;
   syncStatus: SyncStatusSnapshot;
 }
 
-export type ShiftDestination = 'ASIO_LOCAL' | 'SPOTIFY' | 'APPLE_MUSIC';
+export type ShiftDestination = 'ASIO_LOCAL' | 'SPOTIFY' | 'YOUTUBE_MUSIC' | 'APPLE_MUSIC';
 
 export interface ShiftSourcePreview {
   sourcePlatform: Platform;

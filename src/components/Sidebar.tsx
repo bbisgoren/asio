@@ -3,14 +3,31 @@ import {
   ArrowsLeftRight,
   ArrowsMerge,
   Compass,
+  Desktop,
   Heart,
   House,
   MusicNote,
+  PlugsConnected,
   Plus,
   X
 } from '@phosphor-icons/react';
 import { useAppStore } from '../store/useAppStore';
-import type { AppView } from '../types/asio';
+import type { AppView, Playlist } from '../types/asio';
+import { AppleMusicGlyph, SpotifyGlyph, YouTubeMusicGlyph } from './PlatformIcons';
+
+function PlaylistSourceIcons({ pl }: { pl: Playlist }) {
+  const hasSp = pl.source === 'SPOTIFY' || Boolean(pl.linkedRemoteIds?.spotify);
+  const hasAm = pl.source === 'APPLE_MUSIC' || Boolean(pl.linkedRemoteIds?.appleMusic);
+  const hasYt = pl.source === 'YOUTUBE_MUSIC';
+  if (!hasSp && !hasAm && !hasYt) return null;
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1">
+      {hasSp && <SpotifyGlyph size={11} />}
+      {hasYt && <YouTubeMusicGlyph size={11} />}
+      {hasAm && <AppleMusicGlyph size={11} />}
+    </span>
+  );
+}
 
 interface SidebarProps {
   /** Kompakt düzen: yalnız ikonlar (64px). */
@@ -21,6 +38,10 @@ export function Sidebar({ compact = false }: SidebarProps) {
   const view = useAppStore((s) => s.view);
   const setView = useAppStore((s) => s.setView);
   const library = useAppStore((s) => s.library);
+  const spotifyAuth = useAppStore((s) => s.spotifyAuth);
+  const appleAuth = useAppStore((s) => s.appleAuth);
+  const ytMusicAuth = useAppStore((s) => s.ytMusicAuth);
+  const localFilesEnabled = useAppStore((s) => s.settings.localFilesEnabled);
   const createPlaylist = useAppStore((s) => s.createPlaylist);
   const mergePlaylists = useAppStore((s) => s.mergePlaylists);
 
@@ -44,10 +65,11 @@ export function Sidebar({ compact = false }: SidebarProps) {
     setIsMergeOpen(false);
   };
 
-  const navItems: Array<{ view: AppView; label: string; icon: typeof House; active: boolean }> = [
+  const navItems: Array<{ view: AppView; label: string; icon: typeof House; active: boolean; isConnections?: boolean }> = [
     { view: { type: 'home' }, label: 'Ana Sayfa', icon: House, active: view.type === 'home' },
     { view: { type: 'search' }, label: 'Keşfet', icon: Compass, active: view.type === 'search' },
-    { view: { type: 'shift' }, label: 'Listeleri taşı', icon: ArrowsLeftRight, active: view.type === 'shift' }
+    { view: { type: 'shift' }, label: 'Listeleri taşı', icon: ArrowsLeftRight, active: view.type === 'shift' },
+    { view: { type: 'accounts' }, label: 'Bağlantılar', icon: PlugsConnected, active: view.type === 'accounts', isConnections: true }
   ];
 
   const isLiked = view.type === 'liked';
@@ -73,7 +95,14 @@ export function Sidebar({ compact = false }: SidebarProps) {
               } ${item.active ? 'bg-asio-elevated text-asio-text' : 'text-asio-muted hover:bg-white/[0.04] hover:text-asio-text'}`}
             >
               <Icon size={18} weight={item.active ? 'fill' : 'regular'} />
-              {!compact && <span>{item.label}</span>}
+              {!compact && <span className="flex-1 text-left">{item.label}</span>}
+              {!compact && item.isConnections && (
+                <span className="flex items-center gap-1">
+                  {spotifyAuth.isConnected && <SpotifyGlyph size={11} />}
+                  {ytMusicAuth.isConnected && <YouTubeMusicGlyph size={11} />}
+                  {appleAuth.isConnected && <AppleMusicGlyph size={11} />}
+                </span>
+              )}
             </button>
           );
         })}
@@ -150,6 +179,20 @@ export function Sidebar({ compact = false }: SidebarProps) {
               </div>
             }
           />
+          {localFilesEnabled && (
+            <LibraryItem
+              compact={compact}
+              active={view.type === 'local'}
+              title="Bilgisayarım"
+              subtitle={`${library.localTracks.length} şarkı`}
+              onClick={() => setView({ type: 'local' })}
+              cover={
+                <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-emerald-500 to-teal-800">
+                  <Desktop size={16} weight="fill" className="text-white" />
+                </div>
+              }
+            />
+          )}
           {library.playlists.map((pl) => (
             <LibraryItem
               key={pl.id}
@@ -157,6 +200,7 @@ export function Sidebar({ compact = false }: SidebarProps) {
               active={view.type === 'playlist' && view.playlistId === pl.id}
               title={pl.title}
               subtitle={`${pl.trackCount} şarkı`}
+              badge={<PlaylistSourceIcons pl={pl} />}
               onClick={() => setView({ type: 'playlist', playlistId: pl.id })}
               cover={
                 pl.artworkUrl ? (
@@ -257,6 +301,7 @@ function LibraryItem({
   active,
   title,
   subtitle,
+  badge,
   cover,
   onClick
 }: {
@@ -264,6 +309,7 @@ function LibraryItem({
   active: boolean;
   title: string;
   subtitle: string;
+  badge?: ReactNode;
   cover: ReactNode;
   onClick: () => void;
 }) {
@@ -279,9 +325,12 @@ function LibraryItem({
     >
       <div className="h-9 w-9 shrink-0 overflow-hidden rounded-[7px]">{cover}</div>
       {!compact && (
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <div className="truncate text-[13px] font-medium text-asio-text">{title}</div>
-          <div className="truncate text-[11.5px] text-asio-faint">{subtitle}</div>
+          <div className="flex items-center gap-1.5 truncate text-[11.5px] text-asio-faint">
+            {badge}
+            <span className="truncate">{subtitle}</span>
+          </div>
         </div>
       )}
     </button>

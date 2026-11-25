@@ -1,4 +1,12 @@
-import { MusicNote, Play, Shuffle } from '@phosphor-icons/react';
+import { useState } from 'react';
+import { ArrowRight, Compass, Link as LinkIcon, MusicNote, Play, Shuffle, WarningCircle } from '@phosphor-icons/react';
+import {
+  AppleMusicBadge,
+  AsioLogo,
+  LocalMusicBadge,
+  SpotifyBadge,
+  YouTubeMusicBadge
+} from '../components/PlatformIcons';
 import { useAppStore } from '../store/useAppStore';
 import { formatArtists, formatDuration, type Track } from '../types/asio';
 
@@ -17,26 +25,79 @@ function totalMinutes(tracks: Track[]): number {
 export function HomePage() {
   const library = useAppStore((s) => s.library);
   const spotifyAuth = useAppStore((s) => s.spotifyAuth);
+  const appleAuth = useAppStore((s) => s.appleAuth);
   const setView = useAppStore((s) => s.setView);
   const playQueue = useAppStore((s) => s.playQueue);
+  const connectSpotifyWeb = useAppStore((s) => s.connectSpotifyWeb);
+  const connectAppleMusicWeb = useAppStore((s) => s.connectAppleMusicWeb);
+  const connectYouTubeMusicWeb = useAppStore((s) => s.connectYouTubeMusicWeb);
+  const importPlaylistUrl = useAppStore((s) => s.importPlaylistUrl);
+  const showToast = useAppStore((s) => s.showToast);
+
+  const [connecting, setConnecting] = useState<'spotify' | 'apple' | 'ytmusic' | null>(null);
+  const [quickUrl, setQuickUrl] = useState('');
+  const [importingUrl, setImportingUrl] = useState(false);
+  const [urlError, setUrlError] = useState<string | null>(null);
 
   const firstName = spotifyAuth.displayName?.split(/[\s(]/)[0]?.trim();
   const hero = library.playlists.find((p) => p.tracks.length > 0);
-  const forYou = library.recentTracks.slice(0, 7);
+  const fallbackPool = [...library.favorites, ...library.localTracks];
+  const forYou = (library.recentTracks.length > 0 ? library.recentTracks : fallbackPool).slice(0, 7);
   const recent = library.recentTracks.slice(0, 6);
+  const isLibraryEmpty =
+    !hero && recent.length === 0 && library.localTracks.length === 0 && library.favorites.length === 0;
+
+  const handleQuickConnect = async (which: 'spotify' | 'apple' | 'ytmusic') => {
+    setConnecting(which);
+    try {
+      if (which === 'spotify') await connectSpotifyWeb();
+      else if (which === 'apple') await connectAppleMusicWeb(appleAuth.storefront || 'tr');
+      else await connectYouTubeMusicWeb();
+    } catch {
+      showToast('Giriş penceresi kapatıldı veya giriş tamamlanamadı.');
+    } finally {
+      setConnecting(null);
+    }
+  };
+
+  const handleImportUrl = async () => {
+    const trimmed = quickUrl.trim();
+    if (!trimmed) return;
+    setUrlError(null);
+    setImportingUrl(true);
+    try {
+      await importPlaylistUrl(trimmed);
+      setQuickUrl('');
+    } catch (err) {
+      setUrlError(err instanceof Error ? err.message : 'Liste bağlantısı okunamadı.');
+    } finally {
+      setImportingUrl(false);
+    }
+  };
 
   return (
     <div className="min-h-full w-full px-4 pb-10 pt-6 sm:px-10 sm:pt-9">
-      <h1 className="text-[24px] font-semibold tracking-[-0.03em] text-asio-text sm:text-[30px]">
-        {greeting()}
-        {firstName ? `, ${firstName}` : ''}
-      </h1>
-      <p className="mt-1.5 hidden text-sm text-asio-muted sm:block">Kaldığın yerden devam et ya da yeni bir şey keşfet.</p>
+      {!isLibraryEmpty && (
+        <>
+          <h1 className="text-[24px] font-semibold tracking-[-0.03em] text-asio-text sm:text-[30px]">
+            {greeting()}
+            {firstName ? `, ${firstName}` : ''}
+          </h1>
+          <p className="mt-1.5 hidden text-sm text-asio-muted sm:block">
+            Kaldığın yerden devam et ya da yeni bir şey keşfet.
+          </p>
+        </>
+      )}
 
       {hero && (
         <div className="relative mt-5 flex items-center gap-4 overflow-hidden rounded-2xl p-3 sm:mt-6 sm:items-end sm:gap-7 sm:p-6">
           {hero.artworkUrl && (
-            <img src={hero.artworkUrl} alt="" aria-hidden="true" className="absolute -inset-10 h-[calc(100%+5rem)] w-[calc(100%+5rem)] object-cover opacity-50 blur-[60px] saturate-125" />
+            <img
+              src={hero.artworkUrl}
+              alt=""
+              aria-hidden="true"
+              className="absolute -inset-10 h-[calc(100%+5rem)] w-[calc(100%+5rem)] object-cover opacity-50 blur-[60px] saturate-125"
+            />
           )}
           <div className="absolute inset-0 bg-gradient-to-r from-asio-surface/90 via-asio-surface/55 to-asio-surface/30" />
           <button
@@ -54,7 +115,9 @@ export function HomePage() {
             )}
           </button>
           <div className="relative min-w-0 flex-1">
-            <div className="hidden text-[11px] font-semibold uppercase tracking-[0.08em] text-asio-muted sm:block">Kaldığın yerden devam et</div>
+            <div className="hidden text-[11px] font-semibold uppercase tracking-[0.08em] text-asio-muted sm:block">
+              Kaldığın yerden devam et
+            </div>
             <h2 className="truncate text-base font-semibold text-asio-text sm:mt-2 sm:text-[40px] sm:font-bold sm:leading-[1.05] sm:tracking-[-0.035em]">
               {hero.title}
             </h2>
@@ -137,7 +200,11 @@ export function HomePage() {
                 className="flex items-center gap-3 rounded-lg py-1.5 text-left transition-colors hover:bg-white/[0.04] sm:px-1.5"
               >
                 {track.artworkUrl ? (
-                  <img src={track.artworkUrl} alt="" className="h-11 w-11 shrink-0 rounded-md object-cover sm:h-10 sm:w-10" />
+                  <img
+                    src={track.artworkUrl}
+                    alt=""
+                    className="h-11 w-11 shrink-0 rounded-md object-cover sm:h-10 sm:w-10"
+                  />
                 ) : (
                   <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-asio-elevated text-asio-faint sm:h-10 sm:w-10">
                     <MusicNote size={16} />
@@ -147,24 +214,137 @@ export function HomePage() {
                   <div className="truncate text-[13.5px] font-medium text-asio-text">{track.title}</div>
                   <div className="truncate text-xs text-asio-faint">{formatArtists(track.artists)}</div>
                 </div>
-                <span className="hidden text-xs tabular-nums text-asio-faint sm:block">{formatDuration(track.durationMs)}</span>
+                <span className="hidden text-xs tabular-nums text-asio-faint sm:block">
+                  {formatDuration(track.durationMs)}
+                </span>
               </button>
             ))}
           </div>
         </section>
       )}
 
-      {!hero && recent.length === 0 && (
-        <div className="mt-10 rounded-2xl bg-white/[0.03] px-6 py-12 text-center">
-          <div className="text-base font-semibold text-asio-text">Kitaplığın henüz boş</div>
-          <p className="mt-1.5 text-sm text-asio-muted">Hesaplarını bağla ya da yukarıdan bir şarkı ara.</p>
-          <button
-            type="button"
-            onClick={() => setView({ type: 'accounts' })}
-            className="mt-5 rounded-full bg-asio-accent px-5 py-2 text-[13px] font-semibold text-asio-accent-ink"
-          >
-            Hesap bağla
-          </button>
+      {isLibraryEmpty && (
+        <div className="mx-auto mt-4 max-w-4xl space-y-5">
+          <div className="flex flex-col items-start gap-4 rounded-2xl bg-gradient-to-br from-asio-elevated via-asio-elevated to-[#1f1414] p-6 ring-1 ring-white/[0.06] sm:p-8">
+            <AsioLogo size={48} />
+            <div>
+              <h1 className="text-[26px] font-bold tracking-[-0.03em] text-asio-text sm:text-[32px]">
+                ASIO&apos;ya Hoş Geldin
+              </h1>
+              <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-asio-muted">
+                Spotify, YouTube Music ve Apple Music listelerini tek yerde topla, bilgisayarındaki müzikleri ekle ve istediğin şarkıyı anında dinle.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setView({ type: 'search' })}
+              className="flex h-10 items-center gap-2 rounded-full bg-asio-accent px-5 text-[13.5px] font-semibold text-asio-accent-ink transition hover:brightness-110"
+            >
+              <Compass size={16} weight="bold" />
+              Keşfetmeye başla
+            </button>
+          </div>
+
+          {/* Giriş yapmadan tek tıkla liste linki ekle */}
+          <div className="rounded-2xl bg-asio-elevated p-5 ring-1 ring-white/[0.06]">
+            <div className="flex items-center gap-2 text-sm font-semibold text-asio-text">
+              <LinkIcon size={16} className="text-asio-accent" />
+              <span>Giriş yapmadan liste bağlantısı ekle</span>
+            </div>
+            <p className="mt-1 text-xs text-asio-faint">
+              Spotify, YouTube Music veya Apple Music liste linkini yapıştır — hemen kitaplığına eklensin.
+            </p>
+            <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+              <input
+                type="url"
+                value={quickUrl}
+                onChange={(e) => setQuickUrl(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && quickUrl.trim()) void handleImportUrl();
+                }}
+                placeholder="https://open.spotify.com/playlist/... veya https://music.youtube.com/playlist?list=..."
+                className="h-10 flex-1 rounded-xl bg-asio-surface px-3.5 text-sm text-white placeholder-asio-faint outline-none focus:ring-1 focus:ring-white/50"
+              />
+              <button
+                type="button"
+                disabled={importingUrl || !quickUrl.trim()}
+                onClick={() => void handleImportUrl()}
+                className="flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-asio-text px-5 text-xs font-semibold text-asio-bg transition hover:brightness-95 disabled:opacity-40"
+              >
+                <span>{importingUrl ? 'Ekleniyor…' : 'Kitaplığıma Ekle'}</span>
+                <ArrowRight size={14} weight="bold" />
+              </button>
+            </div>
+            {urlError && (
+              <div role="alert" className="mt-2.5 flex items-center gap-1.5 text-xs text-amber-300">
+                <WarningCircle size={14} />
+                <span>{urlError}</span>
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <button
+              type="button"
+              disabled={connecting === 'spotify'}
+              onClick={() => void handleQuickConnect('spotify')}
+              className="group flex flex-col items-start rounded-2xl bg-asio-elevated p-5 text-left ring-1 ring-white/[0.06] transition hover:bg-white/[0.08] disabled:opacity-50"
+            >
+              <SpotifyBadge size={40} />
+              <div className="mt-4 text-[15px] font-semibold text-asio-text">
+                {connecting === 'spotify' ? 'Giriş bekleniyor…' : 'Spotify bağla'}
+              </div>
+              <p className="mt-1 text-xs text-asio-faint">Listelerin ve beğenilerin otomatik gelir.</p>
+              <span className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-[#1ed760] transition-transform group-hover:translate-x-0.5">
+                Bağlan <ArrowRight size={13} />
+              </span>
+            </button>
+
+            <button
+              type="button"
+              disabled={connecting === 'ytmusic'}
+              onClick={() => void handleQuickConnect('ytmusic')}
+              className="group flex flex-col items-start rounded-2xl bg-asio-elevated p-5 text-left ring-1 ring-white/[0.06] transition hover:bg-white/[0.08] disabled:opacity-50"
+            >
+              <YouTubeMusicBadge size={40} />
+              <div className="mt-4 text-[15px] font-semibold text-asio-text">
+                {connecting === 'ytmusic' ? 'Giriş bekleniyor…' : 'YouTube Music bağla'}
+              </div>
+              <p className="mt-1 text-xs text-asio-faint">YouTube listelerini tek tıkla içeri aktar.</p>
+              <span className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-[#ff4e6a] transition-transform group-hover:translate-x-0.5">
+                Bağlan <ArrowRight size={13} />
+              </span>
+            </button>
+
+            <button
+              type="button"
+              disabled={connecting === 'apple'}
+              onClick={() => void handleQuickConnect('apple')}
+              className="group flex flex-col items-start rounded-2xl bg-asio-elevated p-5 text-left ring-1 ring-white/[0.06] transition hover:bg-white/[0.08] disabled:opacity-50"
+            >
+              <AppleMusicBadge size={40} />
+              <div className="mt-4 text-[15px] font-semibold text-asio-text">
+                {connecting === 'apple' ? 'Giriş bekleniyor…' : 'Apple Music bağla'}
+              </div>
+              <p className="mt-1 text-xs text-asio-faint">Apple hesabınla tek tıkla giriş yap.</p>
+              <span className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-[#ff4f64] transition-transform group-hover:translate-x-0.5">
+                Bağlan <ArrowRight size={13} />
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setView({ type: 'local' })}
+              className="group flex flex-col items-start rounded-2xl bg-asio-elevated p-5 text-left ring-1 ring-white/[0.06] transition hover:bg-white/[0.08]"
+            >
+              <LocalMusicBadge size={40} />
+              <div className="mt-4 text-[15px] font-semibold text-asio-text">Bilgisayarımdan ekle</div>
+              <p className="mt-1 text-xs text-asio-faint">MP3, FLAC, WAV veya klasörlerini seç.</p>
+              <span className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-emerald-400 transition-transform group-hover:translate-x-0.5">
+                Klasör seç <ArrowRight size={13} />
+              </span>
+            </button>
+          </div>
         </div>
       )}
     </div>
