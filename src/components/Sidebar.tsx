@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   ArrowsLeftRight,
   ArrowsMerge,
@@ -48,6 +48,15 @@ export function Sidebar({ compact = false }: SidebarProps) {
   const [isCreating, setIsCreating] = useState(false);
   const [newTitle, setNewTitle] = useState('');
   const [isMergeOpen, setIsMergeOpen] = useState(false);
+
+  useEffect(() => {
+    if (!isMergeOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsMergeOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isMergeOpen]);
   const [mergeTitle, setMergeTitle] = useState('Yeni liste');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
@@ -222,11 +231,11 @@ export function Sidebar({ compact = false }: SidebarProps) {
           aria-modal="true"
           aria-label="Listeleri birleştir"
           onClick={() => setIsMergeOpen(false)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+          className="asio-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-2xl bg-asio-popover p-5 shadow-2xl ring-1 ring-white/[0.08]"
+            className="asio-modal-enter w-full max-w-md rounded-2xl bg-asio-popover p-5 shadow-2xl ring-1 ring-white/[0.08]"
           >
             <div className="mb-4 flex items-center justify-between">
               <h3 className="text-base font-semibold text-white">Listeleri birleştir</h3>
