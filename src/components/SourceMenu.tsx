@@ -201,7 +201,7 @@ export function SourceMenu({ hideCodec = false, placement = 'up' }: SourceMenuPr
         <div
           role="listbox"
           aria-label="Ses kaynağı"
-          className={`absolute right-0 z-40 w-[340px] max-w-[calc(100vw-24px)] rounded-[14px] bg-asio-popover p-2 shadow-2xl ring-1 ring-white/[0.08] ${
+          className={`asio-popover-enter absolute right-0 z-40 w-[340px] max-w-[calc(100vw-24px)] rounded-[14px] bg-asio-popover p-2 shadow-2xl ring-1 ring-white/[0.08] ${
             placement === 'up' ? 'bottom-full mb-3' : 'top-full mt-3'
           }`}
         >

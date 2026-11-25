@@ -93,7 +93,7 @@ export function PlayerBar({ compact = false }: PlayerBarProps) {
         className="flex min-w-0 items-center gap-3"
       >
         {currentTrack ? (
-          <>
+          <div key={currentTrack.canonicalId} className="asio-artwork-enter flex min-w-0 flex-1 items-center gap-3">
             {currentTrack.artworkUrl ? (
               <img src={currentTrack.artworkUrl} alt="" className="h-12 w-12 shrink-0 rounded-lg object-cover" />
             ) : (
@@ -116,7 +116,7 @@ export function PlayerBar({ compact = false }: PlayerBarProps) {
             >
               <Heart size={18} weight={isFav ? 'fill' : 'regular'} />
             </button>
-          </>
+          </div>
         ) : (
           <div className="text-xs text-asio-faint">Çalmak için bir şarkı seç</div>
         )}

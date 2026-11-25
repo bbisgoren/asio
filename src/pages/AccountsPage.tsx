@@ -113,7 +113,7 @@ export function AccountsPage() {
         </div>
       </nav>
 
-      <div className="w-full max-w-[840px] px-4 pb-14 pt-4 sm:px-12 sm:pt-8">
+      <div key={tab} className="asio-page-enter w-full max-w-[840px] px-4 pb-14 pt-4 sm:px-12 sm:pt-8">
         {tab === 'accounts' && <AccountsTab />}
         {tab === 'playback' && <PlaybackTab />}
         {tab === 'library' && <LibraryTab />}

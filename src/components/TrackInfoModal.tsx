@@ -81,11 +81,11 @@ export function TrackInfoModal() {
       aria-modal="true"
       aria-label="Şarkı bilgisi"
       onClick={() => openTrackInfo(null)}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm"
+      className="asio-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md overflow-hidden rounded-2xl bg-asio-popover p-5 shadow-2xl ring-1 ring-white/[0.09]"
+        className="asio-modal-enter w-full max-w-md overflow-hidden rounded-2xl bg-asio-popover p-5 shadow-2xl ring-1 ring-white/[0.09]"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3.5">

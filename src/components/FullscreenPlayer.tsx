@@ -44,7 +44,7 @@ export function FullscreenPlayer() {
   return (
     <section
       aria-label="Tam ekran oynatıcı"
-      className="relative mx-3 mt-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-[14px] bg-[#0d0d10] select-none"
+      className="asio-fullscreen-enter relative mx-3 mt-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-[14px] bg-[#0d0d10] select-none"
     >
       {/* Çerçevesiz pencereyi sürüklemek için ince şerit */}
       <div className="app-drag absolute inset-x-0 top-0 z-10 h-10" aria-hidden="true" />
@@ -86,7 +86,7 @@ export function FullscreenPlayer() {
       </div>
 
       {activeTab === 'artwork' && (
-        <div className="relative flex flex-1 flex-col items-center justify-center p-10">
+        <div key="artwork" className="asio-page-enter relative flex flex-1 flex-col items-center justify-center p-10">
           {currentTrack?.artworkUrl && (
             <img
               src={currentTrack.artworkUrl}
@@ -98,9 +98,10 @@ export function FullscreenPlayer() {
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(80%_80%_at_50%_45%,rgba(13,13,16,0.15),rgba(13,13,16,0.85))]" />
           {currentTrack?.artworkUrl ? (
             <img
+              key={currentTrack.canonicalId}
               src={currentTrack.artworkUrl}
               alt={currentTrack.title}
-              className="relative aspect-square w-[min(460px,52vh)] rounded-2xl object-cover shadow-[0_40px_90px_rgba(0,0,0,0.55)]"
+              className="asio-artwork-enter relative aspect-square w-[min(460px,52vh)] rounded-2xl object-cover shadow-[0_40px_90px_rgba(0,0,0,0.55)]"
             />
           ) : (
             <div className="relative flex aspect-square w-[min(420px,50vh)] items-center justify-center rounded-2xl bg-black/30 text-white/40">
@@ -117,7 +118,7 @@ export function FullscreenPlayer() {
       )}
 
       {activeTab === 'artist' && (
-        <div className="absolute inset-0">
+        <div key="artist" className="asio-page-enter absolute inset-0">
           <img src={visualMeta.artistBannerUrl} alt={artists || 'Sanatçı'} className="h-full w-full object-cover" />
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#08080a]/90 via-[#08080a]/20 to-transparent" />
           {currentTrack && (
@@ -131,7 +132,8 @@ export function FullscreenPlayer() {
 
       {activeTab === 'lyrics' && (
         <div
-          className="flex min-h-0 flex-1 flex-col"
+          key="lyrics"
+          className="asio-page-enter flex min-h-0 flex-1 flex-col"
           style={{ background: `linear-gradient(160deg, ${visualMeta.bgColor} 0%, #120a1c 60%, #0d0716 100%)` }}
         >
           {currentTrack && (

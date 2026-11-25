@@ -89,11 +89,14 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [togglePlayPause, toggleDemoMode, toggleDeveloperMode]);
 
+  const viewKey = view.type === 'playlist' ? `playlist:${view.playlistId}` : view.type;
+
   const toast = toastMessage && (
     <div
+      key={toastMessage}
       role="status"
       aria-live="polite"
-      className={`pointer-events-none fixed left-1/2 z-50 max-w-[calc(100vw-32px)] -translate-x-1/2 rounded-full bg-asio-popover px-4 py-2 text-xs font-medium text-white shadow-2xl ring-1 ring-white/10 ${
+      className={`asio-toast-enter pointer-events-none fixed left-1/2 z-50 max-w-[calc(100vw-32px)] -translate-x-1/2 rounded-full bg-asio-popover px-4 py-2 text-xs font-medium text-white shadow-2xl ring-1 ring-white/10 ${
         layout === 'mobile' ? 'bottom-36' : 'bottom-24'
       }`}
     >
@@ -105,7 +108,9 @@ export function App() {
     return (
       <>
         <MobileShell>
-          <CurrentPage view={view} />
+          <div key={viewKey} className="asio-page-enter min-h-full">
+            <CurrentPage view={view} />
+          </div>
         </MobileShell>
         <AltSourceModal />
         <TrackInfoModal />
@@ -129,7 +134,9 @@ export function App() {
             <Sidebar compact={compact} />
             <div className={`relative flex min-w-0 flex-1 ${compact ? 'mr-3' : 'mr-3 gap-2.5'}`}>
               <main ref={mainRef} className="min-w-0 flex-1 overflow-y-auto rounded-[14px] bg-asio-surface">
-                <CurrentPage view={view} />
+                <div key={viewKey} className="asio-page-enter min-h-full">
+                  <CurrentPage view={view} />
+                </div>
               </main>
               <QueueDrawer overlay={compact} />
             </div>

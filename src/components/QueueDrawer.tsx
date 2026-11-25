@@ -57,7 +57,7 @@ export function QueueDrawer({ overlay = false }: QueueDrawerProps) {
   const panel = (
     <aside
       aria-label="Yan panel"
-      className={`flex min-h-0 flex-col rounded-[14px] p-4 select-none ${
+      className={`asio-drawer-enter flex min-h-0 flex-col rounded-[14px] p-4 select-none ${
         overlay
           ? 'absolute bottom-2 right-2 top-2 z-30 w-[320px] max-w-[calc(100%-16px)] bg-asio-elevated shadow-[-20px_0_60px_rgba(0,0,0,0.5)]'
           : 'w-[344px] shrink-0 bg-asio-surface'
@@ -95,7 +95,7 @@ export function QueueDrawer({ overlay = false }: QueueDrawerProps) {
       </div>
 
       {activeTab === 'upnext' && (
-        <div className="mt-4 min-h-0 flex-1 overflow-y-auto">
+        <div key="upnext" className="asio-page-enter mt-4 min-h-0 flex-1 overflow-y-auto">
           {currentTrack && (
             <>
               <div className="mb-1.5 px-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-asio-faint">Şimdi çalıyor</div>
@@ -120,7 +120,7 @@ export function QueueDrawer({ overlay = false }: QueueDrawerProps) {
       )}
 
       {activeTab === 'lyrics' && (
-        <>
+        <div key="lyrics" className="asio-page-enter flex min-h-0 flex-1 flex-col">
           {currentTrack && (
             <div className="mt-4 flex items-center gap-3">
               <Cover track={currentTrack} size="h-11 w-11" />
@@ -175,11 +175,11 @@ export function QueueDrawer({ overlay = false }: QueueDrawerProps) {
               </button>
             </div>
           )}
-        </>
+        </div>
       )}
 
       {activeTab === 'related' && (
-        <div className="mt-4 min-h-0 flex-1 overflow-y-auto">
+        <div key="related" className="asio-page-enter mt-4 min-h-0 flex-1 overflow-y-auto">
           {relatedTracks.length === 0 ? (
             <div className="px-1.5 py-4 text-xs text-asio-faint">Henüz öneri yok.</div>
           ) : (
@@ -195,7 +195,11 @@ export function QueueDrawer({ overlay = false }: QueueDrawerProps) {
   if (!overlay) return panel;
   return (
     <>
-      <div className="absolute inset-0 z-20 rounded-[14px] bg-black/55" onClick={() => toggleQueue()} aria-hidden="true" />
+      <div
+        className="asio-modal-backdrop absolute inset-0 z-20 rounded-[14px] bg-black/55"
+        onClick={() => toggleQueue()}
+        aria-hidden="true"
+      />
       {panel}
     </>
   );

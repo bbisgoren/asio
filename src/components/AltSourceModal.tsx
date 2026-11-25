@@ -94,11 +94,11 @@ export function AltSourceModal() {
       aria-modal="true"
       aria-label="Ses kaynağını seç"
       onClick={close}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+      className="asio-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg rounded-2xl bg-asio-popover p-5 shadow-2xl ring-1 ring-white/[0.1]"
+        className="asio-modal-enter w-full max-w-lg rounded-2xl bg-asio-popover p-5 shadow-2xl ring-1 ring-white/[0.1]"
       >
         <div className="mb-4 flex items-start justify-between gap-3">
           <div className="min-w-0">
