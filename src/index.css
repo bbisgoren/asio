@@ -1,0 +1,151 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, sans-serif;
+}
+
+@theme {
+  --color-asio-bg: #09090b;
+  --color-asio-surface: #111113;
+  --color-asio-elevated: #18181b;
+  --color-asio-popover: #1c1c20;
+  --color-asio-text: #f4f4f5;
+  --color-asio-muted: #a1a1aa;
+  --color-asio-faint: #8b8b94;
+  --color-asio-accent: #ff7a59;
+  --color-asio-accent-ink: #1a0b05;
+  --color-asio-dev: #7dd3fc;
+}
+
+:root {
+  color-scheme: dark;
+  --asio-frame: #09090b;
+  --asio-panel: #111113;
+  --asio-elevated: #18181b;
+  --asio-hover: rgba(255, 255, 255, 0.07);
+  --asio-accent: #ff7a59;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background-color: var(--asio-frame);
+  color: #ffffff;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+.app-drag {
+  -webkit-app-region: drag;
+}
+
+.app-no-drag {
+  -webkit-app-region: no-drag;
+}
+
+/* Apple Music ultra-soft multi-layer album art shadow */
+.artwork-shadow {
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.18),
+    0 4px 10px rgba(0, 0, 0, 0.28),
+    0 12px 28px rgba(0, 0, 0, 0.36);
+}
+
+/* Frosted glass for sticky headers & modals (Apple Music inspired) */
+.frosted-bar {
+  background: rgba(17, 17, 19, 0.8);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+}
+
+/* Subtle native scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.3);
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+/* Spotify-style player range slider */
+input[type='range'].asio-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type='range'].asio-slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+input[type='range'].asio-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  background: #ffffff;
+  margin-top: -4px;
+  opacity: 0;
+  transition: opacity 0.12s ease, transform 0.12s ease;
+}
+
+input[type='range'].asio-slider:hover::-webkit-slider-thumb,
+input[type='range'].asio-slider:focus-visible::-webkit-slider-thumb {
+  opacity: 1;
+  transform: scale(1.08);
+}
+
+.group:hover input[type='range'].asio-slider::-webkit-slider-thumb {
+  opacity: 1;
+}
+
+/* Skeleton shimmer */
+@keyframes asio-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.asio-skeleton {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.04) 25%,
+    rgba(255, 255, 255, 0.09) 50%,
+    rgba(255, 255, 255, 0.04) 75%
+  );
+  background-size: 200% 100%;
+  animation: asio-shimmer 1.5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .asio-skeleton {
+    animation: none;
+  }
+}

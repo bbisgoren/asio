@@ -1,0 +1,226 @@
+import {
+  ArrowsInSimple,
+  ArrowsOutSimple,
+  Heart,
+  MicrophoneStage,
+  MusicNote,
+  Pause,
+  Play,
+  Queue,
+  Repeat,
+  RepeatOnce,
+  Shuffle,
+  SkipBack,
+  SkipForward,
+  SpeakerHigh,
+  SpeakerSlash
+} from '@phosphor-icons/react';
+import { useAppStore } from '../store/useAppStore';
+import { formatArtists, formatDuration } from '../types/asio';
+import { SourceMenu } from './SourceMenu';
+
+const REPEAT_LABEL = {
+  off: 'Tekrar kapalı',
+  all: 'Listeyi tekrarla',
+  one: 'Şarkıyı tekrarla'
+} as const;
+
+interface PlayerBarProps {
+  /** Kompakt düzende codec etiketi gizlenir. */
+  compact?: boolean;
+}
+
+export function PlayerBar({ compact = false }: PlayerBarProps) {
+  const currentTrack = useAppStore((s) => s.currentTrack);
+  const isPlaying = useAppStore((s) => s.isPlaying);
+  const isBuffering = useAppStore((s) => s.isBuffering);
+  const currentTimeMs = useAppStore((s) => s.currentTimeMs);
+  const durationMs = useAppStore((s) => s.durationMs);
+  const volume = useAppStore((s) => s.volume);
+  const isMuted = useAppStore((s) => s.isMuted);
+  const isShuffled = useAppStore((s) => s.isShuffled);
+  const repeatMode = useAppStore((s) => s.repeatMode);
+  const isQueueOpen = useAppStore((s) => s.isQueueOpen);
+  const rightPanelTab = useAppStore((s) => s.rightPanelTab);
+  const isFullscreenOpen = useAppStore((s) => s.isFullscreenOpen);
+  const fullscreenTab = useAppStore((s) => s.fullscreenTab);
+  const playbackError = useAppStore((s) => s.playbackError);
+  const favorites = useAppStore((s) => s.library.favorites);
+
+  const togglePlayPause = useAppStore((s) => s.togglePlayPause);
+  const seekTo = useAppStore((s) => s.seekTo);
+  const setVolume = useAppStore((s) => s.setVolume);
+  const toggleMute = useAppStore((s) => s.toggleMute);
+  const skipNext = useAppStore((s) => s.skipNext);
+  const skipPrevious = useAppStore((s) => s.skipPrevious);
+  const toggleShuffle = useAppStore((s) => s.toggleShuffle);
+  const cycleRepeat = useAppStore((s) => s.cycleRepeat);
+  const toggleQueue = useAppStore((s) => s.toggleQueue);
+  const openFullscreen = useAppStore((s) => s.openFullscreen);
+  const closeFullscreen = useAppStore((s) => s.closeFullscreen);
+  const setFullscreenTab = useAppStore((s) => s.setFullscreenTab);
+  const toggleFavorite = useAppStore((s) => s.toggleFavorite);
+
+  const isFav = currentTrack ? favorites.some((f) => f.canonicalId === currentTrack.canonicalId) : false;
+  const lyricsActive = isFullscreenOpen ? fullscreenTab === 'lyrics' : isQueueOpen && rightPanelTab === 'lyrics';
+  const queueActive = !isFullscreenOpen && isQueueOpen && rightPanelTab === 'upnext';
+
+  const onLyrics = () => {
+    if (isFullscreenOpen) setFullscreenTab(fullscreenTab === 'lyrics' ? 'artwork' : 'lyrics');
+    else toggleQueue('lyrics');
+  };
+  const onQueue = () => {
+    if (isFullscreenOpen) closeFullscreen();
+    toggleQueue('upnext');
+  };
+
+  const iconBtn = (active: boolean) =>
+    `flex h-8 w-8 items-center justify-center rounded-md transition-colors disabled:opacity-35 ${
+      active ? 'text-asio-accent' : 'text-asio-muted hover:text-white'
+    }`;
+
+  return (
+    <footer className="mx-3 mt-2.5 grid h-[76px] shrink-0 grid-cols-[1fr_minmax(0,1.3fr)_1fr] items-center gap-4 rounded-[14px] bg-asio-surface px-4 select-none">
+      {/* Şimdi çalan */}
+      <div className="flex min-w-0 items-center gap-3">
+        {currentTrack ? (
+          <>
+            {currentTrack.artworkUrl ? (
+              <img src={currentTrack.artworkUrl} alt="" className="h-12 w-12 shrink-0 rounded-lg object-cover" />
+            ) : (
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-asio-elevated text-asio-faint">
+                <MusicNote size={20} />
+              </div>
+            )}
+            <div className="min-w-0">
+              <div className="truncate text-[13.5px] font-medium text-asio-text">{currentTrack.title}</div>
+              <div className="truncate text-[12.5px] text-asio-faint">{formatArtists(currentTrack.artists)}</div>
+              {playbackError && <div className="truncate text-[11.5px] text-amber-300">{playbackError}</div>}
+            </div>
+            <button
+              type="button"
+              onClick={() => void toggleFavorite(currentTrack)}
+              className={`ml-1 shrink-0 p-1.5 transition-colors ${isFav ? 'text-asio-accent' : 'text-asio-muted hover:text-white'}`}
+              title={isFav ? 'Beğenilenlerden çıkar' : 'Beğen'}
+              aria-label={isFav ? 'Beğenilenlerden çıkar' : 'Beğen'}
+              aria-pressed={isFav}
+            >
+              <Heart size={18} weight={isFav ? 'fill' : 'regular'} />
+            </button>
+          </>
+        ) : (
+          <div className="text-xs text-asio-faint">Çalmak için bir şarkı seç</div>
+        )}
+      </div>
+
+      {/* Kontroller */}
+      <div className="group flex flex-col items-center gap-1.5">
+        <div className="flex items-center gap-5">
+          <button
+            type="button"
+            onClick={toggleShuffle}
+            className={iconBtn(isShuffled)}
+            aria-label="Karıştır"
+            aria-pressed={isShuffled}
+            title={isShuffled ? 'Karıştırma açık' : 'Karıştır'}
+          >
+            <Shuffle size={17} weight={isShuffled ? 'bold' : 'regular'} />
+          </button>
+          <button type="button" onClick={skipPrevious} className={iconBtn(false)} aria-label="Önceki" title="Önceki">
+            <SkipBack size={18} weight="fill" />
+          </button>
+          <button
+            type="button"
+            onClick={togglePlayPause}
+            disabled={!currentTrack}
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-asio-text text-asio-bg transition-transform hover:scale-105 active:scale-95 disabled:opacity-35"
+            aria-label={isPlaying ? 'Duraklat' : 'Oynat'}
+            title={isPlaying ? 'Duraklat (Boşluk)' : 'Oynat (Boşluk)'}
+          >
+            {isBuffering ? (
+              <span className="h-3 w-3 animate-pulse rounded-full bg-asio-bg" />
+            ) : isPlaying ? (
+              <Pause size={16} weight="fill" />
+            ) : (
+              <Play size={16} weight="fill" className="ml-0.5" />
+            )}
+          </button>
+          <button type="button" onClick={skipNext} className={iconBtn(false)} aria-label="Sonraki" title="Sonraki">
+            <SkipForward size={18} weight="fill" />
+          </button>
+          <button
+            type="button"
+            onClick={cycleRepeat}
+            className={iconBtn(repeatMode !== 'off')}
+            aria-label={REPEAT_LABEL[repeatMode]}
+            title={REPEAT_LABEL[repeatMode]}
+          >
+            {repeatMode === 'one' ? <RepeatOnce size={17} weight="bold" /> : <Repeat size={17} weight={repeatMode === 'all' ? 'bold' : 'regular'} />}
+          </button>
+        </div>
+        <div className="flex w-full max-w-[460px] items-center gap-2.5">
+          <span className="w-9 text-right text-[11px] tabular-nums text-asio-faint">{formatDuration(currentTimeMs)}</span>
+          <input
+            type="range"
+            aria-label="Şarkı konumu"
+            min={0}
+            max={Math.max(durationMs, 1)}
+            value={Math.min(currentTimeMs, Math.max(durationMs, 1))}
+            onChange={(e) => seekTo(Number(e.target.value))}
+            disabled={!currentTrack}
+            className="asio-slider flex-1"
+          />
+          <span className="w-9 text-[11px] tabular-nums text-asio-faint">{formatDuration(durationMs)}</span>
+        </div>
+      </div>
+
+      {/* Sağ: kaynak, sözler, sıradaki, ses, tam ekran */}
+      <div className="group flex min-w-0 items-center justify-end gap-1.5">
+        <SourceMenu hideCodec={compact} />
+        <button
+          type="button"
+          onClick={onLyrics}
+          disabled={!currentTrack}
+          className={iconBtn(lyricsActive)}
+          aria-label="Sözler"
+          aria-pressed={lyricsActive}
+          title="Sözler"
+        >
+          <MicrophoneStage size={18} weight={lyricsActive ? 'fill' : 'regular'} />
+        </button>
+        <button type="button" onClick={onQueue} className={iconBtn(queueActive)} aria-label="Sıradaki" aria-pressed={queueActive} title="Sıradaki">
+          <Queue size={18} weight={queueActive ? 'fill' : 'regular'} />
+        </button>
+        <button
+          type="button"
+          onClick={toggleMute}
+          className={iconBtn(false)}
+          aria-label={isMuted || volume === 0 ? 'Sesi aç' : 'Sessize al'}
+          title={isMuted || volume === 0 ? 'Sesi aç' : 'Sessize al'}
+        >
+          {isMuted || volume === 0 ? <SpeakerSlash size={18} /> : <SpeakerHigh size={18} />}
+        </button>
+        <input
+          type="range"
+          aria-label="Ses düzeyi"
+          min={0}
+          max={1}
+          step={0.01}
+          value={isMuted ? 0 : volume}
+          onChange={(e) => setVolume(Number(e.target.value))}
+          className={`asio-slider ${compact ? 'w-16' : 'w-24'}`}
+        />
+        <button
+          type="button"
+          onClick={() => (isFullscreenOpen ? closeFullscreen() : openFullscreen('artwork'))}
+          disabled={!currentTrack}
+          className={iconBtn(isFullscreenOpen)}
+          aria-label={isFullscreenOpen ? 'Tam ekrandan çık' : 'Tam ekran'}
+          title={isFullscreenOpen ? 'Tam ekrandan çık (Esc)' : 'Tam ekran'}
+        >
+          {isFullscreenOpen ? <ArrowsInSimple size={18} /> : <ArrowsOutSimple size={18} />}
+        </button>
+      </div>
+    </footer>
+  );
+}

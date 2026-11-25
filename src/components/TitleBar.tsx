@@ -1,0 +1,158 @@
+import { useEffect, useRef } from 'react';
+import { Code, MagnifyingGlass, Minus, SpeakerSlash, Square, X } from '@phosphor-icons/react';
+import { getAsioBridge } from '../data/demoData';
+import { useAppStore } from '../store/useAppStore';
+
+interface TitleBarProps {
+  /** Mobil düzende yalnız marka + pencere düğmeleri gösterilir. */
+  compact?: boolean;
+}
+
+export function TitleBar({ compact = false }: TitleBarProps) {
+  const view = useAppStore((s) => s.view);
+  const setView = useAppStore((s) => s.setView);
+  const searchQuery = useAppStore((s) => s.searchQuery);
+  const setSearchQuery = useAppStore((s) => s.setSearchQuery);
+  const spotifyAuth = useAppStore((s) => s.spotifyAuth);
+  const demoMode = useAppStore((s) => s.settings.demoMode);
+  const developerMode = useAppStore((s) => s.settings.developerMode);
+  const devSilentLock = useAppStore((s) => s.settings.devSilentLock);
+  const isElectron = useAppStore((s) => s.isElectron);
+  const toggleDeveloperMode = useAppStore((s) => s.toggleDeveloperMode);
+
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setView({ type: 'search' });
+        searchInputRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [setView]);
+
+  const initial = (spotifyAuth.displayName ?? 'A').trim().charAt(0).toUpperCase() || 'A';
+
+  return (
+    <header
+      className={`app-drag grid shrink-0 items-center select-none ${
+        compact ? 'h-10 grid-cols-[1fr_auto] pl-4 pr-1' : 'h-12 grid-cols-[1fr_minmax(0,520px)_1fr] gap-3 pl-5 pr-2'
+      }`}
+    >
+      <button
+        type="button"
+        onClick={() => setView({ type: 'home' })}
+        className="app-no-drag flex w-fit items-center gap-2 text-[17px] font-bold tracking-[-0.04em] text-asio-text"
+        title="Ana Sayfa"
+      >
+        <span className="h-2 w-2 rounded-full bg-asio-accent" />
+        asio
+      </button>
+
+      {!compact && (
+        <label className="app-no-drag relative flex h-8 items-center" title="Ara (Ctrl+K)">
+          <MagnifyingGlass size={16} className="pointer-events-none absolute left-3 text-asio-faint" />
+          <input
+            ref={searchInputRef}
+            type="text"
+            value={searchQuery}
+            onFocus={() => {
+              if (view.type !== 'search') setView({ type: 'search' });
+            }}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              if (view.type !== 'search') setView({ type: 'search' });
+            }}
+            placeholder="Şarkı, sanatçı veya albüm ara"
+            aria-label="Şarkı, sanatçı veya albüm ara"
+            className="h-8 w-full rounded-[9px] bg-asio-elevated pl-9 pr-8 text-[13px] text-asio-text placeholder-asio-faint outline-none transition-colors hover:bg-[#1f1f23] focus:ring-2 focus:ring-white/60"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery('');
+                searchInputRef.current?.focus();
+              }}
+              aria-label="Aramayı temizle"
+              className="absolute right-2 flex h-6 w-6 items-center justify-center rounded-full text-asio-faint hover:text-white"
+            >
+              <X size={13} />
+            </button>
+          )}
+        </label>
+      )}
+
+      <div className="app-no-drag flex items-center justify-end gap-1">
+        {/* Geliştirici durumu yalnızca geliştirici modu açıkken görünür */}
+        {developerMode && (
+          <button
+            type="button"
+            onClick={() => void toggleDeveloperMode()}
+            title="Geliştirici seçenekleri açık — kapatmak için tıkla (Ctrl+Shift+G)"
+            className="flex h-7 items-center gap-1.5 rounded-full bg-sky-400/10 px-2.5 text-[11px] font-semibold text-asio-dev ring-1 ring-inset ring-sky-400/25"
+          >
+            <Code size={12} weight="bold" />
+            {!compact && <span>Geliştirici</span>}
+            {devSilentLock && <SpeakerSlash size={11} weight="bold" aria-label="Sessiz kilit açık" />}
+            {demoMode && (
+              <span className="flex items-center gap-1 rounded-full bg-amber-400/15 px-1.5 py-px text-[10px] text-amber-300">
+                <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+                Demo
+              </span>
+            )}
+          </button>
+        )}
+
+        {(
+          <button
+            type="button"
+            onClick={() => setView({ type: 'accounts' })}
+            title="Ayarlar"
+            aria-label="Ayarlar"
+            className={`mx-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-pink-400 to-orange-400 text-xs font-semibold text-white transition-shadow ${
+              view.type === 'accounts' ? 'ring-2 ring-white/70' : 'hover:ring-2 hover:ring-white/30'
+            }`}
+          >
+            {initial}
+          </button>
+        )}
+
+        {isElectron && (
+          <>
+            <button
+              type="button"
+              onClick={() => void getAsioBridge().window.minimize()}
+              className="flex h-8 w-9 items-center justify-center rounded-md text-asio-faint transition-colors hover:bg-white/10 hover:text-white"
+              aria-label="Küçült"
+              title="Küçült"
+            >
+              <Minus size={14} />
+            </button>
+            <button
+              type="button"
+              onClick={() => void getAsioBridge().window.maximize()}
+              className="flex h-8 w-9 items-center justify-center rounded-md text-asio-faint transition-colors hover:bg-white/10 hover:text-white"
+              aria-label="Büyüt"
+              title="Büyüt"
+            >
+              <Square size={12} />
+            </button>
+            <button
+              type="button"
+              onClick={() => void getAsioBridge().window.close()}
+              className="flex h-8 w-9 items-center justify-center rounded-md text-asio-faint transition-colors hover:bg-red-500/80 hover:text-white"
+              aria-label="Kapat"
+              title="Kapat"
+            >
+              <X size={15} />
+            </button>
+          </>
+        )}
+      </div>
+    </header>
+  );
+}
