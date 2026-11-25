@@ -8,3 +8,5 @@ release/
 *.log
 *.tsbuildinfo
 
+test-results/
+playwright-report/

@@ -1,8 +1,10 @@
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowsInSimple,
   ArrowsOutSimple,
   Heart,
   MicrophoneStage,
+  Moon,
   MusicNote,
   Pause,
   Play,
@@ -61,6 +63,31 @@ export function PlayerBar({ compact = false }: PlayerBarProps) {
   const setFullscreenTab = useAppStore((s) => s.setFullscreenTab);
   const toggleFavorite = useAppStore((s) => s.toggleFavorite);
   const openTrackInfo = useAppStore((s) => s.openTrackInfo);
+  const sleepTimerEndsAt = useAppStore((s) => s.sleepTimerEndsAt);
+  const sleepTimerEndOfTrack = useAppStore((s) => s.sleepTimerEndOfTrack);
+  const setSleepTimerMinutes = useAppStore((s) => s.setSleepTimerMinutes);
+  const setSleepTimerEndOfTrack = useAppStore((s) => s.setSleepTimerEndOfTrack);
+
+  const [sleepOpen, setSleepOpen] = useState(false);
+  const sleepRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!sleepOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (!sleepRef.current?.contains(e.target as Node)) setSleepOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSleepOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [sleepOpen]);
+
+  const sleepActive = Boolean(sleepTimerEndsAt) || sleepTimerEndOfTrack;
 
   const isFav = currentTrack ? favorites.some((f) => f.canonicalId === currentTrack.canonicalId) : false;
   const lyricsActive = isFullscreenOpen ? fullscreenTab === 'lyrics' : isQueueOpen && rightPanelTab === 'lyrics';
@@ -200,6 +227,69 @@ export function PlayerBar({ compact = false }: PlayerBarProps) {
         <button type="button" onClick={onQueue} className={iconBtn(queueActive)} aria-label="Sıradaki" aria-pressed={queueActive} title="Sıradaki">
           <Queue size={18} weight={queueActive ? 'fill' : 'regular'} />
         </button>
+        <div ref={sleepRef} className="relative">
+          <button
+            type="button"
+            onClick={() => setSleepOpen((v) => !v)}
+            className={iconBtn(sleepActive)}
+            aria-label="Uyku zamanlayıcısı"
+            aria-expanded={sleepOpen}
+            title="Uyku zamanlayıcısı"
+          >
+            <Moon size={18} weight={sleepActive ? 'fill' : 'regular'} />
+          </button>
+          {sleepOpen && (
+            <div
+              role="menu"
+              aria-label="Uyku zamanlayıcısı"
+              className="asio-popover-enter absolute bottom-full right-0 z-40 mb-3 w-48 rounded-[12px] bg-asio-popover p-1.5 shadow-2xl ring-1 ring-white/[0.08]"
+            >
+              <div className="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-asio-faint">
+                Uyku zamanlayıcısı
+              </div>
+              {[15, 30, 45, 60].map((min) => (
+                <button
+                  key={min}
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setSleepTimerMinutes(min);
+                    setSleepOpen(false);
+                  }}
+                  className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-[12.5px] text-asio-text hover:bg-white/[0.08]"
+                >
+                  <span>{min} dakika</span>
+                </button>
+              ))}
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setSleepTimerEndOfTrack(!sleepTimerEndOfTrack);
+                  setSleepOpen(false);
+                }}
+                className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-[12.5px] hover:bg-white/[0.08] ${
+                  sleepTimerEndOfTrack ? 'text-asio-accent' : 'text-asio-text'
+                }`}
+              >
+                <span>Bu şarkı bitince</span>
+              </button>
+              {sleepActive && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setSleepTimerMinutes(null);
+                    setSleepOpen(false);
+                  }}
+                  className="mt-1 flex w-full items-center rounded-lg border-t border-white/[0.06] px-2.5 pt-2 pb-1.5 text-left text-[12.5px] text-amber-300 hover:bg-white/[0.08]"
+                >
+                  Zamanlayıcıyı kapat
+                </button>
+              )}
+            </div>
+          )}
+        </div>
         <button
           type="button"
           onClick={toggleMute}

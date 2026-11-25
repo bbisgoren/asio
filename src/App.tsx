@@ -5,6 +5,7 @@ import { FullscreenPlayer } from './components/FullscreenPlayer';
 import { MobileShell } from './components/MobileShell';
 import { PlayerBar } from './components/PlayerBar';
 import { QueueDrawer } from './components/QueueDrawer';
+import { ShortcutsModal } from './components/ShortcutsModal';
 import { Sidebar } from './components/Sidebar';
 import { TitleBar } from './components/TitleBar';
 import { TrackInfoModal } from './components/TrackInfoModal';
@@ -45,6 +46,10 @@ export function App() {
   const view = useAppStore((s) => s.view);
   const isFullscreenOpen = useAppStore((s) => s.isFullscreenOpen);
   const togglePlayPause = useAppStore((s) => s.togglePlayPause);
+  const skipNext = useAppStore((s) => s.skipNext);
+  const skipPrevious = useAppStore((s) => s.skipPrevious);
+  const toggleMute = useAppStore((s) => s.toggleMute);
+  const toggleShortcutsModal = useAppStore((s) => s.toggleShortcutsModal);
   const toastMessage = useAppStore((s) => s.toastMessage);
   const toggleDemoMode = useAppStore((s) => s.toggleDemoMode);
   const toggleDeveloperMode = useAppStore((s) => s.toggleDeveloperMode);
@@ -83,11 +88,35 @@ export function App() {
       if (e.code === 'Space' && !isInput) {
         e.preventDefault();
         togglePlayPause();
+        return;
+      }
+
+      if (!isInput) {
+        if (e.key === '?' || ((e.ctrlKey || e.metaKey) && (e.key === '/' || e.code === 'Slash'))) {
+          e.preventDefault();
+          toggleShortcutsModal();
+          return;
+        }
+        if ((e.key === 'm' || e.key === 'M') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          e.preventDefault();
+          toggleMute();
+          return;
+        }
+        if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key === 'ArrowRight') {
+          e.preventDefault();
+          skipNext();
+          return;
+        }
+        if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key === 'ArrowLeft') {
+          e.preventDefault();
+          skipPrevious();
+          return;
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [togglePlayPause, toggleDemoMode, toggleDeveloperMode]);
+  }, [togglePlayPause, toggleDemoMode, toggleDeveloperMode, toggleShortcutsModal, toggleMute, skipNext, skipPrevious]);
 
   const viewKey = view.type === 'playlist' ? `playlist:${view.playlistId}` : view.type;
 
@@ -114,6 +143,7 @@ export function App() {
         </MobileShell>
         <AltSourceModal />
         <TrackInfoModal />
+        <ShortcutsModal />
         <DevPanel />
         {toast}
       </>
@@ -148,6 +178,7 @@ export function App() {
       <div className="h-3 shrink-0" />
       <AltSourceModal />
       <TrackInfoModal />
+      <ShortcutsModal />
       <DevPanel />
       {toast}
     </div>

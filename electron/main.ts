@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, shell, Tray } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import type {
@@ -21,6 +21,7 @@ import { SyncEngine } from './services/syncEngine';
 import { YouTubeMusicService } from './services/ytmusic';
 
 let mainWindow: BrowserWindow | null = null;
+let tray: Tray | null = null;
 let store: LocalDataStore;
 let spotify: SpotifyService;
 let appleMusic: AppleMusicService;
@@ -90,9 +91,53 @@ function refreshFolderWatchers(): void {
 function resolveAppIcon(): string | undefined {
   const candidates = [
     path.join(__dirname, '..', 'build', 'icon.ico'),
-    path.join(process.resourcesPath ?? '', 'icon.ico')
+    path.join(__dirname, '..', 'build', 'icon.png'),
+    path.join(process.resourcesPath ?? '', 'icon.ico'),
+    path.join(process.resourcesPath ?? '', 'icon.png')
   ];
   return candidates.find((p) => fs.existsSync(p));
+}
+
+function setupTray(): void {
+  if (tray) return;
+  try {
+    const iconPath = resolveAppIcon();
+    if (!iconPath) return;
+    const img = nativeImage.createFromPath(iconPath);
+    if (img.isEmpty()) return;
+
+    tray = new Tray(img);
+    tray.setToolTip('ASIO — All Songs In One');
+    const showMainWindow = () => {
+      if (!mainWindow || mainWindow.isDestroyed()) {
+        createWindow();
+        return;
+      }
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.show();
+      mainWindow.focus();
+    };
+    const sendMedia = (action: 'toggle' | 'next' | 'prev') => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('tray:media-action', action);
+      }
+    };
+    tray.setContextMenu(
+      Menu.buildFromTemplate([
+        { label: "ASIO'yu Göster", click: showMainWindow },
+        { type: 'separator' },
+        { label: 'Oynat / Duraklat', click: () => sendMedia('toggle') },
+        { label: 'Sonraki Şarkı', click: () => sendMedia('next') },
+        { label: 'Önceki Şarkı', click: () => sendMedia('prev') },
+        { type: 'separator' },
+        { label: 'Çıkış', click: () => app.quit() }
+      ])
+    );
+    tray.on('click', showMainWindow);
+    tray.on('double-click', showMainWindow);
+  } catch {
+    // Non-fatal if tray initialization is unsupported
+  }
 }
 
 function getSnapshot(): ReturnType<LocalDataStore['getLibrarySnapshot']> {
@@ -522,6 +567,7 @@ app.whenReady().then(async () => {
   await audioProxy.start();
   registerIpcHandlers();
   createWindow();
+  setupTray();
   refreshFolderWatchers();
 
   syncEngine.startAutoSync((snapshot) => {
@@ -534,6 +580,11 @@ app.whenReady().then(async () => {
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
+});
+
+app.on('before-quit', () => {
+  tray?.destroy();
+  tray = null;
 });
 
 app.on('window-all-closed', () => {

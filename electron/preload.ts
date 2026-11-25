@@ -26,6 +26,7 @@ export interface AsioBridge {
     maximize: () => Promise<void>;
     close: () => Promise<void>;
     toggleDevTools: () => Promise<void>;
+    onTrayMediaAction: (cb: (action: 'toggle' | 'next' | 'prev') => void) => () => void;
   };
   auth: {
     getSpotifyState: () => Promise<SpotifyAuthState>;
@@ -123,7 +124,12 @@ const api: AsioBridge = {
     minimize: () => ipcRenderer.invoke('window:minimize'),
     maximize: () => ipcRenderer.invoke('window:maximize'),
     close: () => ipcRenderer.invoke('window:close'),
-    toggleDevTools: () => ipcRenderer.invoke('window:toggleDevTools')
+    toggleDevTools: () => ipcRenderer.invoke('window:toggleDevTools'),
+    onTrayMediaAction: (cb) => {
+      const listener = (_event: unknown, action: 'toggle' | 'next' | 'prev') => cb(action);
+      ipcRenderer.on('tray:media-action', listener);
+      return () => ipcRenderer.removeListener('tray:media-action', listener);
+    }
   },
   auth: {
     getSpotifyState: () => ipcRenderer.invoke('auth:spotify:state'),

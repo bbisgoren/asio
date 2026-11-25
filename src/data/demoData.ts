@@ -370,7 +370,8 @@ function createDemoBridge(): AsioBridge {
       },
       toggleDevTools: async () => {
         await realElectronBridge?.window.toggleDevTools();
-      }
+      },
+      onTrayMediaAction: () => () => {}
     },
     auth: {
       getSpotifyState: async () => ({ ...spAuth }),

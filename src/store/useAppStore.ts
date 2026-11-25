@@ -125,6 +125,9 @@ interface AppState {
   spotifyDevices: SpotifyDevice[];
   selectedSpotifyDeviceId: string | null;
   spotifyNeedsDevice: boolean;
+  sleepTimerEndsAt: number | null;
+  sleepTimerEndOfTrack: boolean;
+  isShortcutsOpen: boolean;
   queue: Track[];
   currentIndex: number;
   currentTrack: Track | null;
@@ -201,6 +204,9 @@ interface AppState {
   clearDevLog: () => void;
 
   // Playback Actions
+  setSleepTimerMinutes: (minutes: number | null) => void;
+  setSleepTimerEndOfTrack: (enabled: boolean) => void;
+  toggleShortcutsModal: (open?: boolean) => void;
   refreshSpotifyDevices: () => Promise<SpotifyDevice[]>;
   setSelectedSpotifyDevice: (deviceId: string | null) => void;
   openSpotifyClient: () => Promise<void>;
@@ -228,6 +234,8 @@ let volumeSaveTimer: ReturnType<typeof setTimeout> | null = null;
 let spotifyPollTimer: ReturnType<typeof setInterval> | null = null;
 let spotifySeekTimer: ReturnType<typeof setTimeout> | null = null;
 let spotifyVolumeTimer: ReturnType<typeof setTimeout> | null = null;
+let sleepTimerTimeout: ReturnType<typeof setTimeout> | null = null;
+let loadSeq = 0;
 
 function isSpotifySourceActive(track: Track, settings: AppSettings): boolean {
   if (settings.demoMode) return false;
@@ -279,6 +287,11 @@ export const useAppStore = create<AppState>((set, get) => {
           if (endedNaturally) {
             advancing = true;
             stopSpotifyPoll();
+            if (cur.sleepTimerEndOfTrack) {
+              set({ isPlaying: false, sleepTimerEndOfTrack: false });
+              cur.showToast('Uyku zamanlayıcısı: şarkı bitti, oynatma duraklatıldı.');
+              return;
+            }
             if (cur.repeatMode === 'one') {
               void loadAndPlayIndex(cur.queue, cur.currentIndex, 0);
             } else {
@@ -351,7 +364,13 @@ export const useAppStore = create<AppState>((set, get) => {
       set({ currentTimeMs: nextTime, durationMs: nextDur });
     });
     audio.addEventListener('ended', () => {
-      const { repeatMode } = get();
+      const { repeatMode, sleepTimerEndOfTrack } = get();
+      if (sleepTimerEndOfTrack) {
+        audio.pause();
+        set({ isPlaying: false, sleepTimerEndOfTrack: false });
+        get().showToast('Uyku zamanlayıcısı: şarkı bitti, oynatma duraklatıldı.');
+        return;
+      }
       if (repeatMode === 'one') {
         audio.currentTime = 0;
         void audio.play();
@@ -411,6 +430,7 @@ export const useAppStore = create<AppState>((set, get) => {
   const loadAndPlayIndex = async (tracks: Track[], index: number, resumeSec = 0) => {
     const track = tracks[index];
     if (!track) return;
+    const seq = ++loadSeq;
 
     set({
       queue: tracks,
@@ -526,6 +546,7 @@ export const useAppStore = create<AppState>((set, get) => {
 
     try {
       const streamUrl = await getAsioBridge().playback.prepareTrackUrl(track);
+      if (seq !== loadSeq) return;
       const isDirectBlobOrData = streamUrl.startsWith('data:') || streamUrl.startsWith('blob:');
       logDev(
         `Akış kaynağı: ${isDirectBlobOrData ? 'demo tamponu' : 'yerel ses proxy'} • ` +
@@ -539,10 +560,13 @@ export const useAppStore = create<AppState>((set, get) => {
         audio.currentTime = resumeSec;
       }
       await audio.play();
+      if (seq !== loadSeq) return;
       void refreshStreamInfo(track);
       const snapshot = await getAsioBridge().library.recordPlay(track);
       set({ library: snapshot });
     } catch (err) {
+      // Daha yeni bir oynatma isteği bu isteğin yerini aldıysa hata değildir.
+      if (seq !== loadSeq || (err instanceof DOMException && err.name === 'AbortError')) return;
       const message = err instanceof Error ? err.message : String(err);
       logDev(`Oynatma hatası: ${message}`, 'error');
       set({
@@ -595,6 +619,9 @@ export const useAppStore = create<AppState>((set, get) => {
     spotifyDevices: [],
     selectedSpotifyDeviceId: null,
     spotifyNeedsDevice: false,
+    sleepTimerEndsAt: null,
+    sleepTimerEndOfTrack: false,
+    isShortcutsOpen: false,
     queue: [],
     currentIndex: -1,
     currentTrack: null,
@@ -637,6 +664,11 @@ export const useAppStore = create<AppState>((set, get) => {
           if (!get().settings.demoMode) {
             set({ library: snapshot });
           }
+        });
+        getAsioBridge().window.onTrayMediaAction((action) => {
+          if (action === 'toggle') get().togglePlayPause();
+          else if (action === 'next') get().skipNext();
+          else if (action === 'prev') get().skipPrevious();
         });
 
         const bridge = getAsioBridge();
@@ -1131,6 +1163,11 @@ export const useAppStore = create<AppState>((set, get) => {
             set({ library: snapshot });
           }
         });
+        getAsioBridge().window.onTrayMediaAction((action) => {
+          if (action === 'toggle') get().togglePlayPause();
+          else if (action === 'next') get().skipNext();
+          else if (action === 'prev') get().skipPrevious();
+        });
 
         const bridge = getAsioBridge();
         const [spAuth, amAuth, ytAuth, snapshot] = await Promise.all([
@@ -1150,6 +1187,9 @@ export const useAppStore = create<AppState>((set, get) => {
     spotifyDevices: [],
     selectedSpotifyDeviceId: null,
     spotifyNeedsDevice: false,
+    sleepTimerEndsAt: null,
+    sleepTimerEndOfTrack: false,
+    isShortcutsOpen: false,
     queue: [],
           currentIndex: -1,
           currentTrack: null,
@@ -1229,6 +1269,9 @@ export const useAppStore = create<AppState>((set, get) => {
     spotifyDevices: [],
     selectedSpotifyDeviceId: null,
     spotifyNeedsDevice: false,
+    sleepTimerEndsAt: null,
+    sleepTimerEndOfTrack: false,
+    isShortcutsOpen: false,
     queue: [],
         currentIndex: -1,
         currentTrack: null,
@@ -1257,6 +1300,46 @@ export const useAppStore = create<AppState>((set, get) => {
     },
 
     clearDevLog: () => set({ devLog: [] }),
+
+    setSleepTimerMinutes: (minutes) => {
+      if (sleepTimerTimeout) {
+        clearTimeout(sleepTimerTimeout);
+        sleepTimerTimeout = null;
+      }
+      if (!minutes || minutes <= 0) {
+        set({ sleepTimerEndsAt: null, sleepTimerEndOfTrack: false });
+        get().showToast('Uyku zamanlayıcısı kapatıldı.');
+        return;
+      }
+      const endsAt = Date.now() + minutes * 60_000;
+      set({ sleepTimerEndsAt: endsAt, sleepTimerEndOfTrack: false });
+      sleepTimerTimeout = setTimeout(() => {
+        sleepTimerTimeout = null;
+        const st = get();
+        if (st.activeEngine === 'spotify') {
+          void getAsioBridge().playback.spotify.pause().catch(() => {});
+        } else {
+          audio.pause();
+        }
+        set({ isPlaying: false, sleepTimerEndsAt: null });
+        get().showToast('Uyku zamanlayıcısı: oynatma duraklatıldı.');
+      }, minutes * 60_000);
+      get().showToast(`Uyku zamanlayıcısı: ${minutes} dakika ayarlandı.`);
+    },
+
+    setSleepTimerEndOfTrack: (enabled) => {
+      if (sleepTimerTimeout) {
+        clearTimeout(sleepTimerTimeout);
+        sleepTimerTimeout = null;
+      }
+      set({ sleepTimerEndsAt: null, sleepTimerEndOfTrack: enabled });
+      get().showToast(
+        enabled ? 'Bu şarkı bitince oynatma duraklatılacak.' : 'Uyku zamanlayıcısı kapatıldı.'
+      );
+    },
+
+    toggleShortcutsModal: (open) =>
+      set((s) => ({ isShortcutsOpen: typeof open === 'boolean' ? open : !s.isShortcutsOpen })),
 
     refreshSpotifyDevices: async () => {
       try {
