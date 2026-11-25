@@ -72,7 +72,8 @@ export function formatLocalQualityLabel(track: Track): string {
 }
 
 export function parseFilenameMetadata(filePath: string): { title: string; artist?: string } {
-  const base = path.basename(filePath, path.extname(filePath)).trim();
+  const fileName = filePath.split(/[/\\]/).pop() ?? filePath;
+  const base = path.basename(fileName, path.extname(fileName)).trim();
   // Strip leading track numbers like "01 - ", "01. ", "1_ "
   const withoutTrackNo = base.replace(/^\d{1,3}\s*[-._)]\s*/, '').trim();
   const dashParts = withoutTrackNo.split(/\s+[-–—]\s+/);
