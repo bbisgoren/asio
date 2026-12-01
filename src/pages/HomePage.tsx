@@ -1,3 +1,4 @@
+import { thumbUrl } from '../lib/artwork';
 import { useState } from 'react';
 import { ArrowRight, Compass, Link as LinkIcon, MusicNote, Play, Shuffle, WarningCircle } from '@phosphor-icons/react';
 import {
@@ -23,6 +24,7 @@ function totalMinutes(tracks: Track[]): number {
 }
 
 export function HomePage() {
+  const isBootstrapped = useAppStore((s) => s.isBootstrapped);
   const library = useAppStore((s) => s.library);
   const spotifyAuth = useAppStore((s) => s.spotifyAuth);
   const appleAuth = useAppStore((s) => s.appleAuth);
@@ -93,10 +95,10 @@ export function HomePage() {
         <div className="relative mt-5 flex items-center gap-4 overflow-hidden rounded-2xl p-3 sm:mt-6 sm:items-end sm:gap-7 sm:p-6">
           {hero.artworkUrl && (
             <img
-              src={hero.artworkUrl}
+              src={thumbUrl(hero.artworkUrl, 64)}
               alt=""
               aria-hidden="true"
-              className="absolute -inset-10 h-[calc(100%+5rem)] w-[calc(100%+5rem)] object-cover opacity-50 blur-[60px] saturate-125"
+              className="absolute -inset-10 h-[calc(100%+5rem)] w-[calc(100%+5rem)] object-cover opacity-35 blur-xl"
             />
           )}
           <div className="absolute inset-0 bg-gradient-to-r from-asio-surface/90 via-asio-surface/55 to-asio-surface/30" />
@@ -170,7 +172,7 @@ export function HomePage() {
               >
                 <div className="relative aspect-square w-full overflow-hidden rounded-[10px] bg-asio-elevated">
                   {track.artworkUrl ? (
-                    <img src={track.artworkUrl} alt="" className="h-full w-full object-cover" />
+                    <img src={thumbUrl(track.artworkUrl, 300)} loading="lazy" decoding="async" alt="" className="h-full w-full object-cover" />
                   ) : (
                     <div className="flex h-full w-full items-center justify-center text-asio-faint">
                       <MusicNote size={28} />
@@ -201,7 +203,9 @@ export function HomePage() {
               >
                 {track.artworkUrl ? (
                   <img
-                    src={track.artworkUrl}
+                    src={thumbUrl(track.artworkUrl, 64)}
+                      loading="lazy"
+                      decoding="async"
                     alt=""
                     className="h-11 w-11 shrink-0 rounded-md object-cover sm:h-10 sm:w-10"
                   />
@@ -223,7 +227,7 @@ export function HomePage() {
         </section>
       )}
 
-      {isLibraryEmpty && (
+      {isBootstrapped && isLibraryEmpty && (
         <div className="mx-auto mt-4 max-w-4xl space-y-5">
           <div className="flex flex-col items-start gap-4 rounded-2xl bg-gradient-to-br from-asio-elevated via-asio-elevated to-[#1f1414] p-6 ring-1 ring-white/[0.06] sm:p-8">
             <AsioLogo size={48} />

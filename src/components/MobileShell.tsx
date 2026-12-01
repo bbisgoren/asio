@@ -3,7 +3,6 @@ import {
   ArrowsOutSimple,
   Books,
   CaretDown,
-  Heart,
   House,
   MagnifyingGlass,
   MicrophoneStage,
@@ -17,9 +16,12 @@ import {
   SkipForward
 } from '@phosphor-icons/react';
 import { findActiveLyricIndex } from '../data/demoContent';
+import { useSeekScrub } from '../hooks/useSeekScrub';
 import { useSyncedLyrics } from '../hooks/useSyncedLyrics';
 import { useAppStore } from '../store/useAppStore';
 import { formatArtists, formatDuration } from '../types/asio';
+import { DeviceControlPopover } from './DeviceControlPopover';
+import { LikeHeart } from './MicroAnimations';
 import { SourceMenu } from './SourceMenu';
 import { TitleBar } from './TitleBar';
 
@@ -101,7 +103,12 @@ function MiniPlayer() {
       tabIndex={0}
       onClick={() => openFullscreen('artwork')}
       onKeyDown={(e) => {
-        if (e.key === 'Enter') openFullscreen('artwork');
+        // İçteki düğmelerin tuş olayları tam ekranı açmasın
+        if (e.target !== e.currentTarget) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          openFullscreen('artwork');
+        }
       }}
       aria-label="Şimdi çalıyor ekranını aç"
       className="relative mx-2 mb-1.5 flex shrink-0 cursor-pointer items-center gap-3 rounded-xl bg-[#1f1c27] px-2.5 py-2"
@@ -171,6 +178,7 @@ function NowPlaying() {
   const activeIdx = findActiveLyricIndex(lines, currentTimeMs);
   const activeRef = useRef<HTMLButtonElement | null>(null);
   const showLyrics = fullscreenTab === 'lyrics';
+  const scrub = useSeekScrub(currentTimeMs, currentTrack?.canonicalId, seekTo);
 
   useEffect(() => {
     if (showLyrics) activeRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -252,9 +260,9 @@ function NowPlaying() {
             onClick={() => void toggleFavorite(currentTrack)}
             aria-label={isFav ? 'Beğenilenlerden çıkar' : 'Beğen'}
             aria-pressed={isFav}
-            className={isFav ? 'text-asio-accent' : 'text-white/70'}
+            className={`asio-press ${isFav ? 'text-asio-accent' : 'text-white/70'}`}
           >
-            <Heart size={26} weight={isFav ? 'fill' : 'regular'} />
+            <LikeHeart trackId={currentTrack.canonicalId} isFavorite={isFav} size={26} />
           </button>
         </div>
 
@@ -264,28 +272,29 @@ function NowPlaying() {
             aria-label="Şarkı konumu"
             min={0}
             max={Math.max(durationMs, 1)}
-            value={Math.min(currentTimeMs, Math.max(durationMs, 1))}
-            onChange={(e) => seekTo(Number(e.target.value))}
-            className="asio-slider w-full"
+            value={Math.min(scrub.displayMs, Math.max(durationMs, 1))}
+            onPointerDown={scrub.onPointerDown}
+            onChange={(e) => scrub.onChange(Number(e.target.value))}
+            className="asio-slider asio-slider-touch w-full"
           />
           <div className="mt-1 flex justify-between text-[11.5px] tabular-nums text-white/60">
-            <span>{formatDuration(currentTimeMs)}</span>
+            <span>{formatDuration(scrub.displayMs)}</span>
             <span>{formatDuration(durationMs)}</span>
           </div>
         </div>
 
         <div className="mt-4 flex items-center justify-between text-white/85">
-          <button type="button" onClick={toggleShuffle} aria-label="Karıştır" aria-pressed={isShuffled} className={isShuffled ? 'text-asio-accent' : ''}>
+          <button type="button" onClick={toggleShuffle} aria-label="Karıştır" aria-pressed={isShuffled} className={`asio-press ${isShuffled ? 'text-asio-accent' : ''}`}>
             <Shuffle size={24} />
           </button>
-          <button type="button" onClick={skipPrevious} aria-label="Önceki">
+          <button type="button" onClick={skipPrevious} aria-label="Önceki" className="asio-press">
             <SkipBack size={30} weight="fill" />
           </button>
           <button
             type="button"
             onClick={togglePlayPause}
             aria-label={isPlaying ? 'Duraklat' : 'Oynat'}
-            className="flex h-16 w-16 items-center justify-center rounded-full bg-asio-text text-asio-bg"
+            className="asio-press flex h-16 w-16 items-center justify-center rounded-full bg-asio-text text-asio-bg"
           >
             {isBuffering ? (
               <span className="h-4 w-4 animate-pulse rounded-full bg-asio-bg" />
@@ -295,21 +304,24 @@ function NowPlaying() {
               <Play size={26} weight="fill" className="ml-1" />
             )}
           </button>
-          <button type="button" onClick={skipNext} aria-label="Sonraki">
+          <button type="button" onClick={skipNext} aria-label="Sonraki" className="asio-press">
             <SkipForward size={30} weight="fill" />
           </button>
           <button
             type="button"
             onClick={cycleRepeat}
             aria-label="Tekrar"
-            className={repeatMode !== 'off' ? 'text-asio-accent' : ''}
+            className={`asio-press ${repeatMode !== 'off' ? 'text-asio-accent' : ''}`}
           >
             {repeatMode === 'one' ? <RepeatOnce size={24} /> : <Repeat size={24} />}
           </button>
         </div>
 
         <div className="mt-5 flex items-center justify-between">
-          <SourceMenu hideCodec />
+          <div className="flex items-center gap-2">
+            <SourceMenu hideCodec />
+            <DeviceControlPopover />
+          </div>
           <button
             type="button"
             onClick={() => setFullscreenTab(showLyrics ? 'artwork' : 'lyrics')}

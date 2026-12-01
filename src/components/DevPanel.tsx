@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ArrowCounterClockwise,
   Bug,
@@ -11,8 +11,9 @@ import {
   X
 } from '@phosphor-icons/react';
 import { getAsioBridge } from '../data/demoData';
+import { buildDevDiagnostics } from '../lib/devDiagnostics';
 import { useAppStore } from '../store/useAppStore';
-import type { AppSettings } from '../types/asio';
+import type { AppSettings, SystemMemoryUsage } from '../types/asio';
 
 type Simulation = 'off' | 'slow' | 'play' | 'sync';
 
@@ -56,6 +57,26 @@ export function DevPanel() {
   const showToast = useAppStore((s) => s.showToast);
 
   const [expanded, setExpanded] = useState(false);
+  const [memory, setMemory] = useState<SystemMemoryUsage | null>(null);
+
+  useEffect(() => {
+    if (!expanded || !isElectron) return;
+    let active = true;
+    const poll = () => {
+      void getAsioBridge()
+        .system.getMemoryUsage()
+        .then((m) => {
+          if (active) setMemory(m);
+        })
+        .catch(() => {});
+    };
+    poll();
+    const timer = setInterval(poll, 3000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [expanded, isElectron]);
 
   if (!settings.developerMode) return null;
 
@@ -68,22 +89,36 @@ export function DevPanel() {
         ? 'çalıyor'
         : 'duraklatıldı';
 
+  const ramLabel = memory
+    ? memory.spotifyEngineMb > 0
+      ? `ASIO ${memory.asioMb} MB + Spotify ${memory.spotifyEngineMb} MB (${memory.totalMb} MB)`
+      : `ASIO ${memory.asioMb} MB (Spotify kapalı)`
+    : isElectron
+      ? 'ölçülüyor…'
+      : 'tarayıcı önizlemesi';
+
   const rows: Array<[string, string]> = [
     ['Ortam', `${isElectron ? 'Electron' : 'Önizleme'} · ${settings.demoMode ? 'demo' : 'canlı'}`],
+    ['Private', ramLabel],
+    ...(memory?.spotifyEnginePath
+      ? [['Spotify', memory.spotifyEnginePath] as [string, string]]
+      : []),
     ['Ses', settings.devSilentLock ? 'sessiz kilit' : 'açık'],
     ['Oynatıcı', currentTrack ? `${playerState} · ${currentTrack.canonicalId}` : playerState],
     ['Sync', `${syncStatus.pendingCount} bekleyen · ${syncStatus.failedCount} başarısız`]
   ];
 
   const copyState = () => {
-    const payload = {
-      runtime: isElectron ? 'electron' : 'browser',
-      settings,
-      currentTrack: currentTrack?.canonicalId ?? null,
-      playbackError,
-      log: devLog.slice(0, 20)
-    };
-    void navigator.clipboard.writeText(JSON.stringify(payload, null, 2));
+    void navigator.clipboard.writeText(
+      buildDevDiagnostics({
+        isElectron,
+        memory,
+        settings,
+        currentTrackId: currentTrack?.canonicalId ?? null,
+        playbackError,
+        devLog
+      })
+    );
     showToast('Geliştirici durumu panoya kopyalandı');
   };
 

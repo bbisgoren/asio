@@ -1,3 +1,4 @@
+import { thumbUrl } from '../lib/artwork';
 import { useEffect, useRef } from 'react';
 import { ArrowsOutSimple, MusicNote, Play, X } from '@phosphor-icons/react';
 import { findActiveLyricIndex } from '../data/demoContent';
@@ -207,7 +208,7 @@ export function QueueDrawer({ overlay = false }: QueueDrawerProps) {
 
 function Cover({ track, size }: { track: Track; size: string }) {
   return track.artworkUrl ? (
-    <img src={track.artworkUrl} alt="" className={`${size} shrink-0 rounded-md object-cover`} />
+    <img src={thumbUrl(track.artworkUrl, 64)} loading="lazy" decoding="async" alt="" className={`${size} shrink-0 rounded-md object-cover`} />
   ) : (
     <div className={`${size} flex shrink-0 items-center justify-center rounded-md bg-asio-elevated text-asio-faint`}>
       <MusicNote size={16} />

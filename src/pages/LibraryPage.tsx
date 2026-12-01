@@ -1,3 +1,4 @@
+import { thumbUrl } from '../lib/artwork';
 import { useState, type ReactNode } from 'react';
 import { Desktop, Heart, MusicNote, Plus } from '@phosphor-icons/react';
 import { AppleMusicGlyph, SpotifyGlyph, YouTubeMusicGlyph } from '../components/PlatformIcons';
@@ -78,7 +79,7 @@ export function LibraryPage() {
             onClick={() => setView({ type: 'playlist', playlistId: pl.id })}
             cover={
               pl.artworkUrl ? (
-                <img src={pl.artworkUrl} alt="" className="h-full w-full object-cover" />
+                <img src={thumbUrl(pl.artworkUrl, 300)} loading="lazy" decoding="async" alt="" className="h-full w-full object-cover" />
               ) : (
                 <div className="flex h-full w-full items-center justify-center bg-asio-elevated text-asio-faint">
                   <MusicNote size={18} />

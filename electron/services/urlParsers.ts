@@ -34,9 +34,19 @@ export function parseSpotifyUrl(rawUrl: string): { kind: 'playlist' | 'album'; i
   }
 }
 
+const YOUTUBE_HOST_PREFIX_RE = /^(?:www\.|m\.|music\.)?(?:youtube\.com|youtu\.be)(?:\/|$)/i;
+
+function normalizeHttpUrl(rawUrl: string): string {
+  const trimmed = rawUrl.trim();
+  if (!/^https?:\/\//i.test(trimmed) && YOUTUBE_HOST_PREFIX_RE.test(trimmed)) {
+    return `https://${trimmed}`;
+  }
+  return trimmed;
+}
+
 export function parseYouTubePlaylistUrl(rawUrl: string): { playlistId: string } | null {
   try {
-    const u = new URL(rawUrl.trim());
+    const u = new URL(normalizeHttpUrl(rawUrl));
     const host = u.hostname.toLowerCase();
     if (!host.includes('youtube.com') && !host.includes('youtu.be')) return null;
     const list = u.searchParams.get('list')?.trim();
@@ -50,7 +60,7 @@ export function parseYouTubePlaylistUrl(rawUrl: string): { playlistId: string } 
 
 export function parseYouTubeVideoUrl(rawUrl: string): string | null {
   try {
-    const u = new URL(rawUrl.trim());
+    const u = new URL(normalizeHttpUrl(rawUrl));
     const host = u.hostname.toLowerCase();
     if (host === 'youtu.be' || host.endsWith('.youtu.be')) {
       const id = u.pathname.split('/').filter(Boolean)[0];
@@ -60,7 +70,11 @@ export function parseYouTubeVideoUrl(rawUrl: string): string | null {
     const v = u.searchParams.get('v')?.trim();
     if (v && /^[A-Za-z0-9_-]{11}$/.test(v)) return v;
     const parts = u.pathname.split('/').filter(Boolean);
-    if ((parts[0] === 'shorts' || parts[0] === 'embed') && parts[1] && /^[A-Za-z0-9_-]{11}$/.test(parts[1])) {
+    if (
+      (parts[0] === 'shorts' || parts[0] === 'embed' || parts[0] === 'live') &&
+      parts[1] &&
+      /^[A-Za-z0-9_-]{11}$/.test(parts[1])
+    ) {
       return parts[1];
     }
     return null;

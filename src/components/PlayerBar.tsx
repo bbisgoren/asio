@@ -1,8 +1,8 @@
+import { thumbUrl } from '../lib/artwork';
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowsInSimple,
   ArrowsOutSimple,
-  Heart,
   MicrophoneStage,
   Moon,
   MusicNote,
@@ -17,8 +17,12 @@ import {
   SpeakerHigh,
   SpeakerSlash
 } from '@phosphor-icons/react';
+import { useSeekScrub } from '../hooks/useSeekScrub';
 import { useAppStore } from '../store/useAppStore';
 import { formatArtists, formatDuration } from '../types/asio';
+import { DeviceControlPopover } from './DeviceControlPopover';
+import { useMenuKeyboard } from '../hooks/useMenuKeyboard';
+import { LikeHeart } from './MicroAnimations';
 import { SourceMenu } from './SourceMenu';
 
 const REPEAT_LABEL = {
@@ -70,6 +74,16 @@ export function PlayerBar({ compact = false }: PlayerBarProps) {
 
   const [sleepOpen, setSleepOpen] = useState(false);
   const sleepRef = useRef<HTMLDivElement>(null);
+  const onSleepMenuKeyDown = useMenuKeyboard(sleepOpen, sleepRef);
+  const [isDraggingSeek, setIsDraggingSeek] = useState(false);
+  const [seekGlide, setSeekGlide] = useState(false);
+  const seekGlideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (seekGlideTimerRef.current) clearTimeout(seekGlideTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (!sleepOpen) return;
@@ -102,6 +116,22 @@ export function PlayerBar({ compact = false }: PlayerBarProps) {
     toggleQueue('upnext');
   };
 
+  const scrub = useSeekScrub(currentTimeMs, currentTrack?.canonicalId, seekTo);
+
+  const maxDurationMs = Math.max(durationMs, 1);
+  const clampedTimeMs = Math.min(Math.max(scrub.displayMs, 0), maxDurationMs);
+  const seekRatio = currentTrack ? clampedTimeMs / maxDurationMs : 0;
+  const seekPct = seekRatio * 100;
+
+  const triggerSeekGlide = () => {
+    if (seekGlideTimerRef.current) clearTimeout(seekGlideTimerRef.current);
+    setSeekGlide(true);
+    seekGlideTimerRef.current = setTimeout(() => {
+      setSeekGlide(false);
+      seekGlideTimerRef.current = null;
+    }, 260);
+  };
+
   const iconBtn = (active: boolean) =>
     `flex h-8 w-8 items-center justify-center rounded-md transition-colors disabled:opacity-35 ${
       active ? 'text-asio-accent' : 'text-asio-muted hover:text-white'
@@ -122,9 +152,9 @@ export function PlayerBar({ compact = false }: PlayerBarProps) {
         {currentTrack ? (
           <div key={currentTrack.canonicalId} className="asio-artwork-enter flex min-w-0 flex-1 items-center gap-3">
             {currentTrack.artworkUrl ? (
-              <img src={currentTrack.artworkUrl} alt="" className="h-12 w-12 shrink-0 rounded-lg object-cover" />
+              <img src={thumbUrl(currentTrack.artworkUrl, 300)} alt="" className="asio-cover-enter h-12 w-12 shrink-0 rounded-lg object-cover" />
             ) : (
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-asio-elevated text-asio-faint">
+              <div className="asio-cover-enter flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-asio-elevated text-asio-faint">
                 <MusicNote size={20} />
               </div>
             )}
@@ -136,12 +166,12 @@ export function PlayerBar({ compact = false }: PlayerBarProps) {
             <button
               type="button"
               onClick={() => void toggleFavorite(currentTrack)}
-              className={`ml-1 shrink-0 p-1.5 transition-colors ${isFav ? 'text-asio-accent' : 'text-asio-muted hover:text-white'}`}
+              className={`asio-press ml-1 shrink-0 p-1.5 ${isFav ? 'text-asio-accent' : 'text-asio-muted hover:text-white'}`}
               title={isFav ? 'Beğenilenlerden çıkar' : 'Beğen'}
               aria-label={isFav ? 'Beğenilenlerden çıkar' : 'Beğen'}
               aria-pressed={isFav}
             >
-              <Heart size={18} weight={isFav ? 'fill' : 'regular'} />
+              <LikeHeart trackId={currentTrack.canonicalId} isFavorite={isFav} size={18} />
             </button>
           </div>
         ) : (
@@ -155,21 +185,21 @@ export function PlayerBar({ compact = false }: PlayerBarProps) {
           <button
             type="button"
             onClick={toggleShuffle}
-            className={iconBtn(isShuffled)}
+            className={`asio-press ${iconBtn(isShuffled)}`}
             aria-label="Karıştır"
             aria-pressed={isShuffled}
             title={isShuffled ? 'Karıştırma açık' : 'Karıştır'}
           >
             <Shuffle size={17} weight={isShuffled ? 'bold' : 'regular'} />
           </button>
-          <button type="button" onClick={skipPrevious} className={iconBtn(false)} aria-label="Önceki" title="Önceki">
+          <button type="button" onClick={skipPrevious} className={`asio-press ${iconBtn(false)}`} aria-label="Önceki" title="Önceki">
             <SkipBack size={18} weight="fill" />
           </button>
           <button
             type="button"
             onClick={togglePlayPause}
             disabled={!currentTrack}
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-asio-text text-asio-bg transition-transform hover:scale-105 active:scale-95 disabled:opacity-35"
+            className="asio-press flex h-9 w-9 items-center justify-center rounded-full bg-asio-text text-asio-bg enabled:hover:scale-105 disabled:opacity-35"
             aria-label={isPlaying ? 'Duraklat' : 'Oynat'}
             title={isPlaying ? 'Duraklat (Boşluk)' : 'Oynat (Boşluk)'}
           >
@@ -181,13 +211,13 @@ export function PlayerBar({ compact = false }: PlayerBarProps) {
               <Play size={16} weight="fill" className="ml-0.5" />
             )}
           </button>
-          <button type="button" onClick={skipNext} className={iconBtn(false)} aria-label="Sonraki" title="Sonraki">
+          <button type="button" onClick={skipNext} className={`asio-press ${iconBtn(false)}`} aria-label="Sonraki" title="Sonraki">
             <SkipForward size={18} weight="fill" />
           </button>
           <button
             type="button"
             onClick={cycleRepeat}
-            className={iconBtn(repeatMode !== 'off')}
+            className={`asio-press ${iconBtn(repeatMode !== 'off')}`}
             aria-label={REPEAT_LABEL[repeatMode]}
             title={REPEAT_LABEL[repeatMode]}
           >
@@ -195,24 +225,56 @@ export function PlayerBar({ compact = false }: PlayerBarProps) {
           </button>
         </div>
         <div className="flex w-full max-w-[460px] items-center gap-2.5">
-          <span className="w-9 text-right text-[11px] tabular-nums text-asio-faint">{formatDuration(currentTimeMs)}</span>
-          <input
-            type="range"
-            aria-label="Şarkı konumu"
-            min={0}
-            max={Math.max(durationMs, 1)}
-            value={Math.min(currentTimeMs, Math.max(durationMs, 1))}
-            onChange={(e) => seekTo(Number(e.target.value))}
-            disabled={!currentTrack}
-            className="asio-slider flex-1"
-          />
+          <span className="w-9 text-right text-[11px] tabular-nums text-asio-faint">{formatDuration(scrub.displayMs)}</span>
+          <div className="group/seek relative flex h-5 flex-1 items-center">
+            <div className="h-1 w-full overflow-hidden rounded-full bg-white/[0.18] transition-transform duration-150 group-hover/seek:scale-y-[1.35]">
+              <div
+                className={`asio-seek-fill h-full w-full rounded-full bg-asio-text transition-colors duration-150 group-hover/seek:bg-asio-accent ${
+                  seekGlide && !isDraggingSeek ? 'asio-seek-glide' : ''
+                }`}
+                style={{ transform: `scaleX(${seekRatio})` }}
+              />
+            </div>
+            <div
+              className={`asio-seek-thumb pointer-events-none absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow ${
+                isDraggingSeek
+                  ? 'scale-[1.35] opacity-100'
+                  : 'scale-50 opacity-0 group-hover/seek:scale-100 group-hover/seek:opacity-100 group-focus-within/seek:scale-100 group-focus-within/seek:opacity-100'
+              } ${seekGlide && !isDraggingSeek ? 'asio-seek-glide' : ''}`}
+              style={{ left: `${seekPct}%` }}
+            />
+            <input
+              type="range"
+              aria-label="Şarkı konumu"
+              min={0}
+              max={maxDurationMs}
+              value={clampedTimeMs}
+              onPointerDown={() => {
+                setIsDraggingSeek(false);
+                triggerSeekGlide();
+                scrub.onPointerDown();
+              }}
+              onPointerMove={(e) => {
+                if (e.buttons === 1) {
+                  setIsDraggingSeek(true);
+                  setSeekGlide(false);
+                }
+              }}
+              onPointerUp={() => setIsDraggingSeek(false)}
+              onPointerCancel={() => setIsDraggingSeek(false)}
+              onChange={(e) => scrub.onChange(Number(e.target.value))}
+              disabled={!currentTrack}
+              className="absolute inset-0 m-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-default"
+            />
+          </div>
           <span className="w-9 text-[11px] tabular-nums text-asio-faint">{formatDuration(durationMs)}</span>
         </div>
       </div>
 
-      {/* Sağ: kaynak, sözler, sıradaki, ses, tam ekran */}
+      {/* Sağ: kaynak, cihazlar, sözler, sıradaki, ses, tam ekran */}
       <div className="group flex min-w-0 items-center justify-end gap-1.5">
         <SourceMenu hideCodec={compact} />
+        <DeviceControlPopover />
         <button
           type="button"
           onClick={onLyrics}
@@ -241,6 +303,7 @@ export function PlayerBar({ compact = false }: PlayerBarProps) {
           {sleepOpen && (
             <div
               role="menu"
+              onKeyDown={onSleepMenuKeyDown}
               aria-label="Uyku zamanlayıcısı"
               className="asio-popover-enter absolute bottom-full right-0 z-40 mb-3 w-48 rounded-[12px] bg-asio-popover p-1.5 shadow-2xl ring-1 ring-white/[0.08]"
             >

@@ -1,11 +1,15 @@
 import { app, safeStorage } from 'electron';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import {
   DEFAULT_APP_SETTINGS,
   type AppSettings,
+  type LanLibraryBundle,
   type LibrarySnapshot,
   type LocalFolder,
+  type PairedDeviceRecord,
   type PlaybackSource,
   type Playlist,
   type SyncJob,
@@ -13,6 +17,7 @@ import {
   type Track,
   type TrackMapping
 } from '../types';
+import { isSupportedAudioFile } from './localMusic';
 import { normalizeArtist, normalizeTitle, scoreCandidate } from './matcher';
 
 interface PersistedSecrets {
@@ -25,12 +30,23 @@ interface PersistedSecrets {
   spotifyAvatarUrl?: string;
   spotifyAuthMethod?: 'pkce' | 'web';
   spotifyProduct?: string;
+  spotifyClientToken?: string;
+  spotifyClientVersion?: string;
+  spotifySpDc?: string;
   appleDeveloperToken?: string;
   appleMusicUserToken?: string;
   appleStorefront?: string;
   ytMusicCookies?: string;
   ytMusicSapisid?: string;
   ytMusicAccountName?: string;
+  googleClientId?: string;
+  googleClientSecret?: string;
+  googleAccessToken?: string;
+  googleRefreshToken?: string;
+  googleExpiresAt?: number;
+  deviceControlId?: string;
+  deviceControlPin?: string;
+  pairedDevices?: PairedDeviceRecord[];
 }
 
 interface PersistedLibrary {
@@ -87,6 +103,42 @@ function writeFileAtomic(filePath: string, data: string | Buffer): void {
   }
 }
 
+/**
+ * Eş cihazdan gelen parçadaki dosya yolu bu bilgisayarda asla güvenilir değildir:
+ * kabul edilirse cihaz, istediği dosyayı yerel parça gibi okutabilir.
+ */
+export function stripLanTrackTransport(track: Track): Track {
+  const { localPath: _path, remoteStreamUrl: _stream, availableLocalTrack: _local, ...metadata } =
+    track as Track & { availableLocalTrack?: unknown };
+  return metadata;
+}
+
+export function sanitizePeerTrack(track: Track): Track {
+  const metadata = stripLanTrackTransport(track);
+  const { remoteStreamUrl } = track;
+  return isPeerStreamUrl(remoteStreamUrl) ? { ...metadata, remoteStreamUrl } : metadata;
+}
+
+/** Eş akış adresi yalnız HTTP üzerindeki ASIO akış ucu olabilir (`file:` vb. reddedilir). */
+export function isPeerStreamUrl(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'http:' && url.pathname === '/api/stream';
+  } catch {
+    return false;
+  }
+}
+
+/** `__proto__` gibi kimlikler kayıt sözlüğüne yazılırsa sahte kayıtlar türetilebilir. */
+function isSafeRecordKey(key: unknown): key is string {
+  return typeof key === 'string' && !(key in Object.prototype);
+}
+
+function hasSafeId(track: Track): boolean {
+  return isSafeRecordKey(track?.canonicalId);
+}
+
 function isPathInsideFolder(filePath: string, folderPath: string): boolean {
   const rel = path.relative(folderPath, filePath);
   return Boolean(rel) && !rel.startsWith('..') && !path.isAbsolute(rel);
@@ -98,6 +150,7 @@ export class LocalDataStore {
   private readonly secretsPath: string;
   private library: PersistedLibrary;
   private secrets: PersistedSecrets;
+  private readonly sessionPins = new Set<string>();
 
   constructor(customDirPath?: string) {
     this.dirPath =
@@ -132,6 +185,9 @@ export class LocalDataStore {
     delete rest.spotifyAvatarUrl;
     delete rest.spotifyAuthMethod;
     delete rest.spotifyProduct;
+    delete rest.spotifyClientToken;
+    delete rest.spotifyClientVersion;
+    delete rest.spotifySpDc;
     this.secrets = rest;
     this.saveSecrets();
   }
@@ -148,8 +204,103 @@ export class LocalDataStore {
     delete rest.ytMusicCookies;
     delete rest.ytMusicSapisid;
     delete rest.ytMusicAccountName;
+    delete rest.googleAccessToken;
+    delete rest.googleRefreshToken;
+    delete rest.googleExpiresAt;
     this.secrets = rest;
     this.saveSecrets();
+  }
+
+  // --- ASIO Cihaz Kontrol Sistemi ---
+
+  getDeviceControlIdentity(): { deviceId: string; deviceName: string; pin: string } {
+    let changed = false;
+    let deviceId = this.secrets.deviceControlId;
+    if (!deviceId) {
+      deviceId = `pc_${crypto.randomUUID()}`;
+      changed = true;
+    }
+    let pin = this.secrets.deviceControlPin;
+    if (!pin || !/^\d{6}$/.test(pin)) {
+      pin = String(crypto.randomInt(100_000, 1_000_000));
+      changed = true;
+    }
+    if (changed) {
+      this.secrets = { ...this.secrets, deviceControlId: deviceId, deviceControlPin: pin };
+      this.saveSecrets();
+    }
+    return {
+      deviceId,
+      deviceName: os.hostname() || 'ASIO Masaüstü',
+      pin
+    };
+  }
+
+  regenerateDeviceControlPin(): string {
+    const pin = String(crypto.randomInt(100_000, 1_000_000));
+    this.secrets = { ...this.secrets, deviceControlPin: pin };
+    this.saveSecrets();
+    return pin;
+  }
+
+  getPairedDevices(): PairedDeviceRecord[] {
+    return [...(this.secrets.pairedDevices ?? [])];
+  }
+
+  upsertPairedDevice(device: PairedDeviceRecord): void {
+    const existing = this.secrets.pairedDevices ?? [];
+    const next = [device, ...existing.filter((d) => d.deviceId !== device.deviceId)];
+    this.secrets = { ...this.secrets, pairedDevices: next };
+    this.saveSecrets();
+  }
+
+  removePairedDevice(deviceId: string): void {
+    const existing = this.secrets.pairedDevices ?? [];
+    const next = existing.filter((d) => d.deviceId !== deviceId);
+    if (next.length !== existing.length) {
+      this.secrets = { ...this.secrets, pairedDevices: next };
+      this.saveSecrets();
+    }
+  }
+
+  exportLanLibraryBundle(): LanLibraryBundle {
+    const snap = this.getLibrarySnapshot();
+    return {
+      favorites: snap.favorites.map(stripLanTrackTransport),
+      playlists: snap.playlists.map((pl) => ({
+        ...pl,
+        tracks: pl.tracks.map(stripLanTrackTransport)
+      })),
+      mappings: Object.values(this.library.mappings)
+    };
+  }
+
+  mergeLanLibraryBundle(bundle: LanLibraryBundle): { favoriteCount: number; playlistCount: number } {
+    if (Array.isArray(bundle.favorites) && bundle.favorites.length > 0) {
+      this.mergeFavorites(bundle.favorites.filter(hasSafeId).map(sanitizePeerTrack));
+    }
+    if (Array.isArray(bundle.playlists) && bundle.playlists.length > 0) {
+      const sanitized = bundle.playlists.map((pl) => ({
+        ...pl,
+        tracks: (pl.tracks ?? []).filter(hasSafeId).map(sanitizePeerTrack)
+      }));
+      this.upsertPlaylists(sanitized);
+    }
+    if (Array.isArray(bundle.mappings)) {
+      for (const m of bundle.mappings) {
+        if (isSafeRecordKey(m?.spotifyId) && m.ytVideoId) {
+          const existing = this.library.mappings[m.spotifyId];
+          if (!existing || (!existing.isManualOverride && m.updatedAt > existing.updatedAt)) {
+            this.library.mappings[m.spotifyId] = m;
+          }
+        }
+      }
+      this.saveLibrary();
+    }
+    return {
+      favoriteCount: this.library.favoriteIds.length,
+      playlistCount: this.library.playlists.length
+    };
   }
 
   private loadSecrets(): PersistedSecrets {
@@ -181,6 +332,7 @@ export class LocalDataStore {
   upsertTracks(tracks: Track[]): void {
     let changed = false;
     for (const track of tracks) {
+      if (!hasSafeId(track)) continue;
       const existing = this.library.tracks[track.canonicalId];
       this.library.tracks[track.canonicalId] = existing
         ? {
@@ -207,7 +359,7 @@ export class LocalDataStore {
   }
 
   getTrack(canonicalId: string): Track | undefined {
-    return this.library.tracks[canonicalId];
+    return Object.hasOwn(this.library.tracks, canonicalId) ? this.library.tracks[canonicalId] : undefined;
   }
 
   setTrackPreferredSource(canonicalId: string, source: PlaybackSource | null): Track | undefined {
@@ -217,12 +369,23 @@ export class LocalDataStore {
     if (source) next.preferredSource = source;
     else delete next.preferredSource;
     this.library.tracks[canonicalId] = next;
+    if (source) this.markSessionPin(canonicalId);
+    else this.sessionPins.delete(canonicalId);
     this.saveLibrary();
     return next;
   }
 
+  /** Bu oturumda şarkı için açıkça yapılan kaynak seçimi. */
+  markSessionPin(canonicalId: string): void {
+    this.sessionPins.add(canonicalId);
+  }
+
+  isSessionPinned(canonicalId: string): boolean {
+    return this.sessionPins.has(canonicalId);
+  }
+
   getMapping(spotifyId: string): TrackMapping | undefined {
-    return this.library.mappings[spotifyId];
+    return Object.hasOwn(this.library.mappings, spotifyId) ? this.library.mappings[spotifyId] : undefined;
   }
 
   saveMapping(mapping: TrackMapping): void {
@@ -326,6 +489,16 @@ export class LocalDataStore {
     return this.library.localTrackIds
       .map((id) => this.library.tracks[id])
       .filter((t): t is Track => Boolean(t?.localPath));
+  }
+
+  /**
+   * Ağdaki eş cihaza sunulabilecek dosya yolu: yalnız yerel kitaplıktaki ses dosyaları.
+   */
+  getShareableLocalPath(canonicalId: string): string | undefined {
+    if (!this.library.localTrackIds.includes(canonicalId)) return undefined;
+    const filePath = this.library.tracks[canonicalId]?.localPath;
+    if (!filePath || !isSupportedAudioFile(filePath) || !fs.existsSync(filePath)) return undefined;
+    return filePath;
   }
 
   findMatchingLocalTrack(source: Track): Track | undefined {
@@ -621,11 +794,19 @@ export class LocalDataStore {
   }
 
   updateSettings(patch: Partial<AppSettings>): AppSettings {
+    const prev = this.getSettings();
     const next: AppSettings = {
       ...DEFAULT_APP_SETTINGS,
       ...this.library.settings,
       ...patch
     };
+    // Genel kaynak değişince oturumdaki şarkıya özel seçimler geçersizleşir
+    if (
+      prev.preferredPrimarySource !== next.preferredPrimarySource ||
+      prev.autoSourceSelect !== next.autoSourceSelect
+    ) {
+      this.sessionPins.clear();
+    }
     this.library.settings = next;
     this.saveLibrary();
     return { ...next };

@@ -1,6 +1,7 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { thumbUrl } from '../lib/artwork';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useMenuKeyboard } from '../hooks/useMenuKeyboard';
 import {
-  ArrowsLeftRight,
   ArrowsMerge,
   Compass,
   Desktop,
@@ -48,6 +49,33 @@ export function Sidebar({ compact = false }: SidebarProps) {
   const [isCreating, setIsCreating] = useState(false);
   const [newTitle, setNewTitle] = useState('');
   const [isMergeOpen, setIsMergeOpen] = useState(false);
+  const [compactActionsOpen, setCompactActionsOpen] = useState(false);
+  const compactActions = useRef<HTMLDivElement>(null);
+  const compactTrigger = useRef<HTMLButtonElement>(null);
+  const onCompactActionsKeyDown = useMenuKeyboard(compact && compactActionsOpen, compactActions);
+
+  useEffect(() => {
+    if (!compact || (!compactActionsOpen && !isCreating)) return;
+    const onDown = (event: PointerEvent) => {
+      if (!compactActions.current?.contains(event.target as Node)) {
+        setCompactActionsOpen(false);
+        setIsCreating(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setCompactActionsOpen(false);
+        setIsCreating(false);
+        compactTrigger.current?.focus();
+      }
+    };
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [compact, compactActionsOpen, isCreating]);
 
   useEffect(() => {
     if (!isMergeOpen) return;
@@ -65,6 +93,7 @@ export function Sidebar({ compact = false }: SidebarProps) {
     if (trimmed) await createPlaylist(trimmed);
     setNewTitle('');
     setIsCreating(false);
+    if (compact) compactTrigger.current?.focus();
   };
 
   const handleMergeConfirm = async () => {
@@ -77,9 +106,36 @@ export function Sidebar({ compact = false }: SidebarProps) {
   const navItems: Array<{ view: AppView; label: string; icon: typeof House; active: boolean; isConnections?: boolean }> = [
     { view: { type: 'home' }, label: 'Ana Sayfa', icon: House, active: view.type === 'home' },
     { view: { type: 'search' }, label: 'Keşfet', icon: Compass, active: view.type === 'search' },
-    { view: { type: 'shift' }, label: 'Listeleri taşı', icon: ArrowsLeftRight, active: view.type === 'shift' },
     { view: { type: 'accounts' }, label: 'Bağlantılar', icon: PlugsConnected, active: view.type === 'accounts', isConnections: true }
   ];
+
+  const openMerge = () => {
+    setSelectedIds(library.playlists.slice(0, 2).map((playlist) => playlist.id));
+    setIsMergeOpen(true);
+  };
+
+  const createForm = (
+    <div className="mb-2 flex gap-1.5 px-1">
+      <input
+        autoFocus
+        value={newTitle}
+        onChange={(e) => setNewTitle(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') void handleCreate();
+          if (e.key === 'Escape') setIsCreating(false);
+        }}
+        placeholder="Liste adı"
+        className="w-full rounded-lg bg-asio-elevated px-3 py-1.5 text-xs text-white placeholder-asio-faint outline-none focus:ring-1 focus:ring-white/40"
+      />
+      <button
+        type="button"
+        onClick={() => void handleCreate()}
+        className="rounded-lg bg-white px-3 text-xs font-semibold text-black hover:bg-white/90"
+      >
+        Ekle
+      </button>
+    </div>
+  );
 
   const isLiked = view.type === 'liked';
 
@@ -118,7 +174,57 @@ export function Sidebar({ compact = false }: SidebarProps) {
 
         {/* Kitaplık başlığı */}
         {compact ? (
-          <div className="my-2 h-px w-8 bg-white/[0.06]" />
+          <div ref={compactActions} className="relative mt-2 border-t border-white/[0.06] pt-1">
+            <button
+              ref={compactTrigger}
+              type="button"
+              aria-label="Liste işlemleri"
+              title="Liste işlemleri"
+              aria-haspopup="menu"
+              aria-expanded={compactActionsOpen}
+              onClick={() => {
+                setIsCreating(false);
+                setCompactActionsOpen((open) => !open);
+              }}
+              className="grid h-11 w-11 place-items-center rounded-lg text-asio-muted hover:bg-white/[0.07] hover:text-white"
+            >
+              <Plus size={18} aria-hidden="true" />
+            </button>
+            {(compactActionsOpen || isCreating) && (
+              <div className="absolute left-full top-0 z-50 ml-2 w-56 rounded-xl bg-asio-popover p-1.5 shadow-2xl ring-1 ring-white/[0.1]">
+                {isCreating ? createForm : (
+                  <div role="menu" aria-label="Liste işlemleri" onKeyDown={onCompactActionsKeyDown}>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setCompactActionsOpen(false);
+                        setIsCreating(true);
+                      }}
+                      className="flex min-h-10 w-full items-center gap-2 rounded-lg px-2.5 text-left text-sm text-asio-text hover:bg-white/[0.07]"
+                    >
+                      <Plus size={15} aria-hidden="true" />
+                      Yeni liste oluştur
+                    </button>
+                    {library.playlists.length >= 2 && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setCompactActionsOpen(false);
+                          openMerge();
+                        }}
+                        className="flex min-h-10 w-full items-center gap-2 rounded-lg px-2.5 text-left text-sm text-asio-text hover:bg-white/[0.07]"
+                      >
+                        <ArrowsMerge size={15} aria-hidden="true" />
+                        Listeleri birleştir
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         ) : (
           <div className="mb-1.5 mt-5 flex items-center justify-between px-2.5">
             <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-asio-faint">
@@ -128,10 +234,7 @@ export function Sidebar({ compact = false }: SidebarProps) {
               {library.playlists.length >= 2 && (
                 <button
                   type="button"
-                  onClick={() => {
-                    setSelectedIds(library.playlists.slice(0, 2).map((p) => p.id));
-                    setIsMergeOpen(true);
-                  }}
+                  onClick={openMerge}
                   className="flex h-7 w-7 items-center justify-center rounded-full text-asio-faint transition-colors hover:bg-white/[0.07] hover:text-white"
                   aria-label="Listeleri birleştir"
                   title="Listeleri birleştir"
@@ -152,28 +255,7 @@ export function Sidebar({ compact = false }: SidebarProps) {
           </div>
         )}
 
-        {!compact && isCreating && (
-          <div className="mb-2 flex gap-1.5 px-1">
-            <input
-              autoFocus
-              value={newTitle}
-              onChange={(e) => setNewTitle(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') void handleCreate();
-                if (e.key === 'Escape') setIsCreating(false);
-              }}
-              placeholder="Liste adı"
-              className="w-full rounded-lg bg-asio-elevated px-3 py-1.5 text-xs text-white placeholder-asio-faint outline-none focus:ring-1 focus:ring-white/40"
-            />
-            <button
-              type="button"
-              onClick={() => void handleCreate()}
-              className="rounded-lg bg-white px-3 text-xs font-semibold text-black hover:bg-white/90"
-            >
-              Ekle
-            </button>
-          </div>
-        )}
+        {!compact && isCreating && createForm}
 
         <div className={`min-h-0 flex-1 overflow-y-auto ${compact ? 'flex flex-col items-center gap-1' : 'space-y-0.5'}`}>
           <LibraryItem
@@ -213,7 +295,7 @@ export function Sidebar({ compact = false }: SidebarProps) {
               onClick={() => setView({ type: 'playlist', playlistId: pl.id })}
               cover={
                 pl.artworkUrl ? (
-                  <img src={pl.artworkUrl} alt="" className="h-full w-full object-cover" />
+                  <img src={thumbUrl(pl.artworkUrl, 64)} loading="lazy" decoding="async" alt="" className="h-full w-full object-cover" />
                 ) : (
                   <div className="flex h-full w-full items-center justify-center bg-asio-elevated text-asio-faint">
                     <MusicNote size={16} />
@@ -235,7 +317,7 @@ export function Sidebar({ compact = false }: SidebarProps) {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="asio-modal-enter w-full max-w-md rounded-2xl bg-asio-popover p-5 shadow-2xl ring-1 ring-white/[0.08]"
+            className="asio-modal-enter max-h-[calc(100dvh-32px)] w-full max-w-md overflow-y-auto rounded-2xl bg-asio-popover p-5 shadow-2xl ring-1 ring-white/[0.08]"
           >
             <div className="mb-4 flex items-center justify-between">
               <h3 className="text-base font-semibold text-white">Listeleri birleştir</h3>

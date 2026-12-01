@@ -1,11 +1,17 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import type {
+  AppBootstrapPayload,
   AppSettings,
   AppleMusicAuthState,
+  AsioRemoteDevice,
+  DeviceControlLocalInfo,
+  DiscoverFeed,
   LibrarySnapshot,
   PlaybackSource,
   PlaybackStreamInfo,
   Playlist,
+  RemoteCommandPayload,
+  RemotePlaybackState,
   SearchFilter,
   ShiftDestination,
   ShiftExecuteRequest,
@@ -16,8 +22,11 @@ import type {
   SpotifyDevice,
   SpotifyPlaybackState,
   SpotifyPlayResult,
+  SystemMemoryUsage,
   Track,
-  YouTubeMusicAuthState
+  YouTubeMusicAuthState,
+  YouTubeWebPlaybackState,
+  YouTubeWebPlayResult
 } from './types';
 
 export interface AsioBridge {
@@ -45,7 +54,10 @@ export interface AsioBridge {
     connectAppleMusicWeb: (storefront?: string) => Promise<AppleMusicAuthState>;
     disconnectAppleMusic: () => Promise<AppleMusicAuthState>;
     getYouTubeMusicState: () => Promise<YouTubeMusicAuthState>;
-    connectYouTubeMusicWeb: () => Promise<YouTubeMusicAuthState>;
+    connectYouTubeMusicWeb: (
+      clientId?: string,
+      clientSecret?: string
+    ) => Promise<YouTubeMusicAuthState>;
     disconnectYouTubeMusic: () => Promise<YouTubeMusicAuthState>;
   };
   shift: {
@@ -57,6 +69,9 @@ export interface AsioBridge {
   };
   search: {
     unified: (query: string, filter: SearchFilter) => Promise<Track[]>;
+  };
+  discover: {
+    getFeed: (forceRefresh?: boolean) => Promise<DiscoverFeed>;
   };
   library: {
     getSnapshot: () => Promise<LibrarySnapshot>;
@@ -87,7 +102,7 @@ export interface AsioBridge {
     getPathForDroppedFile: (file: File) => string;
   };
   playback: {
-    prepareTrackUrl: (track: Track) => Promise<string>;
+    prepareTrackUrl: (track: Track, via?: 'ytmusic') => Promise<string>;
     getStreamInfo: (track: Track) => Promise<PlaybackStreamInfo>;
     setPreferredSource: (
       canonicalId: string,
@@ -102,7 +117,8 @@ export interface AsioBridge {
         track: Track,
         positionMs?: number,
         deviceId?: string,
-        volumePercent?: number
+        volumePercent?: number,
+        useDesktopApp?: boolean
       ) => Promise<SpotifyPlayResult>;
       pause: () => Promise<void>;
       resume: (deviceId?: string) => Promise<void>;
@@ -112,12 +128,54 @@ export interface AsioBridge {
       getDevices: () => Promise<SpotifyDevice[]>;
       openClient: () => Promise<void>;
     };
+    ytmusic: {
+      play: (
+        track: Track,
+        positionMs?: number,
+        volumePercent?: number,
+        playbackRate?: number
+      ) => Promise<YouTubeWebPlayResult>;
+      pause: () => Promise<void>;
+      resume: () => Promise<boolean>;
+      seek: (positionMs: number) => Promise<void>;
+      setVolume: (volumePercent: number) => Promise<void>;
+      setRate: (rate: number) => Promise<void>;
+      getState: () => Promise<YouTubeWebPlaybackState | null>;
+      stop: () => Promise<void>;
+    };
   };
   settings: {
     get: () => Promise<AppSettings>;
     update: (patch: Partial<AppSettings>) => Promise<AppSettings>;
   };
+  system: {
+    getBootstrap: () => Promise<AppBootstrapPayload>;
+    getMemoryUsage: () => Promise<SystemMemoryUsage>;
+  };
+  devices: {
+    getInfo: () => Promise<DeviceControlLocalInfo>;
+    regeneratePin: () => Promise<DeviceControlLocalInfo>;
+    list: () => Promise<AsioRemoteDevice[]>;
+    refresh: () => Promise<AsioRemoteDevice[]>;
+    pair: (host: string, port: number, pin: string) => Promise<AsioRemoteDevice>;
+    unpair: (deviceId: string) => Promise<AsioRemoteDevice[]>;
+    sendCommand: (
+      deviceId: string,
+      command: RemoteCommandPayload
+    ) => Promise<RemotePlaybackState | null>;
+    reportState: (state: Partial<RemotePlaybackState>) => Promise<void>;
+    syncLibrary: (deviceId: string) => Promise<{ favoriteCount: number; playlistCount: number }>;
+    onDevicesUpdated: (cb: (devices: AsioRemoteDevice[]) => void) => () => void;
+    onIncomingCommand: (
+      cb: (command: RemoteCommandPayload, fromDeviceId?: string) => void
+    ) => () => void;
+  };
 }
+
+let initialBootstrapPromise: Promise<AppBootstrapPayload | null> | null =
+  typeof ipcRenderer?.invoke === 'function'
+    ? (ipcRenderer.invoke('app:bootstrap') as Promise<AppBootstrapPayload>).catch(() => null)
+    : null;
 
 const api: AsioBridge = {
   window: {
@@ -145,7 +203,8 @@ const api: AsioBridge = {
     connectAppleMusicWeb: (storefront) => ipcRenderer.invoke('auth:apple:connectWeb', storefront),
     disconnectAppleMusic: () => ipcRenderer.invoke('auth:apple:disconnect'),
     getYouTubeMusicState: () => ipcRenderer.invoke('auth:ytmusic:state'),
-    connectYouTubeMusicWeb: () => ipcRenderer.invoke('auth:ytmusic:connectWeb'),
+    connectYouTubeMusicWeb: (clientId, clientSecret) =>
+      ipcRenderer.invoke('auth:ytmusic:connectWeb', clientId, clientSecret),
     disconnectYouTubeMusic: () => ipcRenderer.invoke('auth:ytmusic:disconnect')
   },
   shift: {
@@ -157,6 +216,9 @@ const api: AsioBridge = {
   },
   search: {
     unified: (query, filter) => ipcRenderer.invoke('search:unified', query, filter)
+  },
+  discover: {
+    getFeed: (forceRefresh) => ipcRenderer.invoke('discover:feed', forceRefresh)
   },
   library: {
     getSnapshot: () => ipcRenderer.invoke('library:snapshot'),
@@ -202,7 +264,7 @@ const api: AsioBridge = {
     }
   },
   playback: {
-    prepareTrackUrl: (track) => ipcRenderer.invoke('playback:prepareTrackUrl', track),
+    prepareTrackUrl: (track, via) => ipcRenderer.invoke('playback:prepareTrackUrl', track, via),
     getStreamInfo: (track) => ipcRenderer.invoke('playback:getStreamInfo', track),
     setPreferredSource: (canonicalId, source) =>
       ipcRenderer.invoke('playback:setPreferredSource', canonicalId, source),
@@ -212,8 +274,15 @@ const api: AsioBridge = {
       ipcRenderer.invoke('playback:overrideMapping', spotifyId, ytVideoId, canonicalId),
     clearCache: () => ipcRenderer.invoke('playback:clearCache'),
     spotify: {
-      play: (track, positionMs, deviceId, volumePercent) =>
-        ipcRenderer.invoke('playback:spotify:play', track, positionMs, deviceId, volumePercent),
+      play: (track, positionMs, deviceId, volumePercent, useDesktopApp) =>
+        ipcRenderer.invoke(
+          'playback:spotify:play',
+          track,
+          positionMs,
+          deviceId,
+          volumePercent,
+          useDesktopApp
+        ),
       pause: () => ipcRenderer.invoke('playback:spotify:pause'),
       resume: (deviceId) => ipcRenderer.invoke('playback:spotify:resume', deviceId),
       seek: (positionMs) => ipcRenderer.invoke('playback:spotify:seek', positionMs),
@@ -221,11 +290,58 @@ const api: AsioBridge = {
       getState: () => ipcRenderer.invoke('playback:spotify:state'),
       getDevices: () => ipcRenderer.invoke('playback:spotify:devices'),
       openClient: () => ipcRenderer.invoke('playback:spotify:openClient')
+    },
+    ytmusic: {
+      play: (track, positionMs, volumePercent, playbackRate) =>
+        ipcRenderer.invoke('playback:ytmusic:play', track, positionMs, volumePercent, playbackRate),
+      pause: () => ipcRenderer.invoke('playback:ytmusic:pause'),
+      resume: () => ipcRenderer.invoke('playback:ytmusic:resume'),
+      seek: (positionMs) => ipcRenderer.invoke('playback:ytmusic:seek', positionMs),
+      setVolume: (volumePercent) => ipcRenderer.invoke('playback:ytmusic:volume', volumePercent),
+      setRate: (rate) => ipcRenderer.invoke('playback:ytmusic:rate', rate),
+      getState: () => ipcRenderer.invoke('playback:ytmusic:state'),
+      stop: () => ipcRenderer.invoke('playback:ytmusic:stop')
     }
   },
   settings: {
     get: () => ipcRenderer.invoke('settings:get'),
     update: (patch) => ipcRenderer.invoke('settings:update', patch)
+  },
+  system: {
+    getBootstrap: async () => {
+      if (initialBootstrapPromise) {
+        const first = await initialBootstrapPromise;
+        initialBootstrapPromise = null;
+        if (first) return first;
+      }
+      return ipcRenderer.invoke('app:bootstrap');
+    },
+    getMemoryUsage: () => ipcRenderer.invoke('system:memoryUsage')
+  },
+  devices: {
+    getInfo: () => ipcRenderer.invoke('devices:info'),
+    regeneratePin: () => ipcRenderer.invoke('devices:regeneratePin'),
+    list: () => ipcRenderer.invoke('devices:list'),
+    refresh: () => ipcRenderer.invoke('devices:refresh'),
+    pair: (host, port, pin) => ipcRenderer.invoke('devices:pair', host, port, pin),
+    unpair: (deviceId) => ipcRenderer.invoke('devices:unpair', deviceId),
+    sendCommand: (deviceId, command) => ipcRenderer.invoke('devices:sendCommand', deviceId, command),
+    reportState: (state) => ipcRenderer.invoke('devices:reportState', state),
+    syncLibrary: (deviceId) => ipcRenderer.invoke('devices:syncLibrary', deviceId),
+    onDevicesUpdated: (cb) => {
+      const listener = (_event: unknown, devices: AsioRemoteDevice[]) => cb(devices);
+      ipcRenderer.on('devices:updated', listener);
+      return () => ipcRenderer.removeListener('devices:updated', listener);
+    },
+    onIncomingCommand: (cb) => {
+      const listener = (
+        _event: unknown,
+        command: RemoteCommandPayload,
+        fromDeviceId?: string
+      ) => cb(command, fromDeviceId);
+      ipcRenderer.on('devices:incoming-command', listener);
+      return () => ipcRenderer.removeListener('devices:incoming-command', listener);
+    }
   }
 };
 

@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import http from 'node:http';
-import { Readable } from 'node:stream';
+import { effectiveTrackPin, resolveRequestedSource } from '../playbackRules';
 import type { LibrarySnapshot, PlaybackStreamInfo, ResolvedAudioStream, Track } from '../types';
 import {
   extractLocalArtwork,
@@ -9,11 +9,31 @@ import {
   type ExtractedArtwork
 } from './localMusic';
 import type { MetadataMatchingEngine } from './matcher';
-import type { LocalDataStore } from './store';
+import { isPeerStreamUrl, type LocalDataStore } from './store';
+import { electronFetch } from './youtubePoToken';
 import type { YouTubeMusicService } from './ytmusic';
+
+const STREAM_CHUNK_BYTES = 512 * 1024;
+const MAX_PROGRESSIVE_BUFFERS = 1;
+const DEFAULT_STREAM_UA =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36';
+
+interface ProgressiveBuffer {
+  key: string;
+  mimeType: string;
+  bitrateBps: number;
+  expectedTotal?: number;
+  chunks: Buffer[];
+  receivedBytes: number;
+  done: boolean;
+  error: Error | null;
+  waiters: Set<() => void>;
+  abort: () => Promise<void>;
+}
 
 type ResolvedTarget =
   | { kind: 'local'; localTrack: Track; filePath: string }
+  | { kind: 'sabr'; buffer: ProgressiveBuffer; availableLocalTrack?: Track }
   | { kind: 'ytmusic'; stream: ResolvedAudioStream; availableLocalTrack?: Track };
 
 /**
@@ -25,6 +45,7 @@ export class LocalAudioProxy {
   private server: http.Server | null = null;
   private port = 0;
   private readonly streamCache = new Map<string, ResolvedAudioStream>();
+  private readonly sabrBuffers = new Map<string, ProgressiveBuffer>();
   private readonly streamInfoCache = new Map<string, PlaybackStreamInfo>();
   private readonly artworkCache = new Map<string, ExtractedArtwork | null>();
 
@@ -59,8 +80,10 @@ export class LocalAudioProxy {
     return this.port;
   }
 
-  getStreamUrl(canonicalId: string): string {
-    return `http://127.0.0.1:${this.port}/stream?id=${encodeURIComponent(canonicalId)}`;
+  /** via: yalnızca bu istek için kaynağı zorlar; şarkıya kalıcı tercih yazılmaz. */
+  getStreamUrl(canonicalId: string, via?: 'ytmusic'): string {
+    const suffix = via === 'ytmusic' ? '&via=ytmusic' : '';
+    return `http://127.0.0.1:${this.port}/stream?id=${encodeURIComponent(canonicalId)}${suffix}`;
   }
 
   getArtworkUrl(canonicalId: string): string {
@@ -106,9 +129,12 @@ export class LocalAudioProxy {
     }
 
     const settings = this.store.getSettings();
-    const effectivePref =
-      stored.preferredSource ??
-      (settings.autoSourceSelect ? 'local' : settings.preferredPrimarySource);
+    const requested = resolveRequestedSource(
+      stored,
+      settings,
+      this.store.isSessionPinned(stored.canonicalId)
+    );
+    const effectivePref = requested === 'auto' ? 'local' : requested;
     if (effectivePref === 'spotify') {
       return {
         canonicalId: stored.canonicalId,
@@ -148,17 +174,30 @@ export class LocalAudioProxy {
   invalidate(canonicalId: string): void {
     this.streamCache.delete(canonicalId);
     this.streamInfoCache.delete(canonicalId);
+    const buf = this.sabrBuffers.get(canonicalId);
+    if (buf) {
+      this.sabrBuffers.delete(canonicalId);
+      void buf.abort().catch(() => {});
+    }
   }
 
   clearCache(): number {
-    const count = this.streamCache.size;
+    const count = this.streamCache.size + this.sabrBuffers.size;
     this.streamCache.clear();
+    for (const buf of this.sabrBuffers.values()) {
+      void buf.abort().catch(() => {});
+    }
+    this.sabrBuffers.clear();
     this.streamInfoCache.clear();
     this.artworkCache.clear();
     return count;
   }
 
   close(): void {
+    for (const buf of this.sabrBuffers.values()) {
+      void buf.abort().catch(() => {});
+    }
+    this.sabrBuffers.clear();
     this.server?.close();
     this.server = null;
   }
@@ -190,60 +229,144 @@ export class LocalAudioProxy {
         return;
       }
 
-      const target = await this.resolvePlaybackTarget(canonicalId, false);
+      const via = url.searchParams.get('via') === 'ytmusic' ? 'ytmusic' : undefined;
+      const target = await this.resolvePlaybackTarget(canonicalId, false, via);
       if (target.kind === 'local') {
         this.serveLocalFile(target.filePath, req, res);
         return;
       }
+      if (target.kind === 'sabr') {
+        await this.serveProgressiveBuffer(target.buffer, req, res);
+        return;
+      }
 
       let resolved = target.stream;
-      let upstream = await this.fetchUpstream(resolved.streamUrl, req.headers.range);
-
-      // Auto-refresh expired/forbidden YT stream URL once
-      if (upstream.status === 403 || upstream.status === 410) {
-        const refreshed = await this.resolvePlaybackTarget(canonicalId, true);
-        if (refreshed.kind === 'local') {
-          this.serveLocalFile(refreshed.filePath, req, res);
-          return;
-        }
-        resolved = refreshed.stream;
-        upstream = await this.fetchUpstream(resolved.streamUrl, req.headers.range);
-      }
-
-      if (!upstream.ok && upstream.status !== 206) {
-        res.writeHead(upstream.status);
-        res.end(`Upstream error ${upstream.status}`);
-        return;
-      }
-
-      const headers: Record<string, string> = {
-        'Content-Type': upstream.headers.get('content-type') ?? resolved.mimeType,
-        'Accept-Ranges': 'bytes',
-        'Access-Control-Allow-Origin': '*'
-      };
-      const contentLength = upstream.headers.get('content-length');
-      const contentRange = upstream.headers.get('content-range');
-      if (contentLength) headers['Content-Length'] = contentLength;
-      if (contentRange) headers['Content-Range'] = contentRange;
-
-      res.writeHead(upstream.status, headers);
-
-      if (!upstream.body) {
-        res.end();
-        return;
-      }
-
-      const nodeStream = Readable.fromWeb(
-        upstream.body as unknown as import('node:stream/web').ReadableStream
-      );
-      req.on('close', () => nodeStream.destroy());
-      nodeStream.pipe(res);
+      await this.streamYoutubeInChunks(canonicalId, via, resolved, req, res);
     } catch (err) {
       if (!res.headersSent) {
         res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
         res.end(err instanceof Error ? err.message : 'Stream proxy error');
+      } else {
+        res.end();
       }
     }
+  }
+
+  private async streamYoutubeInChunks(
+    canonicalId: string,
+    via: 'ytmusic' | undefined,
+    initialStream: ResolvedAudioStream,
+    req: http.IncomingMessage,
+    res: http.ServerResponse
+  ): Promise<void> {
+    let resolved = initialStream;
+    let total = resolved.contentLength && resolved.contentLength > 0 ? resolved.contentLength : 0;
+
+    const rangeMatch = /^bytes=(\d*)-(\d*)$/i.exec(req.headers.range ?? '');
+    const reqStart = rangeMatch?.[1] ? Number.parseInt(rangeMatch[1], 10) : 0;
+    let reqEnd = rangeMatch?.[2] ? Number.parseInt(rangeMatch[2], 10) : total > 0 ? total - 1 : 0;
+
+    let closed = false;
+    const abortCtrl = new AbortController();
+    req.on('close', () => {
+      closed = true;
+      abortCtrl.abort();
+    });
+
+    const firstEnd = total > 0 ? Math.min(reqStart + STREAM_CHUNK_BYTES - 1, reqEnd) : reqStart + STREAM_CHUNK_BYTES - 1;
+    let firstResp = await this.fetchUpstream(
+      resolved.streamUrl,
+      `bytes=${reqStart}-${firstEnd}`,
+      resolved.userAgent,
+      abortCtrl.signal
+    );
+
+    if (firstResp.status === 403 || firstResp.status === 410) {
+      this.ytMusic.invalidateStreamSession?.();
+      this.invalidate(canonicalId);
+      const refreshed = await this.resolvePlaybackTarget(canonicalId, true, via);
+      if (refreshed.kind === 'local') {
+        this.serveLocalFile(refreshed.filePath, req, res);
+        return;
+      }
+      if (refreshed.kind === 'sabr') {
+        await this.serveProgressiveBuffer(refreshed.buffer, req, res);
+        return;
+      }
+      resolved = refreshed.stream;
+      total = resolved.contentLength && resolved.contentLength > 0 ? resolved.contentLength : total;
+      reqEnd = rangeMatch?.[2] ? Number.parseInt(rangeMatch[2], 10) : total > 0 ? total - 1 : 0;
+      const retryEnd = total > 0 ? Math.min(reqStart + STREAM_CHUNK_BYTES - 1, reqEnd) : reqStart + STREAM_CHUNK_BYTES - 1;
+      firstResp = await this.fetchUpstream(
+        resolved.streamUrl,
+        `bytes=${reqStart}-${retryEnd}`,
+        resolved.userAgent,
+        abortCtrl.signal
+      );
+    }
+
+    if (!firstResp.ok && firstResp.status !== 206) {
+      res.writeHead(firstResp.status);
+      res.end(`Upstream error ${firstResp.status}`);
+      return;
+    }
+
+    if (total <= 0) {
+      const cr = firstResp.headers.get('content-range');
+      const crMatch = /\/(\d+)$/.exec(cr ?? '');
+      if (crMatch) {
+        total = Number.parseInt(crMatch[1], 10);
+      }
+    }
+    if (total <= 0) {
+      const buf = Buffer.from(await firstResp.arrayBuffer());
+      res.writeHead(200, {
+        'Content-Type': firstResp.headers.get('content-type') ?? resolved.mimeType,
+        'Content-Length': String(buf.length),
+        'Accept-Ranges': 'bytes',
+        'Access-Control-Allow-Origin': '*'
+      });
+      res.end(buf);
+      return;
+    }
+
+    const finalEnd = Math.min(reqEnd > 0 ? reqEnd : total - 1, total - 1);
+    if (reqStart >= total || reqStart > finalEnd) {
+      res.writeHead(416, { 'Content-Range': `bytes */${total}` });
+      res.end();
+      return;
+    }
+
+    res.writeHead(206, {
+      'Content-Type': firstResp.headers.get('content-type') ?? resolved.mimeType,
+      'Content-Range': `bytes ${reqStart}-${finalEnd}/${total}`,
+      'Content-Length': String(finalEnd - reqStart + 1),
+      'Accept-Ranges': 'bytes',
+      'Access-Control-Allow-Origin': '*'
+    });
+
+    const firstBuf = Buffer.from(await firstResp.arrayBuffer());
+    if (closed || res.writableEnded) return;
+    res.write(firstBuf);
+
+    let offset = reqStart + firstBuf.length;
+    while (offset <= finalEnd && !closed && !res.writableEnded) {
+      const chunkEnd = Math.min(offset + STREAM_CHUNK_BYTES - 1, finalEnd);
+      const chunkResp = await this.fetchUpstream(
+        resolved.streamUrl,
+        `bytes=${offset}-${chunkEnd}`,
+        resolved.userAgent,
+        abortCtrl.signal
+      );
+      if (!chunkResp.ok && chunkResp.status !== 206) {
+        throw new Error(`Upstream chunk error ${chunkResp.status}`);
+      }
+      const chunkBuf = Buffer.from(await chunkResp.arrayBuffer());
+      if (closed || res.writableEnded || chunkBuf.length === 0) break;
+      res.write(chunkBuf);
+      offset += chunkBuf.length;
+    }
+    if (!res.writableEnded) res.end();
   }
 
   private serveArtwork(canonicalId: string, res: http.ServerResponse): void {
@@ -257,7 +380,7 @@ export class LocalAudioProxy {
     let art = this.artworkCache.get(canonicalId);
     if (art === undefined) {
       art = extractLocalArtwork(track.localPath);
-      if (this.artworkCache.size >= 40) {
+      if (this.artworkCache.size >= 15) {
         const oldestKey = this.artworkCache.keys().next().value;
         if (oldestKey) this.artworkCache.delete(oldestKey);
       }
@@ -333,7 +456,8 @@ export class LocalAudioProxy {
 
   private async resolvePlaybackTarget(
     canonicalId: string,
-    forceRefresh: boolean
+    forceRefresh: boolean,
+    via?: 'ytmusic'
   ): Promise<ResolvedTarget> {
     const track = this.store.getTrack(canonicalId);
     if (!track) {
@@ -343,7 +467,8 @@ export class LocalAudioProxy {
     const settings = this.store.getSettings();
     const localMatch = this.store.findMatchingLocalTrack(track);
     const enrichedLocal = localMatch ? this.enrichTrack(localMatch) : undefined;
-    const explicit = track.preferredSource;
+    const explicit =
+      via ?? effectiveTrackPin(track, settings, this.store.isSessionPinned(canonicalId));
     const allowFallback = !explicit && settings.autoSourceSelect;
     const primary = explicit ?? settings.preferredPrimarySource;
 
@@ -362,6 +487,34 @@ export class LocalAudioProxy {
     };
 
     const useYtTarget = async (): Promise<ResolvedTarget> => {
+      const existingSabr = !forceRefresh ? this.sabrBuffers.get(canonicalId) : undefined;
+      if (existingSabr && !existingSabr.error) {
+        this.touchSabrBuffer(canonicalId, existingSabr);
+        return { kind: 'sabr', buffer: existingSabr, availableLocalTrack: enrichedLocal };
+      }
+
+      if (typeof this.ytMusic.openAudioSabrStream === 'function') {
+        const videoId = await this.matcher.resolveVideoId(track);
+        const { audioQuality, preferredAudioCodec } = this.store.getSettings();
+        const sabr = await this.ytMusic
+          .openAudioSabrStream(videoId, audioQuality, preferredAudioCodec)
+          .catch(() => null);
+        if (sabr) {
+          const buffer = this.startProgressiveBuffer(canonicalId, sabr);
+          const codecLabel = sabr.mimeType.includes('mp4') ? 'AAC' : 'Opus';
+          const kbps = Math.max(32, Math.round(sabr.bitrateBps / 1000));
+          this.streamInfoCache.set(canonicalId, {
+            canonicalId,
+            activeSource: 'ytmusic',
+            formatLabel: `${codecLabel} · ${kbps} kbps`,
+            bitrateKbps: kbps,
+            mimeType: sabr.mimeType,
+            availableLocalTrack: enrichedLocal
+          });
+          return { kind: 'sabr', buffer, availableLocalTrack: enrichedLocal };
+        }
+      }
+
       const stream = await this.getOrResolveYtStream(track, forceRefresh);
       const codecLabel = stream.mimeType.includes('mp4') ? 'AAC' : 'Opus';
       const kbps = Math.max(32, Math.round(stream.bitrateBps / 1000));
@@ -379,6 +532,28 @@ export class LocalAudioProxy {
     if (primary === 'local') {
       const localTarget = useLocalTarget();
       if (localTarget) return localTarget;
+      // Eski sürümde kaydedilmiş adresler de aynı kurala tabidir
+      if (isPeerStreamUrl(track.remoteStreamUrl)) {
+        this.streamInfoCache.set(canonicalId, {
+          canonicalId,
+          activeSource: 'remote',
+          formatLabel: track.localFormat ?? 'LAN Akışı',
+          bitrateKbps: track.localBitrateKbps,
+          mimeType: 'audio/mpeg',
+          availableLocalTrack: enrichedLocal
+        });
+        return {
+          kind: 'ytmusic',
+          stream: {
+            videoId: track.ytVideoId ?? track.canonicalId,
+            streamUrl: track.remoteStreamUrl,
+            mimeType: 'audio/mpeg',
+            bitrateBps: (track.localBitrateKbps ?? 320) * 1000,
+            expiresAtMs: Date.now() + 3_600_000
+          },
+          availableLocalTrack: enrichedLocal
+        };
+      }
       if (explicit === 'local' && !settings.autoSourceSelect) {
         throw new Error('Bu şarkı için yerel dosya bulunamadı.');
       }
@@ -419,11 +594,216 @@ export class LocalAudioProxy {
     return stream;
   }
 
-  private fetchUpstream(streamUrl: string, range?: string): Promise<Response> {
+  private touchSabrBuffer(key: string, buf: ProgressiveBuffer): void {
+    this.sabrBuffers.delete(key);
+    this.sabrBuffers.set(key, buf);
+  }
+
+  private startProgressiveBuffer(
+    key: string,
+    sabr: {
+      mimeType: string;
+      bitrateBps: number;
+      contentLength?: number;
+      audioStream: ReadableStream<ArrayBufferView<ArrayBufferLike>>;
+      abort: () => Promise<void>;
+    }
+  ): ProgressiveBuffer {
+    const old = this.sabrBuffers.get(key);
+    if (old) {
+      this.sabrBuffers.delete(key);
+      void old.abort().catch(() => {});
+    }
+    while (this.sabrBuffers.size >= MAX_PROGRESSIVE_BUFFERS) {
+      const oldestKey = this.sabrBuffers.keys().next().value;
+      if (!oldestKey) break;
+      const oldest = this.sabrBuffers.get(oldestKey);
+      this.sabrBuffers.delete(oldestKey);
+      if (oldest) void oldest.abort().catch(() => {});
+    }
+
+    const buf: ProgressiveBuffer = {
+      key,
+      mimeType: sabr.mimeType,
+      bitrateBps: sabr.bitrateBps,
+      expectedTotal: sabr.contentLength && sabr.contentLength > 0 ? sabr.contentLength : undefined,
+      chunks: [],
+      receivedBytes: 0,
+      done: false,
+      error: null,
+      waiters: new Set(),
+      abort: sabr.abort
+    };
+    this.sabrBuffers.set(key, buf);
+
+    const notify = () => {
+      for (const w of buf.waiters) w();
+      buf.waiters.clear();
+    };
+
+    const reader = sabr.audioStream.getReader();
+    void (async () => {
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) {
+            buf.done = true;
+            notify();
+            break;
+          }
+          if (value && value.byteLength > 0) {
+            const nodeBuf = Buffer.from(value.buffer, value.byteOffset, value.byteLength);
+            buf.chunks.push(nodeBuf);
+            buf.receivedBytes += nodeBuf.length;
+            notify();
+          }
+        }
+      } catch (err) {
+        buf.error = err instanceof Error ? err : new Error(String(err));
+        buf.done = true;
+        notify();
+      }
+    })();
+
+    return buf;
+  }
+
+  private waitForBufferProgress(buf: ProgressiveBuffer): Promise<void> {
+    if (buf.done || buf.error) return Promise.resolve();
+    return new Promise((resolve) => {
+      const wake = () => {
+        buf.waiters.delete(wake);
+        resolve();
+      };
+      buf.waiters.add(wake);
+    });
+  }
+
+  private sliceBuffer(buf: ProgressiveBuffer, start: number, maxLen: number): Buffer {
+    let cursor = 0;
+    const parts: Buffer[] = [];
+    let remaining = maxLen;
+    for (const chunk of buf.chunks) {
+      const chunkEnd = cursor + chunk.length;
+      if (chunkEnd > start && remaining > 0) {
+        const localStart = Math.max(0, start - cursor);
+        const take = Math.min(chunk.length - localStart, remaining);
+        parts.push(chunk.subarray(localStart, localStart + take));
+        remaining -= take;
+      }
+      cursor = chunkEnd;
+      if (remaining <= 0) break;
+    }
+    return parts.length === 1 ? parts[0] : Buffer.concat(parts);
+  }
+
+  private async serveProgressiveBuffer(
+    buf: ProgressiveBuffer,
+    req: http.IncomingMessage,
+    res: http.ServerResponse
+  ): Promise<void> {
+    let closed = false;
+    req.on('close', () => {
+      closed = true;
+    });
+
+    const rangeMatch = /^bytes=(\d*)-(\d*)$/i.exec(req.headers.range ?? '');
+    const reqStart = rangeMatch?.[1] ? Number.parseInt(rangeMatch[1], 10) : 0;
+
+    // İlk parça gelir gelmez akışı başlat (tüm şarkının inmesini beklemeden ~100-300 ms içinde çalar)
+    if (!buf.done && reqStart === 0) {
+      while (buf.receivedBytes === 0 && !buf.done && !closed) {
+        await this.waitForBufferProgress(buf);
+      }
+      if (closed) return;
+      if (buf.error && buf.receivedBytes === 0) {
+        res.writeHead(502, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end(buf.error.message);
+        return;
+      }
+
+      if (!buf.done) {
+        res.writeHead(200, {
+          'Content-Type': buf.mimeType,
+          'Accept-Ranges': 'bytes',
+          'Access-Control-Allow-Origin': '*'
+        });
+
+        let offset = 0;
+        while (!closed && !res.writableEnded) {
+          if (buf.receivedBytes > offset) {
+            const avail = buf.receivedBytes - offset;
+            const slice = this.sliceBuffer(buf, offset, avail);
+            if (slice.length > 0) {
+              res.write(slice);
+              offset += slice.length;
+              continue;
+            }
+          }
+          if (buf.done) break;
+          await this.waitForBufferProgress(buf);
+        }
+        if (!res.writableEnded) res.end();
+        return;
+      }
+    }
+
+    // Önbelleğe alınmış veya ileri sarma (Range > 0) istekleri kesin toplam boyutla 206 döner
+    while (!buf.done && !closed) {
+      await this.waitForBufferProgress(buf);
+    }
+    if (closed) return;
+    if (buf.error && buf.receivedBytes === 0) {
+      res.writeHead(502, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end(buf.error.message);
+      return;
+    }
+
+    const total = buf.receivedBytes;
+    const reqEnd = rangeMatch?.[2] ? Number.parseInt(rangeMatch[2], 10) : total - 1;
+    const finalEnd = Math.min(reqEnd >= reqStart ? reqEnd : total - 1, total - 1);
+
+    if (total <= 0 || reqStart >= total || reqStart > finalEnd) {
+      res.writeHead(416, { 'Content-Range': `bytes */${Math.max(0, total)}` });
+      res.end();
+      return;
+    }
+
+    res.writeHead(req.headers.range ? 206 : 200, {
+      ...(req.headers.range ? { 'Content-Range': `bytes ${reqStart}-${finalEnd}/${total}` } : {}),
+      'Content-Length': String(finalEnd - reqStart + 1),
+      'Accept-Ranges': 'bytes',
+      'Content-Type': buf.mimeType,
+      'Access-Control-Allow-Origin': '*'
+    });
+
+    let offset = reqStart;
+    while (offset <= finalEnd && !closed && !res.writableEnded) {
+      if (buf.receivedBytes > offset) {
+        const avail = Math.min(buf.receivedBytes - offset, finalEnd - offset + 1);
+        const slice = this.sliceBuffer(buf, offset, avail);
+        if (slice.length > 0) {
+          res.write(slice);
+          offset += slice.length;
+          continue;
+        }
+      }
+      if (buf.done) break;
+      await this.waitForBufferProgress(buf);
+    }
+    if (!res.writableEnded) res.end();
+  }
+
+  private fetchUpstream(
+    streamUrl: string,
+    range?: string,
+    userAgent = DEFAULT_STREAM_UA,
+    signal?: AbortSignal
+  ): Promise<Response> {
     const headers: Record<string, string> = {
-      'User-Agent': 'com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)'
+      'User-Agent': userAgent
     };
     if (range) headers['Range'] = range;
-    return fetch(streamUrl, { headers });
+    return electronFetch(streamUrl, { headers, signal });
   }
 }

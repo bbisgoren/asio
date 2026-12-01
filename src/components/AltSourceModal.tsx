@@ -5,9 +5,16 @@ import { useAppStore } from '../store/useAppStore';
 import { formatArtists, formatDuration, type Track } from '../types/asio';
 import { YouTubeMusicGlyph } from './PlatformIcons';
 
+const YOUTUBE_HOST_PREFIX_RE = /^(?:www\.|m\.|music\.)?(?:youtube\.com|youtu\.be)(?:\/|$)/i;
+
 function parseYouTubeVideoIdClient(input: string): string | null {
   try {
-    const u = new URL(input.trim());
+    const trimmed = input.trim();
+    const normalized =
+      !/^https?:\/\//i.test(trimmed) && YOUTUBE_HOST_PREFIX_RE.test(trimmed)
+        ? `https://${trimmed}`
+        : trimmed;
+    const u = new URL(normalized);
     const host = u.hostname.toLowerCase();
     if (host === 'youtu.be' || host.endsWith('.youtu.be')) {
       const id = u.pathname.split('/').filter(Boolean)[0];
@@ -17,7 +24,11 @@ function parseYouTubeVideoIdClient(input: string): string | null {
     const v = u.searchParams.get('v')?.trim();
     if (v && /^[A-Za-z0-9_-]{11}$/.test(v)) return v;
     const parts = u.pathname.split('/').filter(Boolean);
-    if ((parts[0] === 'shorts' || parts[0] === 'embed') && parts[1] && /^[A-Za-z0-9_-]{11}$/.test(parts[1])) {
+    if (
+      (parts[0] === 'shorts' || parts[0] === 'embed' || parts[0] === 'live') &&
+      parts[1] &&
+      /^[A-Za-z0-9_-]{11}$/.test(parts[1])
+    ) {
       return parts[1];
     }
     return null;
@@ -35,6 +46,8 @@ export function AltSourceModal() {
   const [query, setQuery] = useState('');
   const [candidates, setCandidates] = useState<Track[]>([]);
   const [loading, setLoading] = useState(false);
+  const [resolvedLinkTrack, setResolvedLinkTrack] = useState<Track | null>(null);
+  const [resolvingLink, setResolvingLink] = useState(false);
 
   const close = () => openAltSourceModal(null);
 
@@ -42,6 +55,8 @@ export function AltSourceModal() {
     if (!track) return;
     const defaultQuery = `${track.artists[0]?.name ?? ''} ${track.title}`.trim();
     setQuery(defaultQuery);
+    setResolvedLinkTrack(null);
+    setResolvingLink(false);
     setLoading(true);
     getAsioBridge()
       .playback.findAlternatives(track)
@@ -49,6 +64,34 @@ export function AltSourceModal() {
       .catch(() => setCandidates([]))
       .finally(() => setLoading(false));
   }, [track]);
+
+  const directVideoId = track ? parseYouTubeVideoIdClient(query) : null;
+
+  useEffect(() => {
+    if (!track || !directVideoId) {
+      setResolvedLinkTrack(null);
+      setResolvingLink(false);
+      return;
+    }
+    let cancelled = false;
+    setResolvingLink(true);
+    getAsioBridge()
+      .search.unified(query.trim(), 'YOUTUBE_MUSIC')
+      .then((res) => {
+        if (!cancelled) {
+          setResolvedLinkTrack(res[0] ?? null);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setResolvedLinkTrack(null);
+      })
+      .finally(() => {
+        if (!cancelled) setResolvingLink(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [track, directVideoId, query]);
 
   useEffect(() => {
     if (!track) return;
@@ -60,8 +103,6 @@ export function AltSourceModal() {
   }, [track]);
 
   if (!track) return null;
-
-  const directVideoId = parseYouTubeVideoIdClient(query);
 
   const handleSearch = async () => {
     const trimmed = query.trim();
@@ -98,7 +139,7 @@ export function AltSourceModal() {
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="asio-modal-enter w-full max-w-lg rounded-2xl bg-asio-popover p-5 shadow-2xl ring-1 ring-white/[0.1]"
+        className="asio-modal-enter max-h-[calc(100dvh-32px)] w-full max-w-lg overflow-y-auto rounded-2xl bg-asio-popover p-5 shadow-2xl ring-1 ring-white/[0.1]"
       >
         <div className="mb-4 flex items-start justify-between gap-3">
           <div className="min-w-0">
@@ -151,11 +192,37 @@ export function AltSourceModal() {
             }}
             className="mb-3 flex w-full items-center justify-between gap-3 rounded-xl bg-asio-accent/15 px-3.5 py-2.5 text-left text-xs font-semibold text-asio-accent ring-1 ring-asio-accent/30 hover:bg-asio-accent/25"
           >
-            <span className="flex items-center gap-2 truncate">
-              <LinkIcon size={15} weight="bold" />
-              Bu YouTube bağlantısını ses kaynağı yap ({directVideoId})
-            </span>
-            <Check size={15} weight="bold" />
+            <div className="flex min-w-0 items-center gap-3">
+              {resolvedLinkTrack?.artworkUrl ? (
+                <img
+                  src={resolvedLinkTrack.artworkUrl}
+                  alt={resolvedLinkTrack.title}
+                  className="h-9 w-9 shrink-0 rounded-md object-cover"
+                />
+              ) : (
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-asio-accent/20">
+                  <LinkIcon size={15} weight="bold" />
+                </div>
+              )}
+              <div className="min-w-0">
+                <div className="truncate font-semibold text-asio-accent">
+                  {resolvedLinkTrack
+                    ? resolvedLinkTrack.title
+                    : resolvingLink
+                      ? `Bağlantı çözümleniyor (${directVideoId})…`
+                      : `Bu YouTube bağlantısını ses kaynağı yap (${directVideoId})`}
+                </div>
+                {resolvedLinkTrack && (
+                  <div className="truncate text-[11px] font-normal tabular-nums text-asio-muted">
+                    {formatArtists(resolvedLinkTrack.artists)}
+                    {resolvedLinkTrack.durationMs > 0
+                      ? ` · ${formatDuration(resolvedLinkTrack.durationMs)}`
+                      : ''}
+                  </div>
+                )}
+              </div>
+            </div>
+            <Check size={15} weight="bold" className="shrink-0" />
           </button>
         )}
 

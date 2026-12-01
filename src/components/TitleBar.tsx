@@ -67,8 +67,8 @@ export function TitleBar({ compact = false }: TitleBarProps) {
               setSearchQuery(e.target.value);
               if (view.type !== 'search') setView({ type: 'search' });
             }}
-            placeholder="Şarkı, sanatçı veya albüm ara"
-            aria-label="Şarkı, sanatçı veya albüm ara"
+            placeholder="Şarkı, sanatçı, albüm ara veya YouTube linki yapıştır"
+            aria-label="Şarkı, sanatçı, albüm ara veya YouTube linki yapıştır"
             className="h-8 w-full rounded-[9px] bg-asio-elevated pl-9 pr-8 text-[13px] text-asio-text placeholder-asio-faint outline-none transition-colors hover:bg-[#1f1f23] focus:ring-2 focus:ring-white/60"
           />
           {searchQuery && (

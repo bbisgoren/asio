@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useMenuKeyboard } from '../hooks/useMenuKeyboard';
 import {
   ArrowsClockwise,
   CaretDown,
@@ -31,6 +32,14 @@ export function LocalFilesPage() {
   const [isDragging, setIsDragging] = useState(false);
   const [busy, setBusy] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const onAddMenuKeyDown = useMenuKeyboard(menuOpen, menuRef);
+  // Dar ekranda menü sağdan taşmasın ve altta kalırsa görünür alana kaydırılsın.
+  const fitAddMenu = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return;
+    const overflow = el.getBoundingClientRect().right - (window.innerWidth - 12);
+    if (overflow > 0) el.style.marginLeft = `${-overflow}px`;
+    el.scrollIntoView({ block: 'nearest' });
+  }, []);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -172,7 +181,9 @@ export function LocalFilesPage() {
 
               {menuOpen && (
                 <div
+                  ref={fitAddMenu}
                   role="menu"
+                  onKeyDown={onAddMenuKeyDown}
                   className="absolute left-0 top-full z-30 mt-2 w-56 rounded-xl bg-asio-popover p-1.5 shadow-2xl ring-1 ring-white/[0.08]"
                 >
                   <button

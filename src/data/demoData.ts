@@ -3,10 +3,15 @@ import {
   DEFAULT_APP_SETTINGS,
   type AppSettings,
   type AppleMusicAuthState,
+  type AsioRemoteDevice,
+  type DeviceControlLocalInfo,
+  type DiscoverFeed,
   type LibrarySnapshot,
   type PlaybackSource,
   type PlaybackStreamInfo,
   type Playlist,
+  type RemoteCommandPayload,
+  type RemotePlaybackState,
   type SearchFilter,
   type SpotifyAuthState,
   type SyncJob,
@@ -279,8 +284,8 @@ function createDemoBridge(): AsioBridge {
     hasDeveloperToken: true
   };
   let ytAuth: YouTubeMusicAuthState = {
-    isConnected: false,
-    accountName: 'YouTube Music'
+    isConnected: true,
+    accountName: 'YouTube Music (Demo)'
   };
 
   const allKnownTracks = (): Track[] => {
@@ -523,6 +528,35 @@ function createDemoBridge(): AsioBridge {
           if (filter === 'YOUTUBE_MUSIC') return Boolean(t.ytVideoId);
           return true;
         });
+      }
+    },
+    discover: {
+      getFeed: async (): Promise<DiscoverFeed> => {
+        await simulateLatency();
+        const all = allKnownTracks();
+        return {
+          sections: [
+            {
+              id: 'demo-sp-discover',
+              title: 'Spotify · Sana Özel Keşif',
+              subtitle: 'Bağlı Spotify hesabına göre',
+              source: 'SPOTIFY' as const,
+              tracks: all.filter((t) => Boolean(t.spotifyId)).slice(0, 6)
+            },
+            {
+              id: 'demo-yt-discover',
+              title: 'YouTube Music · Senkronize Seçki',
+              subtitle: 'Bağlı YouTube Music hesabına göre',
+              source: 'YOUTUBE_MUSIC' as const,
+              tracks: all.filter((t) => Boolean(t.ytVideoId)).slice(0, 6)
+            }
+          ].filter(
+            (s) =>
+              s.tracks.length > 0 &&
+              (s.source === 'SPOTIFY' ? spAuth.isConnected : ytAuth.isConnected)
+          ),
+          updatedAt: Date.now()
+        };
       }
     },
     library: {
@@ -922,6 +956,16 @@ function createDemoBridge(): AsioBridge {
           { id: 'demo-pc', name: 'Demo Bilgisayar', type: 'Computer', isActive: true, volumePercent: 85 }
         ],
         openClient: async () => {}
+      },
+      ytmusic: {
+        play: async () => ({ ok: false }),
+        pause: async () => {},
+        resume: async () => true,
+        seek: async () => {},
+        setVolume: async () => {},
+        setRate: async () => {},
+        getState: async () => null,
+        stop: async () => {}
       }
     },
     settings: {
@@ -931,6 +975,93 @@ function createDemoBridge(): AsioBridge {
         writeStoredBrowserSettings(demoSettings);
         return { ...demoSettings };
       }
+    },
+    system: {
+      getBootstrap: async () => ({
+        settings: { ...demoSettings, demoMode: true },
+        spotifyAuth: { ...spAuth },
+        appleAuth: { ...amAuth },
+        ytMusicAuth: { ...ytAuth },
+        library: structuredClone(snapshot)
+      }),
+      getMemoryUsage: async () => ({
+        asioMb: 0,
+        spotifyEngineMb: 0,
+        spotifyProcessCount: 0,
+        totalMb: 0
+      })
+    },
+    devices: {
+      getInfo: async (): Promise<DeviceControlLocalInfo> => ({
+        deviceId: 'demo-pc-1',
+        deviceName: 'ASIO Masaüstü (Demo)',
+        platform: 'desktop',
+        port: 43825,
+        pin: '482910',
+        addresses: ['192.168.1.42']
+      }),
+      regeneratePin: async (): Promise<DeviceControlLocalInfo> => ({
+        deviceId: 'demo-pc-1',
+        deviceName: 'ASIO Masaüstü (Demo)',
+        platform: 'desktop',
+        port: 43825,
+        pin: String(Math.floor(100_000 + Math.random() * 900_000)),
+        addresses: ['192.168.1.42']
+      }),
+      list: async (): Promise<AsioRemoteDevice[]> => [
+        {
+          deviceId: 'demo-android-1',
+          deviceName: 'Xiaomi 14 · ASIO Android (Demo)',
+          platform: 'android',
+          host: '192.168.1.104',
+          port: 43825,
+          isPaired: true,
+          isOnline: true,
+          lastSeenAt: Date.now(),
+          playbackState: {
+            deviceId: 'demo-android-1',
+            deviceName: 'Xiaomi 14 · ASIO Android (Demo)',
+            platform: 'android',
+            currentTrack: DEMO_TRACKS[0] ?? null,
+            queue: DEMO_TRACKS.slice(0, 4),
+            currentIndex: 0,
+            isPlaying: false,
+            isBuffering: false,
+            currentTimeMs: 32_000,
+            durationMs: DEMO_TRACKS[0]?.durationMs ?? 180_000,
+            volume: 0.8,
+            isMuted: false,
+            isShuffled: false,
+            repeatMode: 'off',
+            activeSource: 'ytmusic',
+            updatedAt: Date.now()
+          }
+        }
+      ],
+      refresh: async () => [],
+      pair: async (host, port, _pin): Promise<AsioRemoteDevice> => ({
+        deviceId: `demo-${host}`,
+        deviceName: `Android (${host})`,
+        platform: 'android',
+        host,
+        port,
+        isPaired: true,
+        isOnline: true,
+        lastSeenAt: Date.now(),
+        playbackState: null
+      }),
+      unpair: async () => [],
+      sendCommand: async (
+        _deviceId: string,
+        _command: RemoteCommandPayload
+      ): Promise<RemotePlaybackState | null> => null,
+      reportState: async () => {},
+      syncLibrary: async () => ({
+        favoriteCount: snapshot.favorites.length,
+        playlistCount: snapshot.playlists.length
+      }),
+      onDevicesUpdated: () => () => {},
+      onIncomingCommand: () => () => {}
     }
   };
 

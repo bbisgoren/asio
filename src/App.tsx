@@ -1,24 +1,56 @@
-import { useEffect, useRef } from 'react';
-import { AltSourceModal } from './components/AltSourceModal';
-import { DevPanel } from './components/DevPanel';
-import { FullscreenPlayer } from './components/FullscreenPlayer';
-import { MobileShell } from './components/MobileShell';
+import { lazy, Suspense, useEffect, useRef } from 'react';
 import { PlayerBar } from './components/PlayerBar';
-import { QueueDrawer } from './components/QueueDrawer';
-import { ShortcutsModal } from './components/ShortcutsModal';
 import { Sidebar } from './components/Sidebar';
 import { TitleBar } from './components/TitleBar';
-import { TrackInfoModal } from './components/TrackInfoModal';
 import { useLayoutMode } from './hooks/useLayoutMode';
-import { AccountsPage } from './pages/AccountsPage';
 import { HomePage } from './pages/HomePage';
-import { LibraryPage } from './pages/LibraryPage';
-import { LocalFilesPage } from './pages/LocalFilesPage';
-import { PlaylistPage } from './pages/PlaylistPage';
-import { SearchPage } from './pages/SearchPage';
-import { ShiftPage } from './pages/ShiftPage';
 import { useAppStore } from './store/useAppStore';
 import type { AppView } from './types/asio';
+
+const SearchPage = lazy(() => import('./pages/SearchPage').then((m) => ({ default: m.SearchPage })));
+const PlaylistPage = lazy(() => import('./pages/PlaylistPage').then((m) => ({ default: m.PlaylistPage })));
+const LocalFilesPage = lazy(() =>
+  import('./pages/LocalFilesPage').then((m) => ({ default: m.LocalFilesPage }))
+);
+const AccountsPage = lazy(() => import('./pages/AccountsPage').then((m) => ({ default: m.AccountsPage })));
+const LibraryPage = lazy(() => import('./pages/LibraryPage').then((m) => ({ default: m.LibraryPage })));
+
+const FullscreenPlayer = lazy(() =>
+  import('./components/FullscreenPlayer').then((m) => ({ default: m.FullscreenPlayer }))
+);
+const MobileShell = lazy(() =>
+  import('./components/MobileShell').then((m) => ({ default: m.MobileShell }))
+);
+const QueueDrawer = lazy(() =>
+  import('./components/QueueDrawer').then((m) => ({ default: m.QueueDrawer }))
+);
+const AltSourceModal = lazy(() =>
+  import('./components/AltSourceModal').then((m) => ({ default: m.AltSourceModal }))
+);
+const TrackInfoModal = lazy(() =>
+  import('./components/TrackInfoModal').then((m) => ({ default: m.TrackInfoModal }))
+);
+const ShortcutsModal = lazy(() =>
+  import('./components/ShortcutsModal').then((m) => ({ default: m.ShortcutsModal }))
+);
+const SpotifyFallbackModal = lazy(() =>
+  import('./components/SpotifyFallbackModal').then((m) => ({ default: m.SpotifyFallbackModal }))
+);
+const DevPanel = lazy(() => import('./components/DevPanel').then((m) => ({ default: m.DevPanel })));
+
+const SPACE_TARGETS = [
+  'button',
+  'a',
+  'summary',
+  '[role="button"]',
+  '[role="switch"]',
+  '[role="radio"]',
+  '[role="checkbox"]',
+  '[role="tab"]',
+  '[role="menuitem"]',
+  '[role="option"]',
+  '[role="slider"]'
+].join(', ');
 
 function CurrentPage({ view }: { view: AppView }) {
   switch (view.type) {
@@ -32,10 +64,8 @@ function CurrentPage({ view }: { view: AppView }) {
       return <LocalFilesPage />;
     case 'playlist':
       return <PlaylistPage mode="playlist" playlistId={view.playlistId} />;
-    case 'shift':
-      return <ShiftPage />;
     case 'accounts':
-      return <AccountsPage />;
+      return <AccountsPage initialTab={view.tab} />;
     case 'library':
       return <LibraryPage />;
   }
@@ -45,6 +75,12 @@ export function App() {
   const init = useAppStore((s) => s.init);
   const view = useAppStore((s) => s.view);
   const isFullscreenOpen = useAppStore((s) => s.isFullscreenOpen);
+  const isQueueOpen = useAppStore((s) => s.isQueueOpen);
+  const altSourceTrack = useAppStore((s) => s.altSourceTrack);
+  const infoTrack = useAppStore((s) => s.infoTrack);
+  const isShortcutsOpen = useAppStore((s) => s.isShortcutsOpen);
+  const spotifyFallbackPrompt = useAppStore((s) => s.spotifyFallbackPrompt);
+  const developerMode = useAppStore((s) => s.settings.developerMode);
   const togglePlayPause = useAppStore((s) => s.togglePlayPause);
   const skipNext = useAppStore((s) => s.skipNext);
   const skipPrevious = useAppStore((s) => s.skipPrevious);
@@ -68,7 +104,11 @@ export function App() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
-      const isInput = target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA' || target?.isContentEditable;
+      const isInput =
+        target?.tagName === 'INPUT' ||
+        target?.tagName === 'TEXTAREA' ||
+        target?.tagName === 'SELECT' ||
+        target?.isContentEditable;
 
       // Ctrl+Shift+G → Geliştirici seçenekleri, Ctrl+Shift+D → Demo (geliştirici modunda)
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey) {
@@ -85,7 +125,8 @@ export function App() {
         }
       }
 
-      if (e.code === 'Space' && !isInput) {
+      // Odaktaki etkileşimli öğede Space, öğenin kendi işlevine kalır.
+      if (e.code === 'Space' && !isInput && !target?.closest?.(SPACE_TARGETS)) {
         e.preventDefault();
         togglePlayPause();
         return;
@@ -133,18 +174,27 @@ export function App() {
     </div>
   );
 
+  const overlays = (
+    <Suspense fallback={null}>
+      {altSourceTrack && <AltSourceModal />}
+      {infoTrack && <TrackInfoModal />}
+      {isShortcutsOpen && <ShortcutsModal />}
+      {spotifyFallbackPrompt && <SpotifyFallbackModal />}
+      {developerMode && <DevPanel />}
+    </Suspense>
+  );
+
   if (layout === 'mobile') {
     return (
       <>
-        <MobileShell>
-          <div key={viewKey} className="asio-page-enter min-h-full">
-            <CurrentPage view={view} />
-          </div>
-        </MobileShell>
-        <AltSourceModal />
-        <TrackInfoModal />
-        <ShortcutsModal />
-        <DevPanel />
+        <Suspense fallback={null}>
+          <MobileShell>
+            <div key={viewKey} className="asio-page-enter min-h-full">
+              <CurrentPage view={view} />
+            </div>
+          </MobileShell>
+        </Suspense>
+        {overlays}
         {toast}
       </>
     );
@@ -158,17 +208,25 @@ export function App() {
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
         {isFullscreenOpen ? (
-          <FullscreenPlayer />
+          <Suspense fallback={null}>
+            <FullscreenPlayer />
+          </Suspense>
         ) : (
           <>
             <Sidebar compact={compact} />
             <div className={`relative flex min-w-0 flex-1 ${compact ? 'mr-3' : 'mr-3 gap-2.5'}`}>
               <main ref={mainRef} className="min-w-0 flex-1 overflow-y-auto rounded-[14px] bg-asio-surface">
                 <div key={viewKey} className="asio-page-enter min-h-full">
-                  <CurrentPage view={view} />
+                  <Suspense fallback={null}>
+                    <CurrentPage view={view} />
+                  </Suspense>
                 </div>
               </main>
-              <QueueDrawer overlay={compact} />
+              {isQueueOpen && (
+                <Suspense fallback={null}>
+                  <QueueDrawer overlay={compact} />
+                </Suspense>
+              )}
             </div>
           </>
         )}
@@ -176,10 +234,7 @@ export function App() {
 
       <PlayerBar compact={compact} />
       <div className="h-3 shrink-0" />
-      <AltSourceModal />
-      <TrackInfoModal />
-      <ShortcutsModal />
-      <DevPanel />
+      {overlays}
       {toast}
     </div>
   );

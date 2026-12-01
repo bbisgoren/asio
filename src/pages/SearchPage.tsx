@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
+import { ArrowsClockwise, MusicNote, Play } from '@phosphor-icons/react';
 import { SpotifyGlyph, YouTubeMusicGlyph } from '../components/PlatformIcons';
 import { TrackList } from '../components/TrackList';
 import { getAsioBridge } from '../data/demoData';
+import { thumbUrl } from '../lib/artwork';
 import { useAppStore } from '../store/useAppStore';
-import type { SearchFilter, Track } from '../types/asio';
+import { formatArtists, type SearchFilter, type Track } from '../types/asio';
 
 const QUICK_SUGGESTIONS = [
   'Türkçe Alternatif',
@@ -17,14 +19,23 @@ const QUICK_SUGGESTIONS = [
 export function SearchPage() {
   const query = useAppStore((s) => s.searchQuery);
   const setSearchQuery = useAppStore((s) => s.setSearchQuery);
-  const advancedMode = useAppStore((s) => s.settings.advancedMode);
-  const showTechnical = useAppStore((s) => s.settings.showQualityBadge);
-  const showSourceFilter = advancedMode && showTechnical;
+  const demoMode = useAppStore((s) => s.settings.demoMode);
+  const spotifyConnected = useAppStore((s) => s.spotifyAuth.isConnected);
+  const ytConnected = useAppStore((s) => s.ytMusicAuth.isConnected);
+  const discoverFeed = useAppStore((s) => s.discoverFeed);
+  const isLoadingDiscover = useAppStore((s) => s.isLoadingDiscover);
+  const refreshDiscover = useAppStore((s) => s.refreshDiscover);
+  const playQueue = useAppStore((s) => s.playQueue);
+  const setView = useAppStore((s) => s.setView);
   const logDev = useAppStore((s) => s.logDev);
   const [filter, setFilter] = useState<SearchFilter>('ALL');
   const [results, setResults] = useState<Track[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    void refreshDiscover(false);
+  }, [spotifyConnected, ytConnected, demoMode, refreshDiscover]);
 
   useEffect(() => {
     const trimmed = query.trim();
@@ -59,18 +70,32 @@ export function SearchPage() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [query, filter, logDev]);
-
-  // Kaynak filtresi yalnızca Gelişmiş mod + "Teknik bilgileri göster" açıkken kullanılabilir.
-  useEffect(() => {
-    if (!showSourceFilter) setFilter('ALL');
-  }, [showSourceFilter]);
+  }, [query, filter, spotifyConnected, demoMode, logDev]);
 
   const filters: Array<{ id: SearchFilter; label: string }> = [
     { id: 'ALL', label: 'Tümü' },
     { id: 'SPOTIFY', label: 'Spotify' },
     { id: 'YOUTUBE_MUSIC', label: 'YouTube Music' }
   ];
+
+  const discoverSections = (discoverFeed?.sections ?? []).filter(
+    (section) => filter === 'ALL' || section.source === filter
+  );
+  const hasConnectedDiscoverSource = demoMode || spotifyConnected || ytConnected;
+  const needsSpotifyConnection = filter === 'SPOTIFY' && !spotifyConnected && !demoMode;
+
+  const connectPrompt = (message: string) => (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-asio-elevated px-4 py-3 text-[13px] text-asio-muted ring-1 ring-white/[0.06]">
+      <span>{message}</span>
+      <button
+        type="button"
+        onClick={() => setView({ type: 'accounts' })}
+        className="font-medium text-asio-text underline underline-offset-2 hover:text-white"
+      >
+        Bağlantılara git
+      </button>
+    </div>
+  );
 
   return (
     <div className="min-h-full w-full pb-10">
@@ -80,40 +105,67 @@ export function SearchPage() {
           type="search"
           value={query}
           onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Şarkı, sanatçı veya albüm ara"
-          aria-label="Şarkı, sanatçı veya albüm ara"
+          placeholder="Şarkı, sanatçı, albüm ara veya YouTube linki yapıştır"
+          aria-label="Şarkı, sanatçı, albüm ara veya YouTube linki yapıştır"
           className="h-10 w-full rounded-xl bg-asio-elevated px-4 text-sm text-asio-text placeholder-asio-faint outline-none focus:ring-2 focus:ring-white/50"
         />
       </div>
 
-      {showSourceFilter && (
-      <div className="frosted-bar sticky top-0 z-20 flex items-center gap-2.5 px-6 py-3.5">
+      {!query.trim() && (
+        <div className="flex flex-wrap items-start justify-between gap-3 px-4 pt-5 sm:px-9">
+          <div>
+            <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-asio-text">Keşfet</h1>
+            <p className="mt-1 text-sm text-asio-muted">
+              Bağlı hesaplarına göre otomatik yenilenen öneriler veya hızlı arama.
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={isLoadingDiscover}
+            onClick={() => void refreshDiscover(true)}
+            className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-white/[0.08] px-3 text-[12.5px] font-medium text-asio-text transition-colors hover:bg-white/[0.14] disabled:opacity-40"
+          >
+            <ArrowsClockwise size={14} className={isLoadingDiscover ? 'animate-spin' : ''} />
+            {isLoadingDiscover ? 'Yenileniyor…' : 'Yenile'}
+          </button>
+        </div>
+      )}
+
+      <div
+        role="group"
+        aria-label="Arama kaynağı"
+        className="frosted-bar sticky top-0 z-20 flex items-center gap-2.5 overflow-x-auto px-4 py-3.5 sm:px-9"
+      >
         {filters.map((f) => {
           const active = filter === f.id;
           return (
             <button
               key={f.id}
               type="button"
+              aria-pressed={active}
               onClick={() => setFilter(f.id)}
-              className={`flex h-8 items-center gap-1.5 rounded-lg px-3.5 text-[13px] font-medium transition-colors ${
+              className={`flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3.5 text-[13px] font-medium transition-colors ${
                 active
                   ? 'bg-white text-black'
                   : 'bg-white/[0.08] text-white/90 hover:bg-white/[0.15]'
               }`}
             >
-              {f.id === 'SPOTIFY' && <SpotifyGlyph size={14} className={active ? 'text-black' : 'text-[#1ed760]'} />}
+              {f.id === 'SPOTIFY' && (
+                <SpotifyGlyph decorative size={14} className={active ? 'text-black' : 'text-[#1ed760]'} />
+              )}
               {f.id === 'YOUTUBE_MUSIC' && (
-                <YouTubeMusicGlyph size={14} className={active ? 'text-black' : 'text-[#ff0033]'} />
+                <YouTubeMusicGlyph decorative size={14} className={active ? 'text-black' : 'text-[#ff0033]'} />
               )}
               <span>{f.label}</span>
             </button>
           );
         })}
       </div>
-      )}
 
-      <div className="px-4 pt-5 sm:px-9">
-        {isLoading ? (
+      <div className="px-4 pt-2 sm:px-9">
+        {query.trim() && needsSpotifyConnection ? (
+          connectPrompt('Spotify’da arama yapmak için önce Spotify hesabını bağla.')
+        ) : isLoading ? (
           <div className="space-y-2 pt-2">
             {[0, 1, 2, 3, 4].map((i) => (
               <div key={i} className="flex h-14 items-center gap-4 px-3">
@@ -134,21 +186,15 @@ export function SearchPage() {
             <h1 className="mb-3 text-[20px] font-bold tracking-[-0.02em] text-white">
               Şarkılar
             </h1>
-            <TrackList tracks={results} stickyTopClass={showSourceFilter ? 'top-[60px]' : 'top-0'} />
+            <TrackList tracks={results} stickyTopClass="top-[60px]" />
           </>
         ) : query.trim() ? (
           <div className="py-16 text-sm text-[#a7a7a7]">
             &ldquo;{query}&rdquo; için sonuç bulunamadı.
           </div>
         ) : (
-          <div className="py-12">
-            <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-asio-text">
-              Ne dinlemek istersin?
-            </h1>
-            <p className="mt-1.5 text-sm text-asio-muted">
-              Bir şarkı, sanatçı veya albüm adı yaz ya da hızlıca keşfet.
-            </p>
-            <div className="mt-5 flex flex-wrap gap-2">
+          <div className="space-y-7 pb-6 pt-3">
+            <div className="flex flex-wrap gap-2">
               {QUICK_SUGGESTIONS.map((term) => (
                 <button
                   key={term}
@@ -160,6 +206,81 @@ export function SearchPage() {
                 </button>
               ))}
             </div>
+
+            {needsSpotifyConnection ? (
+              connectPrompt('Spotify önerilerini görmek için önce Spotify hesabını bağla.')
+            ) : isLoadingDiscover && discoverSections.length === 0 ? (
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(145px,1fr))] gap-[18px]">
+                {[0, 1, 2, 3, 4].map((i) => (
+                  <div key={i} className="space-y-2">
+                    <div className="asio-skeleton aspect-square w-full rounded-[10px]" />
+                    <div className="asio-skeleton h-3.5 w-3/4 rounded" />
+                    <div className="asio-skeleton h-3 w-1/2 rounded" />
+                  </div>
+                ))}
+              </div>
+            ) : discoverSections.length > 0 ? (
+              discoverSections.map((section) => (
+                <section key={section.id} className="space-y-3">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      {section.source === 'SPOTIFY' ? (
+                        <SpotifyGlyph size={15} className="text-[#1ed760]" />
+                      ) : (
+                        <YouTubeMusicGlyph size={15} className="text-[#ff0033]" />
+                      )}
+                      <h2 className="text-[17px] font-semibold tracking-[-0.02em] text-asio-text">
+                        {section.title}
+                      </h2>
+                    </div>
+                    {section.subtitle && (
+                      <span className="truncate text-xs text-asio-faint">{section.subtitle}</span>
+                    )}
+                  </div>
+                  <div className="-mr-4 flex gap-3 overflow-x-auto pb-2 sm:mr-0 sm:grid sm:grid-cols-[repeat(auto-fill,minmax(145px,1fr))] sm:gap-[18px] sm:overflow-visible">
+                    {section.tracks.map((track, idx) => (
+                      <button
+                        key={track.canonicalId}
+                        type="button"
+                        onClick={() => void playQueue(section.tracks, idx)}
+                        className="group w-32 shrink-0 text-left sm:w-auto"
+                      >
+                        <div className="relative aspect-square w-full overflow-hidden rounded-[10px] bg-asio-elevated">
+                          {track.artworkUrl ? (
+                            <img
+                              src={thumbUrl(track.artworkUrl, 300)}
+                              loading="lazy"
+                              decoding="async"
+                              alt=""
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <div className="flex h-full w-full items-center justify-center text-asio-faint">
+                              <MusicNote size={28} />
+                            </div>
+                          )}
+                          <div className="absolute bottom-2 right-2 flex h-10 w-10 translate-y-1 items-center justify-center rounded-full bg-asio-accent text-asio-accent-ink opacity-0 shadow-lg transition-all group-hover:translate-y-0 group-hover:opacity-100">
+                            <Play size={16} weight="fill" />
+                          </div>
+                        </div>
+                        <div className="mt-2 truncate text-[13.5px] font-medium text-asio-text">
+                          {track.title}
+                        </div>
+                        <div className="truncate text-[12.5px] text-asio-faint">
+                          {formatArtists(track.artists)}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              ))
+            ) : !hasConnectedDiscoverSource ? (
+              connectPrompt(
+                'Spotify veya YouTube Music bağladığında kişisel keşif listelerin burada otomatik güncellenir.'
+              )
+            ) : filter !== 'ALL' ? (
+              <div className="text-[13px] text-asio-muted">Bu kaynak için şu an öneri yok.</div>
+            ) : null}
           </div>
         )}
       </div>

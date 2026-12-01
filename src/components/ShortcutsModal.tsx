@@ -37,7 +37,7 @@ export function ShortcutsModal() {
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="asio-modal-enter w-full max-w-md rounded-2xl bg-asio-popover p-5 shadow-2xl ring-1 ring-white/[0.1]"
+        className="asio-modal-enter max-h-[calc(100dvh-32px)] w-full max-w-md overflow-y-auto rounded-2xl bg-asio-popover p-5 shadow-2xl ring-1 ring-white/[0.1]"
       >
         <div className="mb-4 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">

@@ -3,8 +3,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type {
   AppSettings,
+  DiscoverFeed,
+  DiscoverSection,
   PlaybackSource,
   Playlist,
+  RemoteCommandPayload,
+  RemotePlaybackState,
   SearchFilter,
   ShiftDestination,
   ShiftExecuteRequest,
@@ -12,13 +16,17 @@ import type {
 } from './types';
 import { AppleMusicService } from './services/appleMusic';
 import { LocalAudioProxy } from './services/audioProxy';
+import { DeviceControlService } from './services/deviceControl';
 import { scanAudioFile, scanAudioFolder, SUPPORTED_AUDIO_EXTENSIONS } from './services/localMusic';
 import { deduplicateTracks, MetadataMatchingEngine } from './services/matcher';
 import { ShiftEngine } from './services/shiftEngine';
 import { SpotifyService } from './services/spotify';
+import type { SpotifyEngineMemory } from './services/spotifyWebEngine';
 import { LocalDataStore } from './services/store';
 import { SyncEngine } from './services/syncEngine';
+import { parseYouTubePlaylistUrl, parseYouTubeVideoUrl } from './services/urlParsers';
 import { YouTubeMusicService } from './services/ytmusic';
+import { YouTubeMusicWebEngine } from './services/ytMusicWebEngine';
 
 let mainWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
@@ -26,12 +34,37 @@ let store: LocalDataStore;
 let spotify: SpotifyService;
 let appleMusic: AppleMusicService;
 let ytMusic: YouTubeMusicService;
+let ytMusicWeb: YouTubeMusicWebEngine;
 let matcher: MetadataMatchingEngine;
 let audioProxy: LocalAudioProxy;
 let syncEngine: SyncEngine;
 let shiftEngine: ShiftEngine;
+let deviceControl: DeviceControlService;
 const folderWatchers = new Map<string, fs.FSWatcher>();
 const folderWatchTimers = new Map<string, ReturnType<typeof setTimeout>>();
+let discoverCache: DiscoverFeed | null = null;
+/** Tüm oynatıcılar için ortak, monoton istek sayacı: son istek kazanır. */
+let playbackGeneration = 0;
+
+/** Yeni oynatma/durdurma isteği başlatır; dönen işlev isteğin eskiyip eskimediğini söyler. */
+function beginPlaybackRequest(): () => boolean {
+  const generation = ++playbackGeneration;
+  return () => generation !== playbackGeneration;
+}
+const DISCOVER_CACHE_TTL_MS = 15 * 60_000;
+const appStartedAt = Date.now();
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+
+if (!gotSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    if (!mainWindow.isVisible()) mainWindow.show();
+    mainWindow.focus();
+  });
+}
 
 function closeAllFolderWatchers(): void {
   for (const t of folderWatchTimers.values()) clearTimeout(t);
@@ -89,12 +122,19 @@ function refreshFolderWatchers(): void {
 }
 
 function resolveAppIcon(): string | undefined {
-  const candidates = [
-    path.join(__dirname, '..', 'build', 'icon.ico'),
-    path.join(__dirname, '..', 'build', 'icon.png'),
-    path.join(process.resourcesPath ?? '', 'icon.ico'),
-    path.join(process.resourcesPath ?? '', 'icon.png')
-  ];
+  const candidates = app.isPackaged
+    ? [
+        path.join(process.resourcesPath ?? '', 'icon.ico'),
+        path.join(process.resourcesPath ?? '', 'icon.png'),
+        path.join(__dirname, '..', 'build', 'icon.ico'),
+        path.join(__dirname, '..', 'build', 'icon.png')
+      ]
+    : [
+        path.join(__dirname, '..', 'build', 'icon.ico'),
+        path.join(__dirname, '..', 'build', 'icon.png'),
+        path.join(process.resourcesPath ?? '', 'icon.ico'),
+        path.join(process.resourcesPath ?? '', 'icon.png')
+      ];
   return candidates.find((p) => fs.existsSync(p));
 }
 
@@ -151,6 +191,7 @@ function createWindow(): void {
     // Pencere 720px altına indiğinde arayüz mobil düzene geçer.
     minWidth: 360,
     minHeight: 560,
+    show: false,
     backgroundColor: '#09090b',
     frame: false,
     titleBarStyle: 'hidden',
@@ -163,6 +204,22 @@ function createWindow(): void {
     }
   });
 
+  let shown = false;
+  const showWindowOnce = () => {
+    if (shown || !mainWindow || mainWindow.isDestroyed()) return;
+    shown = true;
+    mainWindow.show();
+  };
+  mainWindow.once('ready-to-show', showWindowOnce);
+  setTimeout(showWindowOnce, 1500);
+
+  // YouTube kurulum adımlarındaki bağlantılar kullanıcının kendi tarayıcısında açılır
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (!url.startsWith('https://console.cloud.google.com/')) return { action: 'allow' };
+    void shell.openExternal(url);
+    return { action: 'deny' };
+  });
+
   const devUrl = process.env.VITE_DEV_SERVER_URL ?? (!app.isPackaged ? 'http://localhost:5173' : '');
   if (devUrl && !app.isPackaged) {
     void mainWindow.loadURL(devUrl).catch(() => {
@@ -173,7 +230,8 @@ function createWindow(): void {
   }
 
   mainWindow.on('focus', () => {
-    syncEngine?.triggerSmartSyncIfStale(120_000);
+    if (Date.now() - appStartedAt < 4000) return;
+    syncEngine?.triggerSmartSyncIfStale(30_000);
   });
 
   mainWindow.on('closed', () => {
@@ -201,10 +259,19 @@ function registerIpcHandlers(): void {
   ipcMain.handle('auth:spotify:setClientId', (_e, clientId: string) =>
     spotify.setClientId(String(clientId ?? ''))
   );
-  ipcMain.handle('auth:spotify:connect', (_e, clientId?: string) => spotify.connectWithPkce(clientId));
-  ipcMain.handle('auth:spotify:connectWeb', () => spotify.connectWithWebLogin());
+  ipcMain.handle('auth:spotify:connect', (_e, clientId?: string) => {
+    discoverCache = null;
+    return spotify.connectWithPkce(clientId);
+  });
+  ipcMain.handle('auth:spotify:connectWeb', async () => {
+    discoverCache = null;
+    return spotify.connectWithWebLogin();
+  });
   ipcMain.handle('auth:spotify:refreshProfile', () => spotify.refreshProfile());
-  ipcMain.handle('auth:spotify:disconnect', () => spotify.disconnect());
+  ipcMain.handle('auth:spotify:disconnect', () => {
+    discoverCache = null;
+    return spotify.disconnect();
+  });
 
   ipcMain.handle('auth:apple:state', () => appleMusic.getAuthState());
   ipcMain.handle(
@@ -218,8 +285,17 @@ function registerIpcHandlers(): void {
   ipcMain.handle('auth:apple:disconnect', () => appleMusic.disconnect());
 
   ipcMain.handle('auth:ytmusic:state', () => ytMusic.getAuthState());
-  ipcMain.handle('auth:ytmusic:connectWeb', () => ytMusic.connectWithWebLogin());
-  ipcMain.handle('auth:ytmusic:disconnect', () => ytMusic.disconnect());
+  ipcMain.handle('auth:ytmusic:connectWeb', async (_e, clientId?: string, clientSecret?: string) => {
+    discoverCache = null;
+    return ytMusic.connectWithGoogle(
+      typeof clientId === 'string' ? clientId : undefined,
+      typeof clientSecret === 'string' ? clientSecret : undefined
+    );
+  });
+  ipcMain.handle('auth:ytmusic:disconnect', async () => {
+    discoverCache = null;
+    return ytMusic.disconnect();
+  });
 
   // SongShift-style Transfer (Shift)
   ipcMain.handle('shift:previewUrl', (_e, url: string) =>
@@ -244,8 +320,30 @@ function registerIpcHandlers(): void {
     const trimmed = String(query ?? '').trim().slice(0, 200);
     if (!trimmed) return [];
 
+    if (filter !== 'SPOTIFY') {
+      const directYtVideoId = parseYouTubeVideoUrl(trimmed);
+      if (directYtVideoId) {
+        const directTrack = await ytMusic.fetchTrackByVideoId(directYtVideoId);
+        if (directTrack) {
+          store.upsertTracks([directTrack]);
+          return [audioProxy.enrichTrack(directTrack)];
+        }
+      } else {
+        const directYtPlaylist = parseYouTubePlaylistUrl(trimmed);
+        if (directYtPlaylist) {
+          const preview = await ytMusic.fetchPublicPlaylistByUrl(trimmed).catch(() => null);
+          if (preview && preview.tracks.length > 0) {
+            store.upsertTracks(preview.tracks);
+            return preview.tracks.map((t) => audioProxy.enrichTrack(t));
+          }
+        }
+      }
+    }
+
     let tracks: Track[] = [];
     if (filter === 'SPOTIFY') {
+      // Bağlantı yönlendirmesini arayüz gösterir
+      if (!spotify.getAuthState().isConnected) return [];
       tracks = await spotify.searchTracks(trimmed);
     } else if (filter === 'YOUTUBE_MUSIC') {
       tracks = await ytMusic.searchSongs(trimmed);
@@ -277,12 +375,50 @@ function registerIpcHandlers(): void {
     return tracks.map((t) => audioProxy.enrichTrack(t));
   });
 
+  // Discovery Feed (Connected Spotify & YouTube Music)
+  ipcMain.handle('discover:feed', async (_e, forceRefresh = false): Promise<DiscoverFeed> => {
+    if (
+      !forceRefresh &&
+      discoverCache &&
+      Date.now() - discoverCache.updatedAt < DISCOVER_CACHE_TTL_MS
+    ) {
+      return discoverCache;
+    }
+
+    const spConnected = spotify.getAuthState().isConnected;
+    const ytConnected = ytMusic.getAuthState().isConnected;
+    const [spRes, ytRes] = await Promise.allSettled([
+      spConnected ? spotify.fetchDiscoverFeed() : Promise.resolve([]),
+      ytConnected ? ytMusic.fetchDiscoverFeed() : Promise.resolve([])
+    ]);
+
+    const rawSections: DiscoverSection[] = [
+      ...(spRes.status === 'fulfilled' ? spRes.value : []),
+      ...(ytRes.status === 'fulfilled' ? ytRes.value : [])
+    ];
+    const allTracks = rawSections.flatMap((s) => s.tracks);
+    if (allTracks.length > 0) {
+      store.upsertTracks(allTracks);
+    }
+
+    const sections = rawSections.map((section) => ({
+      ...section,
+      tracks: section.tracks.map((t) => audioProxy.enrichTrack(t))
+    }));
+    discoverCache = { sections, updatedAt: Date.now() };
+    return discoverCache;
+  });
+
   // Library & 2-Way Sync (Spotify + Apple Music)
   ipcMain.handle('library:snapshot', () => getSnapshot());
-  ipcMain.handle('library:syncSpotify', () => spotify.syncUserPlaylists());
-  ipcMain.handle('library:syncAll', async () =>
-    audioProxy.enrichSnapshot(await syncEngine.syncAllConnected())
-  );
+  ipcMain.handle('library:syncSpotify', () => {
+    discoverCache = null;
+    return spotify.syncUserPlaylists();
+  });
+  ipcMain.handle('library:syncAll', async () => {
+    discoverCache = null;
+    return audioProxy.enrichSnapshot(await syncEngine.syncAllConnected());
+  });
   ipcMain.handle('library:retrySync', async () =>
     audioProxy.enrichSnapshot(await syncEngine.retryFailedJobs())
   );
@@ -290,7 +426,10 @@ function registerIpcHandlers(): void {
     audioProxy.enrichSnapshot(syncEngine.setAutoSyncInterval(Number(minutes)))
   );
   ipcMain.handle('library:mergePlaylists', (_e, title: string, sourcePlaylistIds: string[]) => {
-    store.mergePlaylistsIntoUnified(String(title ?? ''), sourcePlaylistIds);
+    const merged = store.mergePlaylistsIntoUnified(String(title ?? ''), sourcePlaylistIds);
+    if (store.getSettings().crossPlatformSync && syncEngine.getWritableTargets().length > 0) {
+      void syncEngine.pushLocalPlaylistToConnected(merged.id).catch(() => {});
+    }
     return getSnapshot();
   });
 
@@ -310,7 +449,8 @@ function registerIpcHandlers(): void {
   });
 
   ipcMain.handle('library:createPlaylist', (_e, title: string, description?: string) => {
-    store.createLocalPlaylist(String(title ?? ''), description);
+    const created = store.createLocalPlaylist(String(title ?? ''), description);
+    void syncEngine.syncCreatePlaylist(created).catch(() => {});
     return getSnapshot();
   });
 
@@ -327,16 +467,27 @@ function registerIpcHandlers(): void {
       lastSyncedAt: Date.now()
     };
     store.upsertPlaylists([created]);
+    if (store.getSettings().crossPlatformSync && syncEngine.getWritableTargets().length > 0) {
+      void syncEngine.pushLocalPlaylistToConnected(created.id).catch(() => {});
+    }
     return { playlist: created, snapshot: getSnapshot() };
   });
 
   ipcMain.handle('library:renamePlaylist', (_e, playlistId: string, title: string) => {
-    store.renamePlaylist(String(playlistId ?? ''), String(title ?? ''));
+    const updated = store.renamePlaylist(String(playlistId ?? ''), String(title ?? ''));
+    if (updated) {
+      void syncEngine.syncRenamePlaylist(updated, String(title ?? '')).catch(() => {});
+    }
     return getSnapshot();
   });
 
   ipcMain.handle('library:deletePlaylist', (_e, playlistId: string) => {
-    store.deletePlaylist(String(playlistId ?? ''));
+    const id = String(playlistId ?? '');
+    const existing = store.getPlaylist(id);
+    store.deletePlaylist(id);
+    if (existing) {
+      void syncEngine.syncDeletePlaylist(existing).catch(() => {});
+    }
     return getSnapshot();
   });
 
@@ -449,9 +600,13 @@ function registerIpcHandlers(): void {
   });
 
   // Playback & Resolver
-  ipcMain.handle('playback:prepareTrackUrl', async (_e, track: Track) => {
+  ipcMain.handle('playback:prepareTrackUrl', async (_e, track: Track, via?: 'ytmusic') => {
+    // YouTube Music / Bilgisayarım oynatılırken diğer gömülü motorlar bellekte kalmaz
+    beginPlaybackRequest();
+    spotify.releaseEmbeddedEngine();
+    ytMusicWeb.stop();
     store.upsertTracks([track]);
-    return audioProxy.getStreamUrl(track.canonicalId);
+    return audioProxy.getStreamUrl(track.canonicalId, via);
   });
 
   ipcMain.handle('playback:getStreamInfo', (_e, track: Track) => {
@@ -497,6 +652,7 @@ function registerIpcHandlers(): void {
     };
     store.upsertTracks([merged]);
     store.addLocalFiles([merged]);
+    store.markSessionPin(track.canonicalId);
     audioProxy.invalidate(track.canonicalId);
     return { track: audioProxy.enrichTrack(merged), snapshot: getSnapshot() };
   });
@@ -517,8 +673,26 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle(
     'playback:spotify:play',
-    (_e, track: Track, positionMs?: number, deviceId?: string, volumePercent?: number) =>
-      spotify.playTrackForAsio(track, positionMs, deviceId, volumePercent)
+    async (
+      _e,
+      track: Track,
+      positionMs?: number,
+      deviceId?: string,
+      volumePercent?: number,
+      useDesktopApp?: boolean
+    ) => {
+      const isStale = beginPlaybackRequest();
+      ytMusicWeb.stop();
+      // Servis, daha yeni bir istek geldiğinde kendi playSeq'i ile motoru başlatmaz
+      const result = await spotify.playTrackForAsio(
+        track,
+        positionMs,
+        deviceId,
+        volumePercent,
+        useDesktopApp
+      );
+      return isStale() ? { ok: false, errorCode: 'SUPERSEDED' } : result;
+    }
   );
   ipcMain.handle('playback:spotify:pause', () => spotify.pausePlayback());
   ipcMain.handle('playback:spotify:resume', (_e, deviceId?: string) =>
@@ -534,11 +708,76 @@ function registerIpcHandlers(): void {
   ipcMain.handle('playback:spotify:devices', () => spotify.getDevices());
   ipcMain.handle('playback:spotify:openClient', () => spotify.openSpotifyClient());
 
-  // Settings
+  ipcMain.handle(
+    'playback:ytmusic:play',
+    async (_e, track: Track, positionMs?: number, volumePercent?: number, playbackRate?: number) => {
+      const isStale = beginPlaybackRequest();
+      spotify.releaseEmbeddedEngine();
+      store.upsertTracks([track]);
+      const videoId = await matcher.resolveVideoId(track).catch(() => '');
+      // Eşleştirme sürerken başka şarkı istendiyse motor hiç başlatılmaz
+      if (isStale()) return { ok: false, errorCode: 'SUPERSEDED' };
+      if (!videoId) {
+        return {
+          ok: false,
+          errorCode: 'TRACK_NOT_FOUND',
+          message: 'Bu şarkı YouTube Music kataloğunda bulunamadı.'
+        };
+      }
+      const result = await ytMusicWeb.play(videoId, positionMs, volumePercent, playbackRate);
+      return isStale() ? { ok: false, errorCode: 'SUPERSEDED' } : result;
+    }
+  );
+  ipcMain.handle('playback:ytmusic:pause', () => ytMusicWeb.pause());
+  ipcMain.handle('playback:ytmusic:resume', () => ytMusicWeb.resume());
+  ipcMain.handle('playback:ytmusic:seek', (_e, positionMs: number) => ytMusicWeb.seek(positionMs));
+  ipcMain.handle('playback:ytmusic:volume', (_e, volumePercent: number) =>
+    ytMusicWeb.setVolume(volumePercent)
+  );
+  ipcMain.handle('playback:ytmusic:rate', (_e, rate: number) => ytMusicWeb.setPlaybackRate(rate));
+  ipcMain.handle('playback:ytmusic:state', () => ytMusicWeb.getStatus());
+  ipcMain.handle('playback:ytmusic:stop', () => {
+    // Açık durdurma, henüz motoru başlatmamış bekleyen isteği de iptal eder
+    beginPlaybackRequest();
+    ytMusicWeb.stop();
+  });
+
+  // Settings & single-round bootstrap
+  ipcMain.handle('app:bootstrap', () => ({
+    settings: store.getSettings(),
+    spotifyAuth: spotify.getAuthState(),
+    appleAuth: appleMusic.getAuthState(),
+    ytMusicAuth: ytMusic.getAuthState(),
+    library: getSnapshot()
+  }));
   ipcMain.handle('settings:get', () => store.getSettings());
+  ipcMain.handle('system:memoryUsage', async () => {
+    const spMem: SpotifyEngineMemory = await spotify
+      .getEmbeddedMemoryUsage()
+      .catch(() => ({ mb: 0, processCount: 0 }));
+    // privateBytes (yalnızca Windows) paylaşılan DLL belleğini süreç başına tekrar saymaz.
+    const asioKb = app
+      .getAppMetrics()
+      .reduce((sum, m) => sum + (m.memory?.privateBytes ?? m.memory?.workingSetSize ?? 0), 0);
+    const asioMb = Math.round((asioKb / 1024) * 10) / 10;
+    return {
+      asioMb,
+      spotifyEngineMb: spMem.mb,
+      spotifyProcessCount: spMem.processCount,
+      totalMb: Math.round((asioMb + spMem.mb) * 10) / 10,
+      spotifyEnginePath: spotify.getEmbeddedEnginePath()
+    };
+  });
   ipcMain.handle('settings:update', (_e, patch: Partial<AppSettings>) => {
     const prev = store.getSettings();
     const next = store.updateSettings(patch);
+    // Spotify kaynağından (veya gerçek moddan) çıkılırken bekleyen onay da iptal edilir
+    if (
+      (prev.preferredPrimarySource === 'spotify' && next.preferredPrimarySource !== 'spotify') ||
+      (next.demoMode && !prev.demoMode)
+    ) {
+      spotify.releaseEmbeddedEngine();
+    }
     if (
       prev.audioQuality !== next.audioQuality ||
       prev.preferredAudioCodec !== next.preferredAudioCodec ||
@@ -550,25 +789,89 @@ function registerIpcHandlers(): void {
     }
     return next;
   });
+
+  // ASIO Cihaz Kontrol Sistemi
+  ipcMain.handle('devices:info', () => deviceControl.getLocalInfo());
+  ipcMain.handle('devices:regeneratePin', () => deviceControl.regeneratePin());
+  ipcMain.handle('devices:list', () => deviceControl.getDevices());
+  ipcMain.handle('devices:refresh', () => deviceControl.refreshDiscovery());
+  ipcMain.handle('devices:pair', (_e, host: string, port: number, pin: string) =>
+    deviceControl.pairWithPeer(String(host ?? ''), Number(port) || 43825, String(pin ?? ''))
+  );
+  ipcMain.handle('devices:unpair', (_e, deviceId: string) =>
+    deviceControl.unpairDevice(String(deviceId ?? ''))
+  );
+  ipcMain.handle('devices:sendCommand', (_e, deviceId: string, command: RemoteCommandPayload) =>
+    deviceControl.sendCommand(String(deviceId ?? ''), command)
+  );
+  ipcMain.handle('devices:reportState', (_e, state: Partial<RemotePlaybackState>) => {
+    deviceControl.reportLocalState(state);
+  });
+  ipcMain.handle('devices:syncLibrary', (_e, deviceId: string) =>
+    deviceControl.syncLibraryWithPeer(String(deviceId ?? ''))
+  );
 }
 
 app.commandLine.appendSwitch('disable-blink-features', 'AutomationControlled');
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+// Bellek bütçesi (ölçüm: 267 şarkılık listede 310 MB -> ~126 MB): GPU sürecinin
+// ~110 MB'lik donanım hızlandırması kapatılır ve V8 hız yerine boyutu önceler.
+// Bedeli: yoğun kaydırma/animasyonda CPU kullanımı artar.
+app.disableHardwareAcceleration();
+app.commandLine.appendSwitch('js-flags', '--optimize-for-size');
 
 app.whenReady().then(async () => {
+  if (!gotSingleInstanceLock) return;
   store = new LocalDataStore();
   spotify = new SpotifyService(store);
   appleMusic = new AppleMusicService(store);
   ytMusic = new YouTubeMusicService(store);
+  ytMusicWeb = new YouTubeMusicWebEngine();
   matcher = new MetadataMatchingEngine(ytMusic, store);
   audioProxy = new LocalAudioProxy(store, matcher, ytMusic);
   syncEngine = new SyncEngine(store, spotify, appleMusic, ytMusic);
   shiftEngine = new ShiftEngine(store, spotify, appleMusic, ytMusic);
+  deviceControl = new DeviceControlService(store);
 
   await audioProxy.start();
+  await deviceControl.start({
+    onDevicesUpdated: (devices) => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('devices:updated', devices);
+      }
+    },
+    onIncomingCommand: (command, fromDeviceId) => {
+      if (command.track) store.upsertTracks([command.track]);
+      if (command.tracks?.length) store.upsertTracks(command.tracks);
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('devices:incoming-command', command, fromDeviceId);
+      }
+    },
+    onLibraryMerged: () => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('library:updated', getSnapshot());
+      }
+    }
+  });
   registerIpcHandlers();
   createWindow();
-  setupTray();
-  refreshFolderWatchers();
+
+  setTimeout(() => {
+    setupTray();
+    refreshFolderWatchers();
+  }, 150);
+
+  setTimeout(() => {
+    const s = store.getSettings();
+    if (!s.demoMode && s.preferredPrimarySource === 'spotify') {
+      spotify.prewarmConnectObserver();
+    } else if (
+      !s.demoMode &&
+      (s.preferredPrimarySource === 'ytmusic' || ytMusic.getAuthState().isConnected)
+    ) {
+      ytMusicWeb.prewarm();
+    }
+  }, 1500);
 
   syncEngine.startAutoSync((snapshot) => {
     if (mainWindow && !mainWindow.isDestroyed()) {
@@ -583,12 +886,20 @@ app.whenReady().then(async () => {
 });
 
 app.on('before-quit', () => {
+  deviceControl?.dispose();
+  spotify?.dispose();
+  ytMusic?.dispose();
+  ytMusicWeb?.dispose();
   tray?.destroy();
   tray = null;
 });
 
 app.on('window-all-closed', () => {
   closeAllFolderWatchers();
+  deviceControl?.dispose();
+  spotify?.dispose();
+  ytMusic?.dispose();
+  ytMusicWeb?.dispose();
   syncEngine?.stopAutoSync();
   audioProxy?.close();
   if (process.platform !== 'darwin') app.quit();

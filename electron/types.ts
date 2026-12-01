@@ -26,6 +26,8 @@ export interface AppSettings {
   autoSourceSelect: boolean;
   /** Otomatik seçimde öncelikli çalma kaynağı ('local' = Bilgisayarım → YT Music). */
   preferredPrimarySource: PlaybackSource;
+  /** Spotify ASIO içinde çalamazsa: sor, YouTube Music'ten çal ya da Spotify uygulamasını kullan. */
+  spotifyFallback: SpotifyFallback;
   /** Bilgisayarımdaki müzikleri kitaplıkta ve eşleştirmede kullan. */
   localFilesEnabled: boolean;
   /** Kalıcı ses yüksekliği (0–1). */
@@ -38,7 +40,7 @@ export interface AppSettings {
   repeatMode: RepeatModeSetting;
   /** Hesaplar arası otomatik yazma ve beğeni/liste yansıtma. */
   crossPlatformSync: boolean;
-  /** Gelişmiş mod: teknik ayrıntılar, kodek/hız ayarları ve özel bağlantı seçenekleri. */
+  /** Ayrıntılı teknik görünüm: şarkı/kaynak ayrıntıları ve liste taşımada inceleme adımı. */
   advancedMode: boolean;
   /** Geliştirici modu: hata ayıklama paneli, olay günlüğü ve DevTools kısayolu. */
   developerMode: boolean;
@@ -51,6 +53,9 @@ export interface AppSettings {
   /** Demo köprüsünde senkronizasyon hatası simülasyonu. */
   demoFailSync: boolean;
 }
+
+/** Spotify dahili oynatıcıya ses vermezse ne yapılacağı. */
+export type SpotifyFallback = 'ask' | 'ytmusic' | 'app';
 
 export type DemoLatency = 0 | 300 | 1500;
 
@@ -69,6 +74,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   showQualityBadge: false,
   autoSourceSelect: true,
   preferredPrimarySource: 'local',
+  spotifyFallback: 'ask',
   localFilesEnabled: true,
   crossPlatformSync: true,
   volume: 0.85,
@@ -111,6 +117,8 @@ export interface Track {
   hasLocalArtwork?: boolean;
   /** Kullanıcı bu parça için belirli bir ses kaynağı seçtiyse. */
   preferredSource?: PlaybackSource;
+  /** LAN Cihaz Kontrol Sistemi üzerinden eş cihazdan aktarılan yerel dosya akış adresi. */
+  remoteStreamUrl?: string;
 }
 
 export interface LocalFolder {
@@ -122,7 +130,7 @@ export interface LocalFolder {
 
 export interface PlaybackStreamInfo {
   canonicalId: string;
-  activeSource: 'local' | 'ytmusic' | 'spotify' | 'demo';
+  activeSource: 'local' | 'ytmusic' | 'spotify' | 'remote' | 'demo';
   formatLabel: string;
   bitrateKbps?: number;
   mimeType?: string;
@@ -138,6 +146,8 @@ export interface Playlist {
   artworkUrl?: string;
   source: Platform;
   remoteId?: string;
+  /** Uzak sağlayıcıdan bilinen parça ekleme izni. */
+  canAddTracks?: boolean;
   linkedRemoteIds?: {
     spotify?: string;
     appleMusic?: string;
@@ -162,6 +172,8 @@ export interface ResolvedAudioStream {
   streamUrl: string;
   mimeType: string;
   bitrateBps: number;
+  contentLength?: number;
+  userAgent?: string;
   expiresAtMs: number;
 }
 
@@ -188,7 +200,12 @@ export type SpotifyPlaybackErrorCode =
   | 'PREMIUM_REQUIRED'
   | 'NO_ACTIVE_DEVICE'
   | 'TRACK_NOT_FOUND'
-  | 'PLAYBACK_FAILED';
+  | 'PLAYBACK_FAILED'
+  | 'ENGINE_FAILED'
+  | 'ENGINE_AUTH_REQUIRED'
+  | 'AUDIO_KEY_REFUSED'
+  | 'FALLBACK_CHOICE_REQUIRED'
+  | 'SUPERSEDED';
 
 export interface SpotifyPlayResult {
   ok: boolean;
@@ -197,6 +214,8 @@ export interface SpotifyPlayResult {
   spotifyId?: string;
   errorCode?: SpotifyPlaybackErrorCode;
   message?: string;
+  /** Geliştirici günlüğü (DevPanel) için ham teknik neden. */
+  detail?: string;
 }
 
 export interface SpotifyPlaybackState {
@@ -216,7 +235,55 @@ export interface AppleMusicAuthState {
 
 export interface YouTubeMusicAuthState {
   isConnected: boolean;
+  /** Google OAuth istemci bilgileri daha önce kaydedildi mi */
+  hasClient?: boolean;
   accountName?: string;
+}
+
+export interface YouTubeWebPlayResult {
+  ok: boolean;
+  videoId?: string;
+  errorCode?: 'TRACK_NOT_FOUND' | 'PLAYBACK_FAILED' | 'SUPERSEDED';
+  message?: string;
+  detail?: string;
+}
+
+export interface YouTubeWebPlaybackState {
+  isPlaying: boolean;
+  progressMs: number;
+  durationMs: number;
+  videoId?: string;
+  isAdShowing?: boolean;
+}
+
+export interface SystemMemoryUsage {
+  asioMb: number;
+  spotifyEngineMb: number;
+  spotifyProcessCount: number;
+  totalMb: number;
+  /** Kullanılan Spotify oynatıcı yolu ve nedeni (kimlik bilgisi içermez). */
+  spotifyEnginePath?: string;
+}
+
+export interface AppBootstrapPayload {
+  settings: AppSettings;
+  spotifyAuth: SpotifyAuthState;
+  appleAuth: AppleMusicAuthState;
+  ytMusicAuth: YouTubeMusicAuthState;
+  library: LibrarySnapshot;
+}
+
+export interface DiscoverSection {
+  id: string;
+  title: string;
+  subtitle?: string;
+  source: Platform;
+  tracks: Track[];
+}
+
+export interface DiscoverFeed {
+  sections: DiscoverSection[];
+  updatedAt: number;
 }
 
 export type SyncJobType = 'LIKE' | 'UNLIKE' | 'ADD_TO_PLAYLIST' | 'REMOVE_FROM_PLAYLIST';
@@ -291,4 +358,95 @@ export interface ShiftExecuteResult {
   skippedCount: number;
   failedCount: number;
   snapshot: LibrarySnapshot;
+}
+
+// --- ASIO Cihaz Kontrol Sistemi v1 ---
+
+export type RemoteDevicePlatform = 'desktop' | 'android';
+
+export type RemoteCommandAction =
+  | 'PLAY'
+  | 'PAUSE'
+  | 'TOGGLE_PLAY'
+  | 'NEXT'
+  | 'PREVIOUS'
+  | 'SEEK'
+  | 'SET_VOLUME'
+  | 'TOGGLE_MUTE'
+  | 'TOGGLE_SHUFFLE'
+  | 'CYCLE_REPEAT'
+  | 'PLAY_QUEUE'
+  | 'PLAY_NEXT'
+  | 'ADD_TO_QUEUE'
+  | 'REMOVE_FROM_QUEUE'
+  | 'HANDOFF_HERE';
+
+export interface RemoteCommandPayload {
+  action: RemoteCommandAction;
+  positionMs?: number;
+  volume?: number;
+  tracks?: Track[];
+  track?: Track;
+  startIndex?: number;
+  queueIndex?: number;
+  isPlaying?: boolean;
+  isShuffled?: boolean;
+  repeatMode?: RepeatModeSetting;
+}
+
+export interface RemotePlaybackState {
+  deviceId: string;
+  deviceName: string;
+  platform: RemoteDevicePlatform;
+  currentTrack: Track | null;
+  queue: Track[];
+  currentIndex: number;
+  isPlaying: boolean;
+  isBuffering: boolean;
+  currentTimeMs: number;
+  durationMs: number;
+  volume: number;
+  isMuted: boolean;
+  isShuffled: boolean;
+  repeatMode: RepeatModeSetting;
+  activeSource: 'local' | 'ytmusic' | 'spotify' | 'remote' | 'demo';
+  updatedAt: number;
+}
+
+export interface PairedDeviceRecord {
+  deviceId: string;
+  deviceName: string;
+  platform: RemoteDevicePlatform;
+  host: string;
+  port: number;
+  incomingToken: string;
+  outgoingToken: string;
+  pairedAt: number;
+}
+
+export interface AsioRemoteDevice {
+  deviceId: string;
+  deviceName: string;
+  platform: RemoteDevicePlatform;
+  host: string;
+  port: number;
+  isPaired: boolean;
+  isOnline: boolean;
+  lastSeenAt: number;
+  playbackState: RemotePlaybackState | null;
+}
+
+export interface DeviceControlLocalInfo {
+  deviceId: string;
+  deviceName: string;
+  platform: RemoteDevicePlatform;
+  port: number;
+  pin: string;
+  addresses: string[];
+}
+
+export interface LanLibraryBundle {
+  favorites: Track[];
+  playlists: Playlist[];
+  mappings: TrackMapping[];
 }

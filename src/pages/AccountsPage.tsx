@@ -1,7 +1,8 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import {
   ArrowRight,
   ArrowsClockwise,
+  ArrowsLeftRight,
   Books,
   CaretDown,
   CheckCircle,
@@ -21,11 +22,21 @@ import {
   SpotifyBadge,
   YouTubeMusicBadge
 } from '../components/PlatformIcons';
+import { isAutoSourceMode } from '../../electron/playbackRules';
 import { getAsioBridge } from '../data/demoData';
+import { buildDevDiagnostics } from '../lib/devDiagnostics';
 import { useAppStore } from '../store/useAppStore';
-import type { AudioQuality, PlaybackRate, PlaybackSource, PreferredAudioCodec } from '../types/asio';
+import type {
+  AccountsTabId,
+  AudioQuality,
+  DemoLatency,
+  PlaybackRate,
+  PlaybackSource,
+  PreferredAudioCodec,
+  SpotifyFallback
+} from '../types/asio';
 
-type SettingsTab = 'accounts' | 'playback' | 'library' | 'advanced';
+const ShiftPage = lazy(() => import('./ShiftPage').then((m) => ({ default: m.ShiftPage })));
 
 const QUALITY_OPTIONS: Array<{ val: AudioQuality; label: string }> = [
   { val: 'low', label: 'Düşük' },
@@ -50,30 +61,62 @@ const SYNC_OPTIONS = [
   { val: 30, label: '30 dk' }
 ];
 
-/** Ayarlar: Bağlantılar / Dinleme / Kitaplık / (Gelişmiş mod açıksa) Gelişmiş */
-export function AccountsPage() {
-  const advancedMode = useAppStore((s) => s.settings.advancedMode);
-  const updateSettings = useAppStore((s) => s.updateSettings);
-  const [tab, setTab] = useState<SettingsTab>('accounts');
+const GOOGLE_SETUP_STEPS = [
+  { text: 'Bir proje oluştur.', url: 'https://console.cloud.google.com/projectcreate' },
+  {
+    text: '“YouTube Data API v3” için Etkinleştir’e bas.',
+    url: 'https://console.cloud.google.com/apis/library/youtube.googleapis.com'
+  },
+  {
+    text: 'İzin ekranını doldur (Hedef kitle: Harici).',
+    url: 'https://console.cloud.google.com/auth/overview'
+  },
+  {
+    text: '“Uygulamayı yayınla”ya bas; yoksa giriş 7 günde bir düşer.',
+    url: 'https://console.cloud.google.com/auth/audience'
+  },
+  {
+    text: 'Türü “Masaüstü uygulaması” olan istemci oluştur ve JSON dosyasını indir.',
+    url: 'https://console.cloud.google.com/auth/clients/create'
+  }
+];
+
+/** Google Cloud'dan indirilen masaüstü istemci dosyasını okur. */
+function parseGoogleClientFile(content: string): { clientId: string; clientSecret: string } {
+  let installed: { client_id?: unknown; client_secret?: unknown } | undefined;
+  try {
+    installed = (JSON.parse(content) as { installed?: typeof installed }).installed;
+  } catch {
+    installed = undefined;
+  }
+  const { client_id: clientId, client_secret: clientSecret } = installed ?? {};
+  if (typeof clientId !== 'string' || typeof clientSecret !== 'string') {
+    throw new Error(
+      'Bu dosya “Masaüstü uygulaması” istemci dosyası değil. İndirdiğin client_secret….json dosyasını seç.'
+    );
+  }
+  return { clientId, clientSecret };
+}
+
+function youTubeErrorMessage(err: Error): string {
+  return `YouTube bağlantısı tamamlanamadı: ${err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')}`;
+}
+
+/** Ayarlar: Bağlantılar / Listeleri taşı / Dinleme / Kitaplık / Gelişmiş */
+export function AccountsPage({ initialTab }: { initialTab?: AccountsTabId }) {
+  const [tab, setTab] = useState<AccountsTabId>(initialTab ?? 'accounts');
 
   useEffect(() => {
-    if (!advancedMode && tab === 'advanced') {
-      setTab('accounts');
-    }
-  }, [advancedMode, tab]);
+    if (initialTab) setTab(initialTab);
+  }, [initialTab]);
 
-  const tabs: Array<{ id: SettingsTab; label: string; icon: typeof PlugsConnected }> = [
+  const tabs: Array<{ id: AccountsTabId; label: string; icon: typeof PlugsConnected }> = [
     { id: 'accounts', label: 'Bağlantılar', icon: PlugsConnected },
+    { id: 'shift', label: 'Listeleri taşı', icon: ArrowsLeftRight },
     { id: 'playback', label: 'Dinleme', icon: Waveform },
     { id: 'library', label: 'Kitaplık', icon: Books },
-    ...(advancedMode ? [{ id: 'advanced' as const, label: 'Gelişmiş', icon: SlidersHorizontal }] : [])
+    { id: 'advanced', label: 'Gelişmiş', icon: SlidersHorizontal }
   ];
-
-  const handleToggleAdvanced = () => {
-    const next = !advancedMode;
-    void updateSettings({ advancedMode: next });
-    if (next) setTab('advanced');
-  };
 
   return (
     <div className="flex min-h-full w-full flex-col sm:grid sm:grid-cols-[220px_minmax(0,1fr)]">
@@ -81,7 +124,7 @@ export function AccountsPage() {
         <h1 className="px-2.5 pb-3 text-xl font-semibold tracking-[-0.02em] text-asio-text sm:pb-4">
           Ayarlar
         </h1>
-        <div className="flex gap-1 overflow-x-auto pb-2 sm:flex-col sm:gap-0.5 sm:pb-0">
+        <div className="flex flex-wrap gap-1 pb-2 sm:flex-col sm:flex-nowrap sm:gap-0.5 sm:pb-0">
           {tabs.map((t) => {
             const Icon = t.icon;
             const active = tab === t.id;
@@ -103,21 +146,23 @@ export function AccountsPage() {
             );
           })}
         </div>
-
-        <div className="mt-3 flex items-center justify-between gap-2.5 rounded-xl bg-asio-elevated/80 px-3 py-2.5 ring-1 ring-white/[0.05] sm:mt-auto">
-          <div className="min-w-0">
-            <div className="text-[12.5px] font-medium text-asio-text">Gelişmiş mod</div>
-            <div className="text-[11px] text-asio-faint">Teknik ayarlar</div>
-          </div>
-          <Toggle label="Gelişmiş mod" checked={advancedMode} onChange={handleToggleAdvanced} />
-        </div>
       </nav>
 
-      <div key={tab} className="asio-page-enter w-full max-w-[840px] px-4 pb-14 pt-4 sm:px-12 sm:pt-8">
-        {tab === 'accounts' && <AccountsTab />}
+      <div
+        key={tab}
+        className={`asio-page-enter w-full px-4 pb-14 pt-4 sm:px-12 sm:pt-8 ${
+          tab === 'shift' ? 'max-w-[960px]' : 'max-w-[840px]'
+        }`}
+      >
+        {tab === 'accounts' && <AccountsTab onOpenShift={() => setTab('shift')} />}
+        {tab === 'shift' && (
+          <Suspense fallback={null}>
+            <ShiftPage embedded />
+          </Suspense>
+        )}
         {tab === 'playback' && <PlaybackTab />}
         {tab === 'library' && <LibraryTab />}
-        {tab === 'advanced' && advancedMode && <AdvancedTab />}
+        {tab === 'advanced' && <AdvancedTab />}
       </div>
     </div>
   );
@@ -125,11 +170,10 @@ export function AccountsPage() {
 
 /* ---------------- Bağlantılar ---------------- */
 
-function AccountsTab() {
+function AccountsTab({ onOpenShift }: { onOpenShift: () => void }) {
   const spotifyAuth = useAppStore((s) => s.spotifyAuth);
   const appleAuth = useAppStore((s) => s.appleAuth);
   const ytMusicAuth = useAppStore((s) => s.ytMusicAuth);
-  const advancedMode = useAppStore((s) => s.settings.advancedMode);
   const connectSpotify = useAppStore((s) => s.connectSpotify);
   const connectSpotifyWeb = useAppStore((s) => s.connectSpotifyWeb);
   const disconnectSpotify = useAppStore((s) => s.disconnectSpotify);
@@ -157,14 +201,19 @@ function AccountsTab() {
         `Hesap bağlantı hatası (${which}): ${err instanceof Error ? err.message : String(err)}`,
         'error'
       );
-      setError('Bağlantı tamamlanamadı. Giriş penceresinden hesabınla oturum açıp tekrar dene.');
+      setError(
+        which === 'ytmusic' && err instanceof Error
+          ? youTubeErrorMessage(err)
+          : 'Bağlantı tamamlanamadı. Giriş penceresinden hesabınla oturum açıp tekrar dene.'
+      );
     } finally {
       setBusy(null);
     }
   };
 
   const handleSpotifyConnect = () => {
-    if (advancedMode && spotifyAuth.clientId.trim()) {
+    // Client ID yalnızca kullanıcı Gelişmiş sekmesinden kaydederse dolu olur.
+    if (spotifyAuth.clientId.trim()) {
       return connectSpotify(spotifyAuth.clientId);
     }
     return connectSpotifyWeb();
@@ -259,8 +308,8 @@ function AccountsTab() {
           title="YouTube Music"
           subtitle={
             ytMusicAuth.isConnected
-              ? `Bağlı · Kişisel YouTube Music listelerin eşitleniyor`
-              : 'Çalmak için giriş gerekmez · Kendi YouTube listelerini getirmek için bağla'
+              ? `Bağlı · ${ytMusicAuth.accountName ?? 'YouTube Music'} · Listelerin, beğenilerin ve Keşfet önerilerin gelir`
+              : 'Tek tıkla YouTube Music hesabınla giriş yap · Listelerin, beğenilerin ve Keşfet önerilerin gelir'
           }
         >
           {ytMusicAuth.isConnected ? (
@@ -268,7 +317,7 @@ function AccountsTab() {
           ) : (
             <PrimaryButton
               disabled={busy === 'ytmusic'}
-              onClick={() => void run('ytmusic', connectYouTubeMusicWeb)}
+              onClick={() => void run('ytmusic', () => connectYouTubeMusicWeb())}
             >
               {busy === 'ytmusic' ? 'Giriş bekleniyor…' : 'Bağlan'}
             </PrimaryButton>
@@ -295,6 +344,24 @@ function AccountsTab() {
         </Row>
       </Group>
 
+      <Label>Platformlar arası liste taşıma</Label>
+      <Group>
+        <Row
+          icon={
+            <div className="flex h-[38px] w-[38px] items-center justify-center rounded-xl bg-white/[0.06] text-asio-accent">
+              <ArrowsLeftRight size={18} weight="bold" />
+            </div>
+          }
+          title="Listeleri platformlar arasında taşı"
+          subtitle="Spotify, YouTube Music ve Apple Music listelerini tek adımda aktar."
+        >
+          <SecondaryButton onClick={onOpenShift}>
+            <ArrowsLeftRight size={14} />
+            <span>Aktarımı aç</span>
+          </SecondaryButton>
+        </Row>
+      </Group>
+
       {error && (
         <div role="alert" className="mt-3 flex items-center gap-2 text-[12.5px] text-amber-300">
           <WarningCircle size={15} />
@@ -312,20 +379,22 @@ type SimpleSourceMode = 'auto' | 'spotify' | 'ytmusic' | 'local';
 function PlaybackTab() {
   const settings = useAppStore((s) => s.settings);
   const spotifyAuth = useAppStore((s) => s.spotifyAuth);
+  const ensureSpotifyPremiumReady = useAppStore((s) => s.ensureSpotifyPremiumReady);
   const showToast = useAppStore((s) => s.showToast);
   const updateSettings = useAppStore((s) => s.updateSettings);
 
-  const sourceMode: SimpleSourceMode = settings.autoSourceSelect
+  const sourceMode: SimpleSourceMode = isAutoSourceMode(settings)
     ? 'auto'
     : settings.preferredPrimarySource;
 
-  const setSourceMode = (mode: SimpleSourceMode) => {
+  const setSourceMode = async (mode: SimpleSourceMode) => {
     if (mode === 'spotify' && !settings.demoMode) {
       if (!spotifyAuth.isConnected) {
         showToast('Spotify üzerinden dinlemek için önce Bağlantılar sekmesinden hesabını bağla.');
         return;
       }
-      if (spotifyAuth.isPremium === false) {
+      const ok = await ensureSpotifyPremiumReady();
+      if (!ok) {
         showToast('Spotify üzerinden dinlemek için Spotify Premium hesabı zorunludur.');
         return;
       }
@@ -346,6 +415,7 @@ function PlaybackTab() {
           subtitle="Spotify seçilirse dinleme süren Spotify'a işlenir (Premium zorunludur)."
         >
           <Segmented<SimpleSourceMode>
+            ariaLabel="Varsayılan ses kaynağı"
             options={[
               { val: 'auto', label: 'Otomatik' },
               { val: 'spotify', label: 'Spotify (Premium)' },
@@ -353,7 +423,22 @@ function PlaybackTab() {
               { val: 'local', label: 'Bilgisayarım' }
             ]}
             value={sourceMode}
-            onChange={setSourceMode}
+            onChange={(m) => void setSourceMode(m)}
+          />
+        </Row>
+        <Row
+          title="Spotify, ASIO içinde çalamazsa"
+          subtitle="YouTube Music ASIO içinde çalar. Spotify uygulaması daha fazla bellek kullanır ama dinlemen Spotify'a işlenir."
+        >
+          <Segmented<SpotifyFallback>
+            ariaLabel="Spotify yedek kaynağı"
+            options={[
+              { val: 'ask', label: 'Sor' },
+              { val: 'ytmusic', label: 'YouTube Music' },
+              { val: 'app', label: 'Spotify uygulaması' }
+            ]}
+            value={settings.spotifyFallback}
+            onChange={(v) => void updateSettings({ spotifyFallback: v })}
           />
         </Row>
         <Row title="Ses kalitesi" subtitle="Yüksek kalite daha fazla internet kullanır.">
@@ -503,18 +588,19 @@ function LibraryTab() {
 function AdvancedTab() {
   const settings = useAppStore((s) => s.settings);
   const spotifyAuth = useAppStore((s) => s.spotifyAuth);
+  const ensureSpotifyPremiumReady = useAppStore((s) => s.ensureSpotifyPremiumReady);
   const showToast = useAppStore((s) => s.showToast);
-  const isElectron = useAppStore((s) => s.isElectron);
   const updateSettings = useAppStore((s) => s.updateSettings);
   const clearAudioCache = useAppStore((s) => s.clearAudioCache);
 
-  const setPrimarySource = (v: PlaybackSource) => {
+  const setPrimarySource = async (v: PlaybackSource) => {
     if (v === 'spotify' && !settings.demoMode) {
       if (!spotifyAuth.isConnected) {
         showToast('Spotify üzerinden dinlemek için önce Bağlantılar sekmesinden hesabını bağla.');
         return;
       }
-      if (spotifyAuth.isPremium === false) {
+      const ok = await ensureSpotifyPremiumReady();
+      if (!ok) {
         showToast('Spotify üzerinden dinlemek için Spotify Premium hesabı zorunludur.');
         return;
       }
@@ -524,9 +610,17 @@ function AdvancedTab() {
 
   return (
     <>
-      <Header title="Gelişmiş" subtitle="Ses biçimi, kaynak önceliği ve teknik bağlantılar." />
+      <Header title="Gelişmiş" subtitle="Geliştirici araçları, bağlantı, motor ve tanılama ayarları." />
 
-      <Label>Ses</Label>
+      <DeveloperOptions />
+      <DeveloperTools />
+
+      <Label>Bağlantı ayarları</Label>
+      <div className="space-y-3">
+        <ConnectionSettings />
+      </div>
+
+      <Label>Ses ve motor</Label>
       <Group>
         <Row title="Dosya biçimi tercihi" subtitle="Otomatik çoğu durumda en iyisidir.">
           <Segmented
@@ -540,16 +634,6 @@ function AdvancedTab() {
             options={SPEED_OPTIONS.map((r) => ({ val: r, label: `${r}x` }))}
             value={settings.playbackRate}
             onChange={(v) => void updateSettings({ playbackRate: v })}
-          />
-        </Row>
-        <Row
-          title="Teknik bilgileri göster"
-          subtitle="Listelerde dosya biçimini, platform ikonlarını ve aramada kaynak filtresini gösterir."
-        >
-          <Toggle
-            label="Teknik bilgileri göster"
-            checked={settings.showQualityBadge}
-            onChange={() => void updateSettings({ showQualityBadge: !settings.showQualityBadge })}
           />
         </Row>
       </Group>
@@ -567,12 +651,12 @@ function AdvancedTab() {
               { val: 'ytmusic', label: 'Önce YouTube Music' }
             ]}
             value={settings.preferredPrimarySource}
-            onChange={setPrimarySource}
+            onChange={(v) => void setPrimarySource(v)}
           />
         </Row>
         <Row
           title="Bulunamazsa diğerini dene"
-          subtitle="Seçilen kaynakta şarkı yoksa diğer kaynağa otomatik geçer."
+          subtitle="Seçilen kaynakta şarkı yoksa diğer kaynağa geçer. Spotify seçiliyse yalnızca şarkı Spotify'da bulunamazsa geçilir."
         >
           <Toggle
             label="Bulunamazsa diğerini dene"
@@ -589,52 +673,305 @@ function AdvancedTab() {
         </Row>
       </Group>
 
-      <div className="mt-6 space-y-3">
-        <ConnectionSettings />
-        <SyncHistory />
-        <Disclosure
-          title="Geliştirici seçenekleri"
-          subtitle="Test ve hata ayıklama araçları"
-          status={settings.developerMode ? 'Açık' : 'Kapalı'}
-          defaultOpen={settings.developerMode}
+      <SyncQueue />
+      <RuntimeInfo />
+    </>
+  );
+}
+
+const LATENCY_OPTIONS: Array<{ val: DemoLatency; label: string }> = [
+  { val: 0, label: '0 ms' },
+  { val: 300, label: '300 ms' },
+  { val: 1500, label: '1500 ms' }
+];
+
+function DeveloperOptions() {
+  const settings = useAppStore((s) => s.settings);
+  const isElectron = useAppStore((s) => s.isElectron);
+  const updateSettings = useAppStore((s) => s.updateSettings);
+  const resetDemoData = useAppStore((s) => s.resetDemoData);
+
+  const simulationOff = !settings.developerMode || !settings.demoMode;
+
+  return (
+    <>
+      <Label>Geliştirici seçenekleri</Label>
+      <Group>
+        <Row
+          title="Geliştirici modu"
+          subtitle="Sağ alttaki DEV panelini, sessiz kilidi ve demo araçlarını açar (Ctrl+Shift+G)."
         >
-          <Row title="Geliştirici modu" subtitle="Durum paneli ve demo seçenekleri (Ctrl+Shift+G).">
-            <Toggle
-              label="Geliştirici modu"
-              checked={settings.developerMode}
-              onChange={() => void updateSettings({ developerMode: !settings.developerMode })}
-            />
-          </Row>
-          {settings.developerMode && (
-            <>
-              <Row title="Sessiz kilit" subtitle="Ses çıkışını tamamen kapatır.">
-                <Toggle
-                  label="Sessiz kilit"
-                  checked={settings.devSilentLock}
-                  onChange={() => void updateSettings({ devSilentLock: !settings.devSilentLock })}
-                />
-              </Row>
-              <Row
-                title="Demo modu"
-                subtitle={
-                  isElectron
-                    ? 'Örnek kitaplık, gerçek şarkı çalınmaz (Ctrl+Shift+D).'
-                    : 'Önizlemede demo daima açık.'
-                }
-                indent
+          <Toggle
+            label="Geliştirici modu"
+            checked={settings.developerMode}
+            onChange={() => void updateSettings({ developerMode: !settings.developerMode })}
+          />
+        </Row>
+        <Row title="Sessiz kilit" subtitle="Geliştirici modu açıkken ses çıkışını tamamen kapatır.">
+          <Toggle
+            label="Sessiz kilit"
+            checked={settings.devSilentLock}
+            disabled={!settings.developerMode}
+            onChange={() => void updateSettings({ devSilentLock: !settings.devSilentLock })}
+          />
+        </Row>
+        <Row
+          title="Teknik bilgileri göster"
+          subtitle="Listelerde dosya biçimini ve platform ikonlarını gösterir."
+        >
+          <Toggle
+            label="Teknik bilgileri göster"
+            checked={settings.showQualityBadge}
+            onChange={() => void updateSettings({ showQualityBadge: !settings.showQualityBadge })}
+          />
+        </Row>
+        <Row
+          title="Ayrıntılı teknik görünüm"
+          subtitle="Şarkı bilgisi ve kaynak menüsünde ayrıntıları gösterir; liste taşımada inceleme adımını zorunlu kılar."
+        >
+          <Toggle
+            label="Ayrıntılı teknik görünüm"
+            checked={settings.advancedMode}
+            onChange={() => void updateSettings({ advancedMode: !settings.advancedMode })}
+          />
+        </Row>
+        <Row
+          title="Demo modu"
+          subtitle={
+            !isElectron
+              ? 'Önizlemede demo daima açık.'
+              : settings.developerMode
+                ? 'Örnek kitaplık, gerçek şarkı çalınmaz (Ctrl+Shift+D).'
+                : 'Önce geliştirici modunu aç.'
+          }
+        >
+          <Toggle
+            label="Demo modu"
+            checked={settings.demoMode}
+            disabled={!isElectron || !settings.developerMode}
+            tone="amber"
+            onChange={() => void updateSettings({ demoMode: !settings.demoMode })}
+          />
+        </Row>
+      </Group>
+
+      <Label>Demo simülasyonu</Label>
+      <Group>
+        <Row
+          title="Yapay ağ gecikmesi"
+          subtitle={
+            simulationOff
+              ? 'Geliştirici modu ve demo modu açıkken değiştirilebilir.'
+              : 'Demo köprüsünün yanıtlarını geciktirir.'
+          }
+        >
+          <Segmented<DemoLatency>
+            ariaLabel="Demo gecikmesi"
+            options={LATENCY_OPTIONS}
+            value={settings.demoLatencyMs}
+            disabled={simulationOff}
+            onChange={(v) => void updateSettings({ demoLatencyMs: v })}
+          />
+        </Row>
+        <Row title="Çalma hatası simülasyonu">
+          <Toggle
+            label="Çalma hatası simülasyonu"
+            checked={settings.demoFailPlayback}
+            disabled={simulationOff}
+            tone="amber"
+            onChange={() => void updateSettings({ demoFailPlayback: !settings.demoFailPlayback })}
+          />
+        </Row>
+        <Row title="Senkronizasyon hatası simülasyonu">
+          <Toggle
+            label="Senkronizasyon hatası simülasyonu"
+            checked={settings.demoFailSync}
+            disabled={simulationOff}
+            tone="amber"
+            onChange={() => void updateSettings({ demoFailSync: !settings.demoFailSync })}
+          />
+        </Row>
+        <Row title="Demo verisi" subtitle="Örnek kitaplığı ilk haline döndürür.">
+          <SecondaryButton disabled={simulationOff} onClick={() => void resetDemoData()}>
+            Demo verisini sıfırla
+          </SecondaryButton>
+        </Row>
+      </Group>
+    </>
+  );
+}
+
+function DeveloperTools() {
+  const settings = useAppStore((s) => s.settings);
+  const isElectron = useAppStore((s) => s.isElectron);
+  const currentTrack = useAppStore((s) => s.currentTrack);
+  const playbackError = useAppStore((s) => s.playbackError);
+  const devLog = useAppStore((s) => s.devLog);
+  const clearDevLog = useAppStore((s) => s.clearDevLog);
+  const showToast = useAppStore((s) => s.showToast);
+
+  const copyDiagnostics = async () => {
+    const memory = isElectron
+      ? await getAsioBridge().system.getMemoryUsage().catch(() => null)
+      : null;
+    try {
+      await navigator.clipboard.writeText(
+        buildDevDiagnostics({
+          isElectron,
+          memory,
+          settings,
+          currentTrackId: currentTrack?.canonicalId ?? null,
+          playbackError,
+          devLog
+        })
+      );
+      showToast('Geliştirici durumu panoya kopyalandı');
+    } catch {
+      showToast('Panoya kopyalanamadı.');
+    }
+  };
+
+  return (
+    <>
+      <Label>Araçlar ve son olaylar</Label>
+      <Group>
+        <Row
+          title="Electron DevTools"
+          subtitle={
+            !isElectron
+              ? 'Yalnızca masaüstü uygulamasında kullanılabilir.'
+              : 'Geliştirici modu açıkken kullanılabilir.'
+          }
+        >
+          <SecondaryButton
+            disabled={!isElectron || !settings.developerMode}
+            onClick={() => void getAsioBridge().window.toggleDevTools()}
+          >
+            DevTools aç
+          </SecondaryButton>
+        </Row>
+        <Row title="Tanılama bilgisi" subtitle="Ayarları, oynatıcı durumunu ve son olayları kopyalar.">
+          <SecondaryButton onClick={() => void copyDiagnostics()}>
+            <Copy size={13} />
+            Durumu kopyala
+          </SecondaryButton>
+        </Row>
+        <Row title="Son olaylar" subtitle={`${devLog.length} kayıt`}>
+          <SecondaryButton disabled={devLog.length === 0} onClick={clearDevLog}>
+            Temizle
+          </SecondaryButton>
+        </Row>
+        {devLog.length > 0 && (
+          <ol className="max-h-40 space-y-1 overflow-y-auto px-[18px] py-3 font-mono text-[11.5px]">
+            {devLog.slice(0, 8).map((entry) => (
+              <li
+                key={entry.id}
+                title={entry.message}
+                className={`truncate ${
+                  entry.level === 'error'
+                    ? 'text-red-400'
+                    : entry.level === 'warn'
+                      ? 'text-amber-300'
+                      : 'text-asio-muted'
+                }`}
               >
-                <Toggle
-                  label="Demo modu"
-                  checked={settings.demoMode}
-                  disabled={!isElectron}
-                  tone="amber"
-                  onChange={() => void updateSettings({ demoMode: !settings.demoMode })}
-                />
-              </Row>
-            </>
-          )}
-        </Disclosure>
+                {entry.message}
+              </li>
+            ))}
+          </ol>
+        )}
+      </Group>
+    </>
+  );
+}
+
+function SyncQueue() {
+  const syncStatus = useAppStore((s) => s.library.syncStatus);
+  const retryFailedSync = useAppStore((s) => s.retryFailedSync);
+
+  return (
+    <>
+      <Label>Senkronizasyon kuyruğu</Label>
+      <div className="space-y-3">
+        <Group>
+          <Row
+            title={`${syncStatus.pendingCount} bekleyen · ${syncStatus.failedCount} başarısız`}
+            subtitle={
+              syncStatus.lastSyncedAt
+                ? `Son eşitleme: ${new Date(syncStatus.lastSyncedAt).toLocaleString('tr-TR')}`
+                : 'Henüz eşitleme yapılmadı.'
+            }
+          >
+            <SecondaryButton
+              disabled={syncStatus.failedCount === 0}
+              onClick={() => void retryFailedSync()}
+            >
+              Başarısızları dene
+            </SecondaryButton>
+          </Row>
+        </Group>
+        <SyncHistory />
       </div>
+    </>
+  );
+}
+
+const ENGINE_LABELS = {
+  html5: 'Dahili ses (HTML5)',
+  spotify: 'Spotify',
+  ytmusic: 'YouTube Music web oynatıcı',
+  remote: 'Uzak cihaz'
+} as const;
+
+/** Salt okunur ortam özeti. Eşleşme kodu ve yerel ağ adresi burada gösterilmez. */
+function RuntimeInfo() {
+  const isElectron = useAppStore((s) => s.isElectron);
+  const demoMode = useAppStore((s) => s.settings.demoMode);
+  const activeEngine = useAppStore((s) => s.activeEngine);
+  const streamLabel = useAppStore((s) => s.currentStreamInfo?.formatLabel);
+  const remoteDevices = useAppStore((s) => s.remoteDevices);
+
+  const [serverPort, setServerPort] = useState<number | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void getAsioBridge()
+      .devices.getInfo()
+      .then((info) => {
+        if (active) setServerPort(info?.port ?? null);
+      })
+      .catch(() => {
+        if (active) setServerPort(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [demoMode]);
+
+  const paired = remoteDevices.filter((d) => d.isPaired);
+  const rows: Array<[string, string]> = [
+    ['Çalışma ortamı', isElectron ? 'Electron (masaüstü)' : 'Tarayıcı önizlemesi'],
+    ['Köprü', demoMode ? 'Demo köprüsü' : 'Canlı masaüstü köprüsü'],
+    ['Etkin oynatma motoru', ENGINE_LABELS[activeEngine]],
+    ['Ses akışı', streamLabel ?? 'Çalan şarkı yok'],
+    [
+      'Cihaz kontrol sunucusu',
+      serverPort === null
+        ? 'Bilgi alınamadı'
+        : `${demoMode ? 'Demo · ' : ''}Port ${serverPort} · ${paired.length} eşleşmiş, ${paired.filter((d) => d.isOnline).length} çevrimiçi`
+    ]
+  ];
+
+  return (
+    <>
+      <Label>Çalışma ortamı</Label>
+      <Group>
+        {rows.map(([title, value]) => (
+          <Row key={title} title={title}>
+            <span className="text-[12.5px] text-asio-muted">{value}</span>
+          </Row>
+        ))}
+      </Group>
     </>
   );
 }
@@ -689,8 +1026,9 @@ function ConnectionSettings() {
   return (
     <Disclosure
       title="Özel API bağlantıları"
-      subtitle="İsteğe bağlı: Kendi Spotify Developer Client ID veya elle Apple token girişi"
+      subtitle="İsteğe bağlı: Spotify Client ID, Google OAuth istemcisi veya elle Apple token girişi"
     >
+      <GoogleClientSetup />
       <div className="space-y-3 px-[18px] py-4">
         <div className="text-[12.5px] font-semibold text-asio-text">Spotify (OAuth PKCE)</div>
         <label className="block text-[12px] text-asio-faint" htmlFor="sp-client">
@@ -760,6 +1098,93 @@ function ConnectionSettings() {
         </SecondaryButton>
       </div>
     </Disclosure>
+  );
+}
+
+/** İsteğe bağlı: YouTube Music için resmi Google Cloud OAuth istemcisi. */
+function GoogleClientSetup() {
+  const isConnected = useAppStore((s) => s.ytMusicAuth.isConnected);
+  const connectYouTubeMusicWeb = useAppStore((s) => s.connectYouTubeMusicWeb);
+  const logDev = useAppStore((s) => s.logDev);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const connectWithFile = async (file: File) => {
+    setError(null);
+    setBusy(true);
+    try {
+      const { clientId, clientSecret } = parseGoogleClientFile(await file.text());
+      await connectYouTubeMusicWeb(clientId, clientSecret);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      logDev(`Hesap bağlantı hatası (ytmusic): ${message}`, 'error');
+      setError(
+        err instanceof Error
+          ? youTubeErrorMessage(err)
+          : 'Bağlantı tamamlanamadı. Giriş penceresinden hesabınla oturum açıp tekrar dene.'
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-3 px-[18px] py-4 text-[12.5px] text-asio-muted">
+      <div className="font-semibold text-asio-text">YouTube Music (Google OAuth istemcisi)</div>
+      {isConnected ? (
+        <p>
+          YouTube Music bağlı. Farklı bir istemci kullanmak için önce Bağlantılar sekmesinden
+          bağlantıyı kes.
+        </p>
+      ) : (
+        <>
+          <p>
+            Yalnızca bir liste eklemek istiyorsan kurulum gerekmez: Bağlantılar sekmesine listenin
+            linkini yapıştır. Resmi Google istemcisi kullanmak istersen bir kereye mahsus kurulum
+            gerekir:
+          </p>
+          <ol className="list-decimal space-y-1.5 pl-5">
+            {GOOGLE_SETUP_STEPS.map((step) => (
+              <li key={step.url}>
+                {step.text}{' '}
+                <a
+                  href={step.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-medium text-asio-text underline underline-offset-2"
+                >
+                  Sayfayı aç
+                </a>
+              </li>
+            ))}
+          </ol>
+          <label
+            className={`inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg bg-asio-text px-4 text-[13px] font-medium text-asio-bg focus-within:ring-2 focus-within:ring-white/50 ${
+              busy ? 'pointer-events-none opacity-40' : ''
+            }`}
+          >
+            {busy ? 'Giriş bekleniyor…' : 'İndirdiğin JSON dosyasını seç ve giriş yap'}
+            <input
+              type="file"
+              accept=".json,application/json"
+              className="sr-only"
+              disabled={busy}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (file) void connectWithFile(file);
+              }}
+            />
+          </label>
+          {error && (
+            <div role="alert" className="flex items-center gap-2 text-amber-300">
+              <WarningCircle size={15} />
+              {error}
+            </div>
+          )}
+        </>
+      )}
+    </div>
   );
 }
 
@@ -834,19 +1259,15 @@ function Row({
   icon,
   title,
   subtitle,
-  indent = false,
   children
 }: {
   icon?: ReactNode;
   title: string;
   subtitle?: string;
-  indent?: boolean;
   children?: ReactNode;
 }) {
   return (
-    <div
-      className={`flex flex-wrap items-center gap-x-4 gap-y-2 px-[18px] py-[13px] ${indent ? 'pl-9' : ''}`}
-    >
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-[18px] py-[13px]">
       {icon && <div className="shrink-0">{icon}</div>}
       <div className="min-w-0 flex-1">
         <div className="text-[13.5px] font-medium text-asio-text">{title}</div>
@@ -862,17 +1283,13 @@ function Row({
 function Disclosure({
   title,
   subtitle,
-  status,
-  defaultOpen = false,
   children
 }: {
   title: string;
   subtitle: string;
-  status?: string;
-  defaultOpen?: boolean;
   children: ReactNode;
 }) {
-  const [open, setOpen] = useState(defaultOpen);
+  const [open, setOpen] = useState(false);
   return (
     <div className="overflow-hidden rounded-xl bg-asio-elevated">
       <button
@@ -885,7 +1302,6 @@ function Disclosure({
           <div className="text-[13.5px] font-medium text-asio-text">{title}</div>
           <div className="mt-0.5 text-[12.5px] text-asio-faint">{subtitle}</div>
         </div>
-        {status && <span className="text-[13px] text-asio-muted">{status}</span>}
         <CaretDown
           size={14}
           className={`text-asio-faint transition-transform ${open ? 'rotate-180' : ''}`}
@@ -935,22 +1351,31 @@ function Toggle({
 function Segmented<T extends string | number>({
   options,
   value,
-  onChange
+  onChange,
+  ariaLabel,
+  disabled = false
 }: {
   options: Array<{ val: T; label: string }>;
   value: T;
   onChange: (v: T) => void;
+  ariaLabel?: string;
+  disabled?: boolean;
 }) {
   return (
-    <div className="flex gap-0.5 rounded-lg bg-white/[0.06] p-[3px]" role="radiogroup">
+    <div
+      className="flex gap-0.5 rounded-lg bg-white/[0.06] p-[3px]"
+      role="radiogroup"
+      aria-label={ariaLabel}
+    >
       {options.map((opt) => (
         <button
           key={String(opt.val)}
           type="button"
           role="radio"
           aria-checked={value === opt.val}
+          disabled={disabled}
           onClick={() => onChange(opt.val)}
-          className={`rounded-md px-3 py-1 text-[12.5px] tabular-nums transition-colors ${
+          className={`rounded-md px-3 py-1 text-[12.5px] tabular-nums transition-colors disabled:opacity-40 ${
             value === opt.val
               ? 'bg-white/[0.14] text-asio-text'
               : 'text-asio-muted hover:text-asio-text'

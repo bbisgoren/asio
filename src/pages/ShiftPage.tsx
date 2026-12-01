@@ -39,7 +39,7 @@ type WizardStep = 1 | 2 | 3 | 4;
 type SourceMode = 'url' | 'library';
 type ReviewFilter = 'all' | 'matched' | 'review' | 'unmatched' | 'skipped';
 
-export function ShiftPage() {
+export function ShiftPage({ embedded = false }: { embedded?: boolean } = {}) {
   const library = useAppStore((s) => s.library);
   const spotifyAuth = useAppStore((s) => s.spotifyAuth);
   const appleAuth = useAppStore((s) => s.appleAuth);
@@ -319,7 +319,7 @@ export function ShiftPage() {
       ];
 
   return (
-    <div className="min-h-full w-full space-y-6 p-6 pb-16 sm:p-8">
+    <div className={embedded ? 'w-full space-y-6' : 'min-h-full w-full space-y-6 p-6 pb-16 sm:p-8'}>
       {/* Başlık */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
@@ -327,11 +327,17 @@ export function ShiftPage() {
             <ArrowsLeftRight size={14} weight="bold" />
             <span>Listeleri taşı</span>
           </div>
-          <h1 className="mt-1 text-[26px] font-bold tracking-[-0.025em] text-asio-text sm:text-[28px]">
-            Bir listeyi başka uygulamaya taşı
-          </h1>
+          {embedded ? (
+            <h2 className="mt-1 text-[22px] font-semibold tracking-[-0.025em] text-asio-text">
+              Bir listeyi başka uygulamaya taşı
+            </h2>
+          ) : (
+            <h1 className="mt-1 text-[26px] font-bold tracking-[-0.025em] text-asio-text sm:text-[28px]">
+              Bir listeyi başka uygulamaya taşı
+            </h1>
+          )}
           <p className="mt-1 text-sm text-asio-muted">
-            Spotify veya Apple Music listesini seç ve tek adımda istediğin yere aktar.
+            Spotify, YouTube Music veya Apple Music listesini seç ve tek adımda istediğin yere aktar.
           </p>
         </div>
 

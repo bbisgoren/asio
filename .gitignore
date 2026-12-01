@@ -10,3 +10,12 @@ release/
 
 test-results/
 playwright-report/
+
+# Android port build & local outputs
+android/.gradle/
+android/.kotlin/
+android/build/
+android/**/build/
+android/local.properties
+backup-pre-android/
+

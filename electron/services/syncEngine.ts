@@ -19,7 +19,8 @@ import type { YouTubeMusicService } from './ytmusic';
  */
 export class SyncEngine {
   private autoSyncTimer: ReturnType<typeof setInterval> | null = null;
-  private isSyncInFlight = false;
+  private inFlightPromise: Promise<LibrarySnapshot> | null = null;
+  private pendingResync = false;
   private onSnapshotUpdated?: (snapshot: LibrarySnapshot) => void;
 
   constructor(
@@ -38,7 +39,7 @@ export class SyncEngine {
     if (minutes <= 0) return;
 
     this.autoSyncTimer = setInterval(() => {
-      if (this.getConnectedTargets().length === 0 || this.isSyncInFlight) return;
+      if (this.getConnectedTargets().length === 0 || this.inFlightPromise) return;
       void this.syncAllConnected()
         .then((snap) => this.onSnapshotUpdated?.(snap))
         .catch(() => {});
@@ -66,8 +67,13 @@ export class SyncEngine {
     return targets;
   }
 
+  /** Yazma yapılabilen hedefler. YouTube bağlantısı yalnızca okuma izni taşır. */
+  getWritableTargets(): SyncTarget[] {
+    return this.getConnectedTargets().filter((t) => t !== 'YOUTUBE_MUSIC');
+  }
+
   triggerSmartSyncIfStale(minAgeMs = 120_000): void {
-    if (this.isSyncInFlight) return;
+    if (this.inFlightPromise) return;
     if (this.store.getAutoSyncIntervalMinutes() <= 0) return;
     if (this.getConnectedTargets().length === 0) return;
 
@@ -83,74 +89,119 @@ export class SyncEngine {
    * Pulls liked songs & playlists from Spotify, Apple Music, and YouTube Music,
    * then optionally mirrors newly discovered likes across the other connected platforms.
    */
-  async syncAllConnected(): Promise<LibrarySnapshot> {
-    if (this.isSyncInFlight) {
-      return this.store.getLibrarySnapshot();
+  syncAllConnected(): Promise<LibrarySnapshot> {
+    if (this.inFlightPromise) {
+      // Süren tur yeni bağlanan hesabı görmemiş olabilir: bitince bir tur daha çalıştır
+      this.pendingResync = true;
+      return this.inFlightPromise;
     }
-    this.isSyncInFlight = true;
+    this.inFlightPromise = this.runSyncUntilSettled();
+    return this.inFlightPromise;
+  }
+
+  /** Tur sürerken gelen tüm çağrılar tek bir ek turda birleştirilir. */
+  private async runSyncUntilSettled(): Promise<LibrarySnapshot> {
     try {
-      const connectedBefore = this.getConnectedTargets();
-      const hadFavoritesBefore = this.store.getLibrarySnapshot().favorites.length > 0;
-      const pulledByPlatform: Array<{ source: SyncTarget; tracks: Track[] }> = [];
-      const tasks: Promise<unknown>[] = [];
-
-      if (this.spotify.getAuthState().isConnected) {
-        tasks.push(
-          this.spotify
-            .syncLikedSongs()
-            .then((tracks) => pulledByPlatform.push({ source: 'SPOTIFY', tracks }))
-            .catch(() => []),
-          this.spotify.syncUserPlaylists().catch(() => [])
-        );
-      }
-
-      if (this.appleMusic.getAuthState().isConnected) {
-        tasks.push(
-          this.appleMusic
-            .syncLibrarySongs()
-            .then((tracks) => pulledByPlatform.push({ source: 'APPLE_MUSIC', tracks }))
-            .catch(() => []),
-          this.appleMusic.syncUserPlaylists().catch(() => [])
-        );
-      }
-
-      if (this.ytMusic?.getAuthState().isConnected) {
-        tasks.push(
-          this.ytMusic
-            .syncLikedSongs()
-            .then((tracks) => pulledByPlatform.push({ source: 'YOUTUBE_MUSIC', tracks }))
-            .catch(() => []),
-          this.ytMusic.syncUserPlaylists().catch(() => [])
-        );
-      }
-
-      await Promise.allSettled(tasks);
-
-      // Cross-platform favorite mirroring for tracks newly liked on one connected account
-      if (hadFavoritesBefore && this.store.getSettings().crossPlatformSync && connectedBefore.length > 1) {
-        for (const group of pulledByPlatform) {
-          const otherTargets = connectedBefore.filter((t) => t !== group.source);
-          if (otherTargets.length === 0) continue;
-          for (const track of group.tracks) {
-            if (this.store.isFavoriteMirrored(track.canonicalId)) continue;
-            this.store.markFavoritesMirrored([track.canonicalId]);
-            await this.enqueueAndSync('LIKE', track, undefined, otherTargets).catch(() => null);
-          }
+      for (;;) {
+        this.pendingResync = false;
+        try {
+          const snapshot = await this.runSyncPass();
+          if (!this.pendingResync) return snapshot;
+        } catch (err) {
+          if (!this.pendingResync) throw err;
         }
-      } else {
-        this.store.markFavoritesMirrored(
-          pulledByPlatform.flatMap((g) => g.tracks.map((t) => t.canonicalId))
-        );
       }
-
-      this.store.markFullSyncCompleted();
-      await this.retryFailedJobs();
-      const snapshot = this.store.getLibrarySnapshot();
-      this.onSnapshotUpdated?.(snapshot);
-      return snapshot;
     } finally {
-      this.isSyncInFlight = false;
+      this.inFlightPromise = null;
     }
+  }
+
+  private async runSyncPass(): Promise<LibrarySnapshot> {
+    const connectedBefore = this.getConnectedTargets();
+    const hadFavoritesBefore = this.store.getLibrarySnapshot().favorites.length > 0;
+    const pulledByPlatform: Array<{ source: SyncTarget; tracks: Track[] }> = [];
+    const errors: string[] = [];
+    const tasks: Promise<unknown>[] = [];
+
+    const runPull = <T>(label: string, fn: () => Promise<T>, onOk?: (val: T) => void) =>
+      fn()
+        .then((val) => {
+          onOk?.(val);
+          return val;
+        })
+        .catch((err) => {
+          errors.push(`${label}: ${err instanceof Error ? err.message : String(err)}`);
+          return null;
+        });
+
+    if (this.spotify.getAuthState().isConnected) {
+      tasks.push(
+        runPull(
+          'Spotify beğenilenler',
+          () => this.spotify.syncLikedSongs(),
+          (tracks) => pulledByPlatform.push({ source: 'SPOTIFY', tracks })
+        ),
+        runPull('Spotify listeler', () => this.spotify.syncUserPlaylists())
+      );
+    }
+
+    if (this.appleMusic.getAuthState().isConnected) {
+      tasks.push(
+        runPull(
+          'Apple Music şarkılar',
+          () => this.appleMusic.syncLibrarySongs(),
+          (tracks) => pulledByPlatform.push({ source: 'APPLE_MUSIC', tracks })
+        ),
+        runPull('Apple Music listeler', () => this.appleMusic.syncUserPlaylists())
+      );
+    }
+
+    if (this.ytMusic?.getAuthState().isConnected) {
+      tasks.push(
+        runPull(
+          'YouTube Music beğenilenler',
+          () => this.ytMusic!.syncLikedSongs(),
+          (tracks) => pulledByPlatform.push({ source: 'YOUTUBE_MUSIC', tracks })
+        ),
+        runPull('YouTube Music listeler', () => this.ytMusic!.syncUserPlaylists())
+      );
+    }
+
+    await Promise.allSettled(tasks);
+
+    if (tasks.length > 0 && errors.length === tasks.length) {
+      throw new Error(errors.join(' | '));
+    }
+
+    // Cross-platform favorite mirroring for tracks newly liked on one connected account
+    if (hadFavoritesBefore && this.store.getSettings().crossPlatformSync && connectedBefore.length > 1) {
+      for (const group of pulledByPlatform) {
+        // YouTube'dan gelen beğeniler başka hesaplara kopyalanmaz (yalnızca içe aktarılır)
+        if (group.source === 'YOUTUBE_MUSIC') {
+          this.store.markFavoritesMirrored(group.tracks.map((t) => t.canonicalId));
+          continue;
+        }
+        const otherTargets = connectedBefore.filter(
+          (t) => t !== group.source && t !== 'YOUTUBE_MUSIC'
+        );
+        if (otherTargets.length === 0) continue;
+        for (const track of group.tracks) {
+          if (this.store.isFavoriteMirrored(track.canonicalId)) continue;
+          this.store.markFavoritesMirrored([track.canonicalId]);
+          await this.enqueueAndSync('LIKE', track, undefined, otherTargets).catch(() => null);
+        }
+      }
+    } else {
+      this.store.markFavoritesMirrored(
+        pulledByPlatform.flatMap((g) => g.tracks.map((t) => t.canonicalId))
+      );
+    }
+
+    this.store.markFullSyncCompleted();
+    await this.retryFailedJobs();
+    const snapshot = this.store.getLibrarySnapshot();
+    this.onSnapshotUpdated?.(snapshot);
+    return snapshot;
   }
 
   /**
@@ -162,7 +213,9 @@ export class SyncEngine {
     playlistId?: string,
     explicitTargets?: SyncTarget[]
   ): Promise<SyncJob | null> {
-    let targets = explicitTargets ?? this.getConnectedTargets();
+    let targets = (explicitTargets ?? this.getWritableTargets()).filter(
+      (t) => t !== 'YOUTUBE_MUSIC'
+    );
 
     // If modifying a specific playlist without crossPlatformSync, only push to its owning/linked platforms
     if (!explicitTargets && playlistId && (type === 'ADD_TO_PLAYLIST' || type === 'REMOVE_FROM_PLAYLIST')) {
@@ -203,6 +256,57 @@ export class SyncEngine {
     return this.store.getLibrarySnapshot();
   }
 
+  async syncCreatePlaylist(playlist: Playlist): Promise<void> {
+    const targets = this.getWritableTargets();
+    if (targets.length === 0) return;
+
+    const multiTargetSync = this.store.getSettings().crossPlatformSync;
+    const activeTargets = multiTargetSync ? targets : targets.slice(0, 1);
+
+    for (const target of activeTargets) {
+      try {
+        if (target === 'SPOTIFY') {
+          const created = await this.spotify.createRemotePlaylist(
+            playlist.title,
+            playlist.description
+          );
+          this.store.linkPlaylistRemoteId(playlist.id, 'SPOTIFY', created.id);
+        } else if (target === 'APPLE_MUSIC') {
+          const created = await this.appleMusic.createLibraryPlaylist(
+            playlist.title,
+            playlist.description,
+            []
+          );
+          this.store.linkPlaylistRemoteId(playlist.id, 'APPLE_MUSIC', created.id);
+        }
+      } catch {
+        // Non-fatal: local playlist remains created
+      }
+    }
+    this.onSnapshotUpdated?.(this.store.getLibrarySnapshot());
+  }
+
+  async syncRenamePlaylist(playlist: Playlist, newTitle: string): Promise<void> {
+    if (this.spotify.getAuthState().isConnected) {
+      const remoteId =
+        playlist.source === 'SPOTIFY' ? playlist.remoteId : playlist.linkedRemoteIds?.spotify;
+      if (remoteId) {
+        await this.spotify.renameRemotePlaylist(remoteId, newTitle).catch(() => null);
+      }
+    }
+    this.onSnapshotUpdated?.(this.store.getLibrarySnapshot());
+  }
+
+  async syncDeletePlaylist(playlist: Playlist): Promise<void> {
+    if (this.spotify.getAuthState().isConnected) {
+      const remoteId =
+        playlist.source === 'SPOTIFY' ? playlist.remoteId : playlist.linkedRemoteIds?.spotify;
+      if (remoteId) {
+        await this.spotify.deleteRemotePlaylist(remoteId).catch(() => null);
+      }
+    }
+  }
+
   /**
    * Creates or updates remote copies of a local/unified playlist on all connected platforms.
    */
@@ -210,7 +314,7 @@ export class SyncEngine {
     const pl = this.store.getPlaylist(playlistId);
     if (!pl) throw new Error('Çalma listesi bulunamadı.');
 
-    const targets = this.getConnectedTargets();
+    const targets = this.getWritableTargets();
     if (targets.length === 0) {
       throw new Error('Eşitlenecek bağlı bir hesap bulunmuyor.');
     }
@@ -233,24 +337,6 @@ export class SyncEngine {
         }
         if (spIds.length > 0) {
           await this.spotify.addTracksToRemotePlaylistBatch(remoteId, spIds);
-        }
-      }
-
-      if (target === 'YOUTUBE_MUSIC' && pl.source !== 'YOUTUBE_MUSIC' && this.ytMusic) {
-        const ytIds: string[] = [];
-        for (const t of pl.tracks) {
-          const ytId = await this.ytMusic.resolveVideoId(t).catch(() => null);
-          if (ytId) {
-            ytIds.push(ytId);
-            this.store.upsertTracks([{ ...t, ytVideoId: ytId }]);
-          }
-        }
-        const remoteId = pl.linkedRemoteIds?.youtubeMusic;
-        if (!remoteId) {
-          const created = await this.ytMusic.createRemotePlaylist(pl.title, pl.description, ytIds);
-          this.store.linkPlaylistRemoteId(pl.id, 'YOUTUBE_MUSIC', created.id);
-        } else if (ytIds.length > 0) {
-          await this.ytMusic.addTracksToRemotePlaylistBatch(remoteId, ytIds);
         }
       }
 
@@ -308,11 +394,6 @@ export class SyncEngine {
       this.store.linkPlaylistRemoteId(playlist.id, 'APPLE_MUSIC', created.id);
       return created.id;
     }
-    if (target === 'YOUTUBE_MUSIC' && this.ytMusic) {
-      const created = await this.ytMusic.createRemotePlaylist(playlist.title, playlist.description);
-      this.store.linkPlaylistRemoteId(playlist.id, 'YOUTUBE_MUSIC', created.id);
-      return created.id;
-    }
     return undefined;
   }
 
@@ -325,6 +406,10 @@ export class SyncEngine {
 
     for (const target of job.targets) {
       if (synced.has(target)) continue;
+      if (target === 'YOUTUBE_MUSIC') {
+        synced.add(target);
+        continue;
+      }
 
       try {
         if (target === 'SPOTIFY' && this.spotify.getAuthState().isConnected) {
@@ -361,25 +446,6 @@ export class SyncEngine {
           }
           synced.add('APPLE_MUSIC');
         }
-
-        if (target === 'YOUTUBE_MUSIC' && this.ytMusic?.getAuthState().isConnected) {
-          const videoId = await this.ytMusic.resolveVideoId(job.track);
-          if (!videoId) throw new Error('YouTube Music eşleşmesi bulunamadı');
-          this.store.upsertTracks([{ ...job.track, ytVideoId: videoId }]);
-
-          if (job.type === 'LIKE') {
-            await this.ytMusic.likeTrack(videoId);
-          } else if (job.type === 'UNLIKE') {
-            await this.ytMusic.unlikeTrack(videoId);
-          } else if (job.type === 'ADD_TO_PLAYLIST') {
-            const remoteId = await this.resolveRemotePlaylistId(playlist, 'YOUTUBE_MUSIC', canAutoCreate);
-            if (remoteId) await this.ytMusic.addTrackToRemotePlaylist(remoteId, videoId);
-          } else if (job.type === 'REMOVE_FROM_PLAYLIST') {
-            const remoteId = await this.resolveRemotePlaylistId(playlist, 'YOUTUBE_MUSIC', false);
-            if (remoteId) await this.ytMusic.removeTrackFromRemotePlaylist(remoteId, videoId);
-          }
-          synced.add('YOUTUBE_MUSIC');
-        }
       } catch (err) {
         errors.push(`${target}: ${err instanceof Error ? err.message : String(err)}`);
       }
@@ -393,6 +459,7 @@ export class SyncEngine {
     };
 
     this.store.upsertSyncJob(updated);
+    this.onSnapshotUpdated?.(this.store.getLibrarySnapshot());
     return updated;
   }
 }

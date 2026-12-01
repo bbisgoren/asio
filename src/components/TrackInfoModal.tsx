@@ -10,7 +10,7 @@ import {
 } from '../types/asio';
 import { LocalMusicGlyph, SpotifyGlyph, YouTubeMusicGlyph } from './PlatformIcons';
 
-/** "Şarkı bilgisi" penceresi. Teknik ayrıntılar yalnızca Gelişmiş modda görünür. */
+/** "Şarkı bilgisi" penceresi. Teknik ayrıntılar yalnızca "Ayrıntılı teknik görünüm" açıkken görünür. */
 export function TrackInfoModal() {
   const track = useAppStore((s) => s.infoTrack);
   const isElectron = useAppStore((s) => s.isElectron);
@@ -85,7 +85,7 @@ export function TrackInfoModal() {
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="asio-modal-enter w-full max-w-md overflow-hidden rounded-2xl bg-asio-popover p-5 shadow-2xl ring-1 ring-white/[0.09]"
+        className="asio-modal-enter max-h-[calc(100dvh-32px)] w-full max-w-md overflow-y-auto rounded-2xl bg-asio-popover p-5 shadow-2xl ring-1 ring-white/[0.09]"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3.5">

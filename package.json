@@ -7,14 +7,14 @@
   "main": "dist-electron/main.cjs",
   "scripts": {
     "dev:renderer": "vite",
-    "build:electron": "esbuild electron/main.ts electron/preload.ts --bundle --platform=node --external:electron --outdir=dist-electron --out-extension:.js=.cjs --format=cjs --sourcemap",
+    "build:electron": "esbuild electron/services/ytSabrRuntime.ts --bundle --minify --platform=node --external:electron --outfile=dist-electron/yt-sabr-runtime.cjs --format=cjs && esbuild electron/main.ts electron/preload.ts --bundle --minify --platform=node --external:electron --external:./ytSabrRuntime --external:*/ytSabrRuntime --outdir=dist-electron --out-extension:.js=.cjs --format=cjs --sourcemap",
     "dev": "npm run build:electron && concurrently -k \"vite\" \"wait-on http://localhost:5173 && electron .\"",
     "build": "vite build && npm run build:electron",
     "start": "npm run build && electron .",
     "pack": "npm run build && electron-builder --dir",
     "dist:win": "npm run build && electron-builder --win nsis portable",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test tests/matcher.test.ts tests/shift.test.ts tests/audioQuality.test.ts tests/localMusic.test.ts tests/store.test.ts tests/spotify.test.ts",
+    "test": "tsx --test tests/matcher.test.ts tests/shift.test.ts tests/audioQuality.test.ts tests/audioProxy.test.ts tests/localMusic.test.ts tests/store.test.ts tests/spotify.test.ts tests/youtubeAccount.test.ts tests/ytMusicWebEngine.test.ts tests/playbackRules.test.ts tests/spotifyEngine.test.ts tests/deviceControl.test.ts",
     "test:e2e": "playwright test"
   },
   "dependencies": {
@@ -29,16 +29,21 @@
     "@types/node": "^22.13.5",
     "@types/react": "^19.0.10",
     "@types/react-dom": "^19.0.4",
+    "@types/ws": "^8.18.2",
     "@vitejs/plugin-react": "^4.3.4",
+    "bgutils-js": "^4.0.3",
     "concurrently": "^9.1.2",
     "electron": "^34.2.0",
     "electron-builder": "^26.18.0",
     "esbuild": "^0.25.0",
+    "googlevideo": "^5.0.1",
     "tailwindcss": "^4.0.9",
     "tsx": "^4.19.3",
     "typescript": "^5.7.3",
     "vite": "^6.1.1",
-    "wait-on": "^8.0.2"
+    "wait-on": "^8.0.2",
+    "ws": "^8.23.0",
+    "youtubei.js": "^18.3.0"
   },
   "build": {
     "appId": "com.asio.desktop",

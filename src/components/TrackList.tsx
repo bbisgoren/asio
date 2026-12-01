@@ -1,4 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { thumbUrl } from '../lib/artwork';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useMenuKeyboard } from '../hooks/useMenuKeyboard';
 import {
   ArrowsClockwise,
   CaretRight,
@@ -16,6 +19,7 @@ import {
   Trash
 } from '@phosphor-icons/react';
 import { useAppStore } from '../store/useAppStore';
+import { LikeHeart, PlayingBars } from './MicroAnimations';
 import { formatArtists, formatDuration, type Track } from '../types/asio';
 import { AppleMusicGlyph, SpotifyGlyph, YouTubeMusicGlyph } from './PlatformIcons';
 
@@ -32,8 +36,11 @@ interface ActiveMenu {
   y: number;
 }
 
+const MENU_WIDTH = 236;
+
+// Dar ekranda yalnız seçenekler düğmesi kalır; beğenme menüden yapılır.
 const GRID =
-  'grid-cols-[32px_minmax(0,1.6fr)_84px_52px] lg:grid-cols-[32px_minmax(0,1.6fr)_minmax(0,1fr)_84px_52px]';
+  'gap-2.5 sm:gap-4 grid-cols-[24px_minmax(0,1fr)_28px_40px] sm:grid-cols-[32px_minmax(0,1.6fr)_84px_52px] lg:grid-cols-[32px_minmax(0,1.6fr)_minmax(0,1fr)_84px_52px]';
 
 export function TrackList({
   tracks,
@@ -66,16 +73,24 @@ export function TrackList({
   const [playlistSubOpen, setPlaylistSubOpen] = useState(false);
   const [creatingNewPl, setCreatingNewPl] = useState(false);
   const [newPlTitle, setNewPlTitle] = useState('');
+  const [playlistQuery, setPlaylistQuery] = useState('');
   const menuRef = useRef<HTMLDivElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
 
   const favSet = new Set(library.favorites.map((t) => t.canonicalId));
-  const writablePlaylists = library.playlists;
+  const onMenuKeyDown = useMenuKeyboard(menu !== null, menuRef);
+  const query = playlistQuery.trim().toLocaleLowerCase('tr-TR');
+  const writablePlaylists = library.playlists.filter(
+    (playlist) => playlist.source !== 'YOUTUBE_MUSIC' && playlist.canAddTracks !== false &&
+      playlist.title.toLocaleLowerCase('tr-TR').includes(query)
+  );
 
   const closeMenu = () => {
     setMenu(null);
     setPlaylistSubOpen(false);
     setCreatingNewPl(false);
     setNewPlTitle('');
+    setPlaylistQuery('');
   };
 
   useEffect(() => {
@@ -86,26 +101,39 @@ export function TrackList({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') closeMenu();
     };
-    const onScroll = () => closeMenu();
+    // Yalnız parça listesini taşıyan bir alan kayarsa kapat. Menünün kendi listesi
+    // veya kendiliğinden kayan sözler paneli menüyü kapatmamalı.
+    const onScroll = (e: Event) => {
+      if ((e.target as Node).contains(rootRef.current)) closeMenu();
+    };
     document.addEventListener('mousedown', onDown);
     document.addEventListener('keydown', onKey);
     window.addEventListener('scroll', onScroll, true);
+    window.addEventListener('resize', closeMenu);
     return () => {
       document.removeEventListener('mousedown', onDown);
       document.removeEventListener('keydown', onKey);
       window.removeEventListener('scroll', onScroll, true);
+      window.removeEventListener('resize', closeMenu);
     };
   }, [menu]);
 
+  // Her çizimde gerçek boyutu ölçüp menüyü pencere içinde tut ("Listeye ekle" açılınca büyür).
+  useLayoutEffect(() => {
+    const el = menuRef.current;
+    if (!menu || !el) return;
+    const margin = 8;
+    const { offsetWidth: width, offsetHeight: height } = el;
+    const x = menu.x + width > window.innerWidth - margin ? menu.x - width : menu.x;
+    el.style.left = `${Math.max(margin, Math.min(x, window.innerWidth - width - margin))}px`;
+    el.style.top = `${Math.max(margin, Math.min(menu.y, window.innerHeight - height - margin))}px`;
+  });
+
   const openMenuAt = (track: Track, clientX: number, clientY: number) => {
-    const menuWidth = 236;
-    const menuHeight = 310;
-    const safeX = Math.max(12, Math.min(clientX, window.innerWidth - menuWidth - 12));
-    const safeY = Math.max(12, Math.min(clientY, window.innerHeight - menuHeight - 12));
     setPlaylistSubOpen(false);
     setCreatingNewPl(false);
     setNewPlTitle('');
-    setMenu({ track, x: safeX, y: safeY });
+    setMenu({ track, x: clientX, y: clientY });
   };
 
   const handleCreateAndAdd = async () => {
@@ -120,9 +148,9 @@ export function TrackList({
   };
 
   return (
-    <div className="w-full">
+    <div ref={rootRef} className="w-full">
       <div
-        className={`frosted-bar sticky ${stickyTopClass} z-10 mb-1 grid ${GRID} items-center gap-4 border-b border-white/[0.06] px-2.5 py-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-asio-faint`}
+        className={`frosted-bar sticky ${stickyTopClass} z-10 mb-1 grid ${GRID} items-center border-b border-white/[0.06] px-2.5 py-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-asio-faint`}
       >
         <span className="text-right">#</span>
         <span>Başlık</span>
@@ -147,7 +175,7 @@ export function TrackList({
                 e.preventDefault();
                 openMenuAt(track, e.clientX, e.clientY);
               }}
-              className={`group relative grid h-[52px] ${GRID} items-center gap-4 rounded-lg px-2.5 transition-colors ${
+              className={`asio-track-row group relative grid h-[52px] ${GRID} items-center rounded-lg px-2.5 transition-colors ${
                 isCurrent || menuActive ? 'bg-white/[0.07]' : 'hover:bg-white/[0.05]'
               }`}
             >
@@ -158,15 +186,21 @@ export function TrackList({
                   aria-label={isCurrent && isPlaying ? 'Duraklat' : `${track.title} çal`}
                   className="flex h-7 w-7 items-center justify-center text-asio-muted hover:text-white"
                 >
-                  {isCurrent && isPlaying ? (
-                    <Pause size={14} weight="fill" className="text-asio-accent" />
+                  {isCurrent ? (
+                    <>
+                      <PlayingBars
+                        isPlaying={isPlaying}
+                        className="text-asio-accent group-hover:hidden"
+                      />
+                      {isPlaying ? (
+                        <Pause size={14} weight="fill" className="hidden text-asio-accent group-hover:block" />
+                      ) : (
+                        <Play size={14} weight="fill" className="hidden text-white group-hover:block" />
+                      )}
+                    </>
                   ) : (
                     <>
-                      <span
-                        className={`text-[13px] tabular-nums group-hover:hidden ${
-                          isCurrent ? 'text-asio-accent' : 'text-asio-faint'
-                        }`}
-                      >
+                      <span className="text-[13px] tabular-nums text-asio-faint group-hover:hidden">
                         {idx + 1}
                       </span>
                       <Play size={14} weight="fill" className="hidden text-white group-hover:block" />
@@ -181,7 +215,9 @@ export function TrackList({
               >
                 {track.artworkUrl ? (
                   <img
-                    src={track.artworkUrl}
+                    src={thumbUrl(track.artworkUrl, 64)}
+                    loading="lazy"
+                    decoding="async"
                     alt=""
                     className="h-9 w-9 shrink-0 rounded-md object-cover"
                   />
@@ -197,13 +233,13 @@ export function TrackList({
                     }`}
                   >
                     <span className="truncate">{track.title}</span>
-                    {advancedMode && (isLocalLibrary || showTechnical) && track.localFormat && (
+                    {(showTechnical || (advancedMode && isLocalLibrary)) && track.localFormat && (
                       <span className="shrink-0 rounded bg-white/[0.08] px-1.5 py-px text-[10px] font-semibold tracking-wide text-asio-muted">
                         {track.localFormat}
                       </span>
                     )}
-                    {advancedMode && showTechnical && track.spotifyId && <SpotifyGlyph size={12} />}
-                    {advancedMode && showTechnical && track.appleId && <AppleMusicGlyph size={12} />}
+                    {showTechnical && track.spotifyId && <SpotifyGlyph size={12} />}
+                    {showTechnical && track.appleId && <AppleMusicGlyph size={12} />}
                   </div>
                   <div className="truncate text-[12.5px] leading-snug text-asio-faint">
                     {formatArtists(track.artists)}
@@ -219,7 +255,7 @@ export function TrackList({
                 <button
                   type="button"
                   onClick={() => void toggleFavorite(track)}
-                  className={`flex h-7 w-7 items-center justify-center rounded-full transition-opacity ${
+                  className={`asio-press hidden h-7 w-7 items-center justify-center rounded-full sm:flex ${
                     isFav
                       ? 'text-asio-accent opacity-100'
                       : 'text-asio-muted opacity-0 hover:text-white group-hover:opacity-100 focus-visible:opacity-100'
@@ -227,7 +263,7 @@ export function TrackList({
                   aria-label={isFav ? 'Beğenilenlerden çıkar' : 'Beğen'}
                   title={isFav ? 'Beğenilenlerden çıkar' : 'Beğen'}
                 >
-                  <Heart size={15} weight={isFav ? 'fill' : 'regular'} />
+                  <LikeHeart trackId={track.canonicalId} isFavorite={isFav} size={15} />
                 </button>
 
                 <button
@@ -235,12 +271,12 @@ export function TrackList({
                   onClick={(e) => {
                     const rect = e.currentTarget.getBoundingClientRect();
                     if (menuActive) closeMenu();
-                    else openMenuAt(track, rect.right - 220, rect.bottom + 6);
+                    else openMenuAt(track, rect.right - MENU_WIDTH, rect.bottom + 6);
                   }}
                   aria-label="Şarkı seçenekleri"
                   title="Seçenekler"
                   className={`flex h-7 w-7 items-center justify-center rounded-full text-asio-muted transition-opacity hover:bg-white/[0.08] hover:text-white ${
-                    menuActive ? 'opacity-100 text-white' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'
+                    menuActive ? 'opacity-100 text-white' : 'opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100'
                   }`}
                 >
                   <DotsThree size={18} weight="bold" />
@@ -255,13 +291,15 @@ export function TrackList({
         })}
       </div>
 
-      {menu && (
+      {/* Gövdeye taşınır: dönüşüm uygulanan sayfa kutusu "fixed" konumunu kaydırıyor. */}
+      {menu && createPortal(
         <div
           ref={menuRef}
           role="menu"
+          onKeyDown={onMenuKeyDown}
           aria-label="Şarkı menüsü"
-          style={{ left: menu.x, top: menu.y }}
-          className="fixed z-50 w-[236px] rounded-xl bg-asio-popover p-1.5 shadow-2xl ring-1 ring-white/[0.1]"
+          style={{ width: MENU_WIDTH }}
+          className="fixed z-50 max-h-[calc(100dvh-16px)] overflow-y-auto overscroll-contain rounded-xl bg-asio-popover p-1.5 shadow-2xl ring-1 ring-white/[0.1]"
         >
           <MenuItem
             icon={<Play size={15} />}
@@ -294,7 +332,10 @@ export function TrackList({
             type="button"
             role="menuitem"
             aria-expanded={playlistSubOpen}
-            onClick={() => setPlaylistSubOpen((v) => !v)}
+            onClick={() => {
+              setPlaylistQuery('');
+              setPlaylistSubOpen((v) => !v);
+            }}
             className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] text-asio-text transition-colors hover:bg-white/[0.07]"
           >
             <ListPlus size={15} className="shrink-0 text-asio-muted" />
@@ -306,23 +347,7 @@ export function TrackList({
           </button>
 
           {playlistSubOpen && (
-            <div className="my-1 max-h-44 space-y-0.5 overflow-y-auto rounded-lg bg-asio-surface/80 p-1">
-              {writablePlaylists.map((pl) => (
-                <button
-                  key={pl.id}
-                  type="button"
-                  onClick={() => {
-                    void addToPlaylist(pl.id, menu.track);
-                    closeMenu();
-                  }}
-                  className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[12.5px] text-asio-text hover:bg-white/[0.08]"
-                >
-                  {pl.source === 'SPOTIFY' && <SpotifyGlyph size={11} />}
-                  {pl.source === 'YOUTUBE_MUSIC' && <YouTubeMusicGlyph size={11} />}
-                  {pl.source === 'APPLE_MUSIC' && <AppleMusicGlyph size={11} />}
-                  <span className="truncate">{pl.title}</span>
-                </button>
-              ))}
+            <div className="my-1 space-y-0.5 rounded-lg bg-asio-surface/80 p-1">
               {creatingNewPl ? (
                 <div className="flex gap-1 p-1">
                   <input
@@ -331,7 +356,10 @@ export function TrackList({
                     onChange={(e) => setNewPlTitle(e.target.value)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') void handleCreateAndAdd();
-                      if (e.key === 'Escape') setCreatingNewPl(false);
+                      if (e.key === 'Escape') {
+                        e.stopPropagation();
+                        setCreatingNewPl(false);
+                      }
                     }}
                     placeholder="Yeni liste adı"
                     className="h-7 min-w-0 flex-1 rounded-md bg-asio-elevated px-2 text-xs text-white placeholder-asio-faint outline-none focus:ring-1 focus:ring-white/40"
@@ -347,6 +375,7 @@ export function TrackList({
               ) : (
                 <button
                   type="button"
+                  role="menuitem"
                   onClick={() => setCreatingNewPl(true)}
                   className="flex w-full items-center gap-1.5 rounded-md px-2.5 py-1.5 text-left text-[12.5px] text-asio-muted hover:bg-white/[0.08] hover:text-white"
                 >
@@ -354,6 +383,38 @@ export function TrackList({
                   Yeni liste oluştur…
                 </button>
               )}
+              <input
+                type="search"
+                aria-label="Listelerde ara"
+                placeholder="Listelerde ara…"
+                value={playlistQuery}
+                onChange={(event) => setPlaylistQuery(event.target.value)}
+                className="my-1 w-full rounded-md bg-asio-elevated px-2.5 py-1.5 text-xs text-asio-text placeholder-asio-muted focus-visible:outline-2 focus-visible:outline-asio-accent"
+              />
+              <div className="max-h-44 space-y-0.5 overflow-y-auto overscroll-contain">
+                {!writablePlaylists.length && (
+                  <p role="status" className="px-2.5 py-1.5 text-xs text-asio-muted">
+                    {query ? 'Eşleşen liste yok.' : 'Eklenebilecek liste yok.'}
+                  </p>
+                )}
+                {writablePlaylists.map((pl) => (
+                  <button
+                    key={pl.id}
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      void addToPlaylist(pl.id, menu.track);
+                      closeMenu();
+                    }}
+                    className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[12.5px] text-asio-text hover:bg-white/[0.08]"
+                  >
+                    {pl.source === 'SPOTIFY' && <SpotifyGlyph size={11} />}
+                    {pl.source === 'YOUTUBE_MUSIC' && <YouTubeMusicGlyph size={11} />}
+                    {pl.source === 'APPLE_MUSIC' && <AppleMusicGlyph size={11} />}
+                    <span className="truncate">{pl.title}</span>
+                  </button>
+                ))}
+              </div>
             </div>
           )}
 
@@ -415,7 +476,8 @@ export function TrackList({
               )}
             </>
           )}
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

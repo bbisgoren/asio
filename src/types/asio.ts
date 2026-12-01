@@ -1,10 +1,16 @@
 import type { AsioBridge } from '../../electron/preload';
 export type {
+  AppBootstrapPayload,
   AppSettings,
   AppleMusicAuthState,
   ArtistSummary,
+  AsioRemoteDevice,
   AudioQuality,
   DemoLatency,
+  DeviceControlLocalInfo,
+  DiscoverFeed,
+  DiscoverSection,
+  LanLibraryBundle,
   LibrarySnapshot,
   LocalFolder,
   Platform,
@@ -13,6 +19,10 @@ export type {
   PlaybackStreamInfo,
   Playlist,
   PreferredAudioCodec,
+  RemoteCommandAction,
+  RemoteCommandPayload,
+  RemoteDevicePlatform,
+  RemotePlaybackState,
   RepeatModeSetting,
   SearchFilter,
   ShiftDestination,
@@ -23,6 +33,7 @@ export type {
   ShiftSourcePreview,
   SpotifyAuthState,
   SpotifyDevice,
+  SpotifyFallback,
   SpotifyPlaybackErrorCode,
   SpotifyPlaybackState,
   SpotifyPlayResult,
@@ -30,8 +41,11 @@ export type {
   SyncJobType,
   SyncStatusSnapshot,
   SyncTarget,
+  SystemMemoryUsage,
   Track,
-  YouTubeMusicAuthState
+  YouTubeMusicAuthState,
+  YouTubeWebPlaybackState,
+  YouTubeWebPlayResult
 } from '../../electron/types';
 export { DEFAULT_APP_SETTINGS } from '../../electron/types';
 
@@ -41,13 +55,14 @@ declare global {
   }
 }
 
+export type AccountsTabId = 'accounts' | 'shift' | 'playback' | 'library' | 'advanced';
+
 export type AppView =
   | { type: 'home' }
   | { type: 'search' }
   | { type: 'liked' }
   | { type: 'local' }
-  | { type: 'shift' }
-  | { type: 'accounts' }
+  | { type: 'accounts'; tab?: AccountsTabId }
   | { type: 'library' }
   | { type: 'playlist'; playlistId: string };
 

@@ -60,5 +60,12 @@ test('parseYouTubePlaylistUrl and parseYouTubeVideoUrl parse YouTube and YouTube
   assert.equal(parseYouTubeVideoUrl('https://music.youtube.com/watch?v=fHI8X4OXluQ&si=xyz'), 'fHI8X4OXluQ');
   assert.equal(parseYouTubeVideoUrl('https://youtu.be/bpOSxM0rNPM?t=12'), 'bpOSxM0rNPM');
   assert.equal(parseYouTubeVideoUrl('https://www.youtube.com/shorts/dX3k_QDnzHE'), 'dX3k_QDnzHE');
+  assert.equal(parseYouTubeVideoUrl('https://www.youtube.com/live/dX3k_QDnzHE'), 'dX3k_QDnzHE');
+  assert.equal(parseYouTubeVideoUrl('music.youtube.com/watch?v=fHI8X4OXluQ'), 'fHI8X4OXluQ');
+  assert.equal(parseYouTubeVideoUrl('youtu.be/bpOSxM0rNPM'), 'bpOSxM0rNPM');
+  assert.deepEqual(
+    parseYouTubePlaylistUrl('music.youtube.com/playlist?list=PL1234567890'),
+    { playlistId: 'PL1234567890' }
+  );
   assert.equal(parseYouTubeVideoUrl('not-a-youtube-url'), null);
 });

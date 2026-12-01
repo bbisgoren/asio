@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowsClockwise, CaretDown, Desktop, FolderOpen, Sparkle } from '@phosphor-icons/react';
-import { useAppStore } from '../store/useAppStore';
+import { useFitPopover } from '../hooks/useFitPopover';
+import { useMenuKeyboard } from '../hooks/useMenuKeyboard';
+import { resolveRequestedSource } from '../../electron/playbackRules';
+import { isSessionPinned, useAppStore } from '../store/useAppStore';
 import {
   LocalMusicGlyph,
   SpotifyGlyph,
@@ -31,18 +34,21 @@ export function SourceMenu({ hideCodec = false, placement = 'up' }: SourceMenuPr
   const spotifyDevices = useAppStore((s) => s.spotifyDevices);
   const selectedSpotifyDeviceId = useAppStore((s) => s.selectedSpotifyDeviceId);
   const spotifyNeedsDevice = useAppStore((s) => s.spotifyNeedsDevice);
-  const updateSettings = useAppStore((s) => s.updateSettings);
+  const selectPlaybackSource = useAppStore((s) => s.selectPlaybackSource);
   const openAltSourceModal = useAppStore((s) => s.openAltSourceModal);
-  const setTrackPreferredSource = useAppStore((s) => s.setTrackPreferredSource);
   const bindLocalFileToTrack = useAppStore((s) => s.bindLocalFileToTrack);
   const setView = useAppStore((s) => s.setView);
   const showToast = useAppStore((s) => s.showToast);
   const refreshSpotifyDevices = useAppStore((s) => s.refreshSpotifyDevices);
+  const ensureSpotifyPremiumReady = useAppStore((s) => s.ensureSpotifyPremiumReady);
   const setSelectedSpotifyDevice = useAppStore((s) => s.setSelectedSpotifyDevice);
   const openSpotifyClient = useAppStore((s) => s.openSpotifyClient);
 
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
+  useFitPopover(rootRef, popoverRef, open, placement);
+  const onMenuKeyDown = useMenuKeyboard(open, popoverRef);
 
   useEffect(() => {
     if (open && spotifyAuth.isConnected && spotifyAuth.isPremium && !settings.demoMode) {
@@ -76,28 +82,22 @@ export function SourceMenu({ hideCodec = false, placement = 'up' }: SourceMenuPr
   const localFmt = localCandidate?.localFormat ?? 'FLAC';
   const isLossless = localFmt === 'FLAC' || localFmt === 'WAV';
 
-  const activeChoice: 'auto' | 'spotify' | 'ytmusic' | 'local' = currentTrack
-    ? currentTrack.preferredSource
-      ? currentTrack.preferredSource
-      : settings.autoSourceSelect
-        ? 'auto'
-        : settings.preferredPrimarySource === 'spotify' || isSpotifyActive
-          ? 'spotify'
-          : isLocalActive
-            ? 'local'
-            : 'ytmusic'
-    : settings.autoSourceSelect
-      ? 'auto'
-      : settings.preferredPrimarySource;
+  // Menü, oynatmanın kullandığı kuralla aynı seçimi gösterir
+  const activeChoice = resolveRequestedSource(
+    currentTrack,
+    settings,
+    currentTrack ? isSessionPinned(currentTrack.canonicalId) : false
+  );
 
+  // Düğme gerçekte çalan kaynağı gösterir (ör. Spotify'da olmayan şarkı)
   const buttonIsSpotify =
-    activeChoice === 'spotify' || (Boolean(currentTrack) && isSpotifyActive);
+    currentTrack && currentStreamInfo ? isSpotifyActive : activeChoice === 'spotify';
   const buttonIsLocal =
     !buttonIsSpotify &&
     (currentTrack
       ? isLocalActive
-      : settings.preferredPrimarySource === 'local' && !settings.autoSourceSelect);
-  const buttonIsAuto = !buttonIsSpotify && !currentTrack && settings.autoSourceSelect;
+      : activeChoice === 'local');
+  const buttonIsAuto = !buttonIsSpotify && !currentTrack && activeChoice === 'auto';
 
   const buttonIcon = buttonIsSpotify ? (
     <SpotifyGlyph size={14} className="text-[#1DB954]" />
@@ -126,11 +126,8 @@ export function SourceMenu({ hideCodec = false, placement = 'up' }: SourceMenuPr
         : '';
 
   const chooseAuto = async () => {
-    await updateSettings({ autoSourceSelect: true, preferredPrimarySource: 'local' });
-    if (currentTrack?.preferredSource) {
-      await setTrackPreferredSource(currentTrack.canonicalId, null);
-    }
     setOpen(false);
+    await selectPlaybackSource('auto');
   };
 
   const chooseSpotify = async () => {
@@ -141,40 +138,28 @@ export function SourceMenu({ hideCodec = false, placement = 'up' }: SourceMenuPr
         showToast('Spotify üzerinden dinlemek için Premium hesabını bağla.');
         return;
       }
-      if (spotifyAuth.isPremium === false) {
+      const ok = await ensureSpotifyPremiumReady();
+      if (!ok) {
         showToast('Spotify üzerinden dinlemek için Spotify Premium zorunludur.');
         return;
       }
     }
-    await updateSettings({ autoSourceSelect: false, preferredPrimarySource: 'spotify' });
-    if (currentTrack) {
-      await setTrackPreferredSource(currentTrack.canonicalId, 'spotify');
-    }
     setOpen(false);
+    await selectPlaybackSource('spotify');
   };
 
   const chooseYtMusic = async () => {
-    await updateSettings({ autoSourceSelect: false, preferredPrimarySource: 'ytmusic' });
-    if (currentTrack) {
-      await setTrackPreferredSource(currentTrack.canonicalId, 'ytmusic');
-    }
     setOpen(false);
+    await selectPlaybackSource('ytmusic');
   };
 
   const chooseLocal = async () => {
-    if (currentTrack) {
-      if (localCandidate) {
-        await updateSettings({ autoSourceSelect: false, preferredPrimarySource: 'local' });
-        await setTrackPreferredSource(currentTrack.canonicalId, 'local');
-        setOpen(false);
-      } else {
-        setOpen(false);
-        await bindLocalFileToTrack(currentTrack);
-      }
+    setOpen(false);
+    if (currentTrack && !localCandidate) {
+      await bindLocalFileToTrack(currentTrack);
       return;
     }
-    await updateSettings({ autoSourceSelect: false, preferredPrimarySource: 'local' });
-    setOpen(false);
+    await selectPlaybackSource('local');
   };
 
   return (
@@ -199,9 +184,11 @@ export function SourceMenu({ hideCodec = false, placement = 'up' }: SourceMenuPr
 
       {open && (
         <div
+          ref={popoverRef}
           role="listbox"
+          onKeyDown={onMenuKeyDown}
           aria-label="Ses kaynağı"
-          className={`asio-popover-enter absolute right-0 z-40 w-[340px] max-w-[calc(100vw-24px)] rounded-[14px] bg-asio-popover p-2 shadow-2xl ring-1 ring-white/[0.08] ${
+          className={`asio-popover-enter absolute right-0 z-40 w-[340px] max-w-[calc(100vw-24px)] overflow-y-auto overscroll-contain rounded-[14px] bg-asio-popover p-2 shadow-2xl ring-1 ring-white/[0.08] ${
             placement === 'up' ? 'bottom-full mb-3' : 'top-full mt-3'
           }`}
         >
@@ -268,14 +255,9 @@ export function SourceMenu({ hideCodec = false, placement = 'up' }: SourceMenuPr
                   </div>
                 ) : (
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-asio-faint">Açık Spotify cihazı bulunamadı</span>
-                    <button
-                      type="button"
-                      onClick={() => void openSpotifyClient()}
-                      className="shrink-0 rounded-md bg-[#1DB954] px-2 py-0.5 font-medium text-black hover:brightness-110"
-                    >
-                      Spotify&apos;ı Aç
-                    </button>
+                    <span className="text-asio-faint">
+                      Dahili hafif Spotify motoru hazır (çalındığında otomatik başlar)
+                    </span>
                   </div>
                 )}
               </div>

@@ -1,3 +1,4 @@
+import { thumbUrl } from '../lib/artwork';
 import { useEffect, useRef } from 'react';
 import { ArrowsInSimple, Disc, MicrophoneStage, MusicNote, UserCircle } from '@phosphor-icons/react';
 import { findActiveLyricIndex, getTrackVisualMeta } from '../data/demoContent';
@@ -89,7 +90,7 @@ export function FullscreenPlayer() {
         <div key="artwork" className="asio-page-enter relative flex flex-1 flex-col items-center justify-center p-10">
           {currentTrack?.artworkUrl && (
             <img
-              src={currentTrack.artworkUrl}
+              src={thumbUrl(currentTrack.artworkUrl, 64)}
               alt=""
               aria-hidden="true"
               className="pointer-events-none absolute -inset-32 h-[calc(100%+16rem)] w-[calc(100%+16rem)] object-cover opacity-50 blur-[90px] saturate-150"
@@ -101,10 +102,10 @@ export function FullscreenPlayer() {
               key={currentTrack.canonicalId}
               src={currentTrack.artworkUrl}
               alt={currentTrack.title}
-              className="asio-artwork-enter relative aspect-square w-[min(460px,52vh)] rounded-2xl object-cover shadow-[0_40px_90px_rgba(0,0,0,0.55)]"
+              className="asio-cover-enter relative aspect-square w-[min(460px,52vh)] rounded-2xl object-cover shadow-[0_40px_90px_rgba(0,0,0,0.55)]"
             />
           ) : (
-            <div className="relative flex aspect-square w-[min(420px,50vh)] items-center justify-center rounded-2xl bg-black/30 text-white/40">
+            <div key={currentTrack?.canonicalId} className="asio-cover-enter relative flex aspect-square w-[min(420px,50vh)] items-center justify-center rounded-2xl bg-black/30 text-white/40">
               <MusicNote size={72} />
             </div>
           )}

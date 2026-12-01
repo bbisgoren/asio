@@ -446,6 +446,7 @@ export class AppleMusicService {
           name?: string;
           description?: { standard?: string };
           artwork?: { url?: string };
+          canEdit?: boolean;
         };
       }>;
     }>('/me/library/playlists?limit=30');
@@ -464,6 +465,7 @@ export class AppleMusicService {
         artworkUrl: formatAppleArtwork(item.attributes?.artwork?.url),
         source: 'APPLE_MUSIC',
         remoteId: item.id,
+        canAddTracks: item.attributes?.canEdit ?? this.store.getPlaylist(`am:${item.id}`)?.canAddTracks,
         trackCount: tracks.length,
         tracks,
         lastSyncedAt: Date.now()
