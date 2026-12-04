@@ -17,13 +17,27 @@
 </p>
 
 <p align="center">
+  <a href="#indir">İndir</a> ·
   <a href="#önizleme">Önizleme</a> ·
+  <a href="#bellek-kullanımı">Bellek</a> ·
   <a href="#özellikler">Özellikler</a> ·
   <a href="#mimari">Mimari</a> ·
   <a href="#kurulum">Kurulum</a> ·
   <a href="#yol-haritası">Yol haritası</a> ·
   <a href="docs/TEKNIK.md">Teknik rehber</a>
 </p>
+
+## İndir
+
+[ASIO 0.1.0](https://github.com/barisisgoren/asio/releases/tag/v0.1.0), Windows 10 ve 11.
+
+| Bilgisayar | Kurulum | Taşınabilir |
+| --- | --- | --- |
+| 64 bit (Intel, AMD) | [Setup x64](https://github.com/barisisgoren/asio/releases/download/v0.1.0/ASIO-0.1.0-Setup-x64.exe) | [Portable x64](https://github.com/barisisgoren/asio/releases/download/v0.1.0/ASIO-0.1.0-Portable-x64.exe) |
+| 32 bit | [Setup ia32](https://github.com/barisisgoren/asio/releases/download/v0.1.0/ASIO-0.1.0-Setup-ia32.exe) | [Portable ia32](https://github.com/barisisgoren/asio/releases/download/v0.1.0/ASIO-0.1.0-Portable-ia32.exe) |
+| ARM64 (denenmedi) | [Setup arm64](https://github.com/barisisgoren/asio/releases/download/v0.1.0/ASIO-0.1.0-Setup-arm64.exe) | [Portable arm64](https://github.com/barisisgoren/asio/releases/download/v0.1.0/ASIO-0.1.0-Portable-arm64.exe) |
+
+Paketlerde Windows kod imzası yoktur, SmartScreen uyarı gösterebilir. Dosya özetleri [SHA256SUMS.txt](https://github.com/barisisgoren/asio/releases/download/v0.1.0/SHA256SUMS.txt) içindedir.
 
 ## Önizleme
 
@@ -62,6 +76,20 @@ Sanatçı ve albüm sayfaları, kaydedilen albümler ve takip edilen sanatçıla
 ### Masaüstü
 
 Kapatınca tepside çalmaya devam etme, mini oynatıcı, genel medya tuşları, Windows ile başlatma (paketli sürümde), yerel ağdan cihaz kontrolü, koyu ve açık tema. Pencere daraldıkça düzen tam, kompakt ve mobil görünüme geçer. Arayüz şimdilik yalnız Türkçedir.
+
+## Bellek kullanımı
+
+![Boşta bellek: ASIO 117 MB, YouTube Music web 388 MB, Spotify masaüstü 565 MB](assets/ram.png)
+
+| Uygulama | Ortanca | Üç tur | Süreç | Oturum |
+| --- | ---: | ---: | ---: | --- |
+| ASIO 0.1.0 (x64) | 117 MB | 95 - 119 | 4 | Spotify ve YouTube Music bağlı |
+| YouTube Music web (Brave) | 388 MB | 384 - 389 | 9 | Giriş yapılmamış, boş profil |
+| Spotify masaüstü 1.3.12 | 565 MB | 532 - 578 | 7 | Kurulu uygulama, mevcut profil |
+
+Bu ölçüm yalnız boşta durumu gösterir. Müzik çalarken ölçüm yapılmadı; ASIO Spotify çalarken gizli bir web oynatıcı daha açtığı için kullanımı belirgin biçimde artar. Pencereler ekranda görünmüyordu (ASIO gizli, Spotify simge durumunda, Brave başsız). YouTube Music'in resmî masaüstü istemcisi olmadığı için web sürümü ölçüldü.
+
+Yöntem: her uygulama açıldıktan 100 saniye sonra, süreçlerinin özel çalışma kümesi toplandı. 4 Aralık 2026, Windows 11 Pro, Ryzen 9 9955HX, 32 GB RAM. Sonuçlar bilgisayara, hesaba ve sürüme göre değişir.
 
 ## Mimari
 
@@ -126,7 +154,7 @@ Hesabın varsa `signup` yerine `reauth` kullan. Son komutu Electron her yeniden 
 npm run dist:win
 ```
 
-NSIS kurulum dosyası ve taşınabilir `.exe` `release/` klasörüne yazılır. Paketleme sırasında VMP imzası otomatik atılır (`scripts/evs-sign.cjs`), imza doğrulanmazsa paket üretilmez. Windows kod imzası yoktur, bu yüzden SmartScreen uyarı gösterebilir. Henüz hazır paket yayımlanmadı.
+NSIS kurulum dosyası ve taşınabilir `.exe` `release/` klasörüne yazılır. Paketleme sırasında VMP imzası otomatik atılır (`scripts/evs-sign.cjs`), imza doğrulanmazsa paket üretilmez. Windows kod imzası yoktur, bu yüzden SmartScreen uyarı gösterebilir.
 
 ## Kullanım
 
@@ -151,7 +179,7 @@ Ayarlar > Bağlantılar bölümünden hesaplarını bağla. Yerel müzik için B
 - [ ] Kitaplıkta arama, sıralama ve klasörler
 - [ ] Yerel dinleme istatistikleri
 - [ ] İngilizce arayüz
-- [ ] Hazır kurulum paketi yayını
+- [ ] Çalma sırasında bellek ölçümü
 - [ ] Desteklenen bir Electron sürümüne yükseltme (34 artık güncelleme almıyor)
 - [ ] Yerel ağ kontrolünde şifreleme
 
