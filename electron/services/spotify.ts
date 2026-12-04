@@ -247,6 +247,10 @@ export class SpotifyService {
   private requestedEmbeddedVolume: number | undefined;
   /** Çıkış yapıldığında süren token istekleri geçersizleşir. */
   private authEpoch = 0;
+  /** Reddedilen erişim anahtarı; yeni bir giriş farklı anahtar yazınca uyarı kendiliğinden kalkar. */
+  private rejectedToken: string | null = null;
+  /** Oturum durumu arayüz isteği olmadan değiştiğinde çağrılır. */
+  onAuthChanged?: () => void;
   private embeddedPlaysInFlight = 0;
   /** Motor hazırlanırken gelen yeni oynat/duraklat istekleri eskisini geçersiz kılar. */
   private playSeq = 0;
@@ -333,9 +337,11 @@ export class SpotifyService {
 
   getAuthState(): SpotifyAuthState {
     const s = this.store.getSecrets();
-    const isConnected = Boolean(s.spotifyAccessToken);
+    const needsReconnect = Boolean(s.spotifyAccessToken) && s.spotifyAccessToken === this.rejectedToken;
+    const isConnected = Boolean(s.spotifyAccessToken) && !needsReconnect;
     return {
       isConnected,
+      needsReconnect,
       clientId: s.spotifyClientId ?? '',
       displayName: s.spotifyDisplayName,
       userId: s.spotifyUserId,
@@ -343,6 +349,18 @@ export class SpotifyService {
       product: s.spotifyProduct,
       isPremium: isConnected && s.spotifyProduct === 'premium'
     };
+  }
+
+  /** Süresi dolmuş oturumu açılışta yenilemeyi dener; reddedilirse durum güncellenir. */
+  async verifySession(): Promise<void> {
+    await this.getValidAccessToken().catch(() => null);
+  }
+
+  private markSessionRejected(epoch: number): void {
+    const token = this.store.getSecrets().spotifyAccessToken;
+    if (epoch !== this.authEpoch || !token || token === this.rejectedToken) return;
+    this.rejectedToken = token;
+    this.onAuthChanged?.();
   }
 
   setClientId(clientId: string): SpotifyAuthState {
@@ -666,6 +684,8 @@ export class SpotifyService {
   private async getValidAccessToken(): Promise<string | null> {
     const s = this.store.getSecrets();
     if (!s.spotifyAccessToken) return null;
+    // Reddedilmiş oturum her istekte yeniden denenmez
+    if (s.spotifyAccessToken === this.rejectedToken) return null;
     if (s.spotifyExpiresAt && Date.now() < s.spotifyExpiresAt - 60_000) {
       return s.spotifyAccessToken;
     }
@@ -678,8 +698,26 @@ export class SpotifyService {
       const ses = session.fromPartition(SPOTIFY_WEB_PARTITION);
       ses.setUserAgent(WEB_UA);
       const cookies = await ses.cookies.get({ name: 'sp_dc' });
-      const spDc = cookies.find((c) => c.value && c.value.length > 10)?.value;
-      if (!spDc) return null;
+      let spDc = cookies.find((c) => c.value && c.value.length > 10)?.value;
+      if (!spDc) {
+        // Çerez deposu boşalmışsa şifreli depodaki kopyadan geri yazılır
+        spDc = this.store.getSecrets().spotifySpDc;
+        if (!spDc) {
+          this.markSessionRejected(epoch);
+          return null;
+        }
+        await ses.cookies.set({
+          url: 'https://open.spotify.com',
+          domain: '.spotify.com',
+          name: 'sp_dc',
+          value: spDc,
+          secure: true,
+          httpOnly: true,
+          expirationDate: Math.floor(Date.now() / 1000) + 365 * 86_400
+        });
+        if (epoch !== this.authEpoch) return null;
+      }
+      const sessionCookie = spDc;
 
       return await new Promise<string | null>((resolve) => {
         let settled = false;
@@ -720,7 +758,7 @@ export class SpotifyService {
             spotifyAuthMethod: 'web',
             spotifyProduct: serverCfg.isPremium ? 'premium' : 'free',
             spotifyClientVersion: serverCfg.clientVersion || DEFAULT_WEB_CLIENT_VERSION,
-            spotifySpDc: spDc,
+            spotifySpDc: sessionCookie,
             ...(capturedClientToken ? { spotifyClientToken: capturedClientToken } : {})
           });
           done(capturedToken);
@@ -737,6 +775,8 @@ export class SpotifyService {
             done(capturedToken);
             return;
           }
+          // Yalnız sayfa "oturum yok" derse; zaman aşımı ya da ağ hatası oturumu düşürmez
+          if (serverCfg?.isAnonymous === true) this.markSessionRejected(epoch);
           done(null);
         }, 15_000);
 
@@ -809,7 +849,10 @@ export class SpotifyService {
             headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
             body
           });
-          if (!resp.ok) return null;
+          if (!resp.ok) {
+            if (resp.status === 400 || resp.status === 401) this.markSessionRejected(epoch);
+            return null;
+          }
 
           const data = (await resp.json()) as {
             access_token: string;

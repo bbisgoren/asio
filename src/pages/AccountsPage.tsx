@@ -398,7 +398,9 @@ function AccountsTab({ onOpenShift }: { onOpenShift: () => void }) {
               ? `Bağlı · ${spotifyAuth.displayName ?? spotifyAuth.userId ?? ''} · ${
                   spotifyAuth.isPremium ? 'Premium' : 'Ücretsiz (Spotify çalmak için Premium gerekir)'
                 }`
-              : 'Listelerin ve beğenilen şarkıların otomatik gelir'
+              : spotifyAuth.needsReconnect
+                ? 'Oturumun süresi doldu, yeniden giriş yap'
+                : 'Listelerin ve beğenilen şarkıların otomatik gelir'
           }
           footer={renderAccountError('spotify')}
         >

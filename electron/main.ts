@@ -938,6 +938,11 @@ app.whenReady().then(async () => {
   if (!gotSingleInstanceLock) return;
   store = new LocalDataStore();
   spotify = new SpotifyService(store);
+  spotify.onAuthChanged = () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('auth:spotify:changed', spotify.getAuthState());
+    }
+  };
   appleMusic = new AppleMusicService(store);
   ytMusic = new YouTubeMusicService(store);
   ytMusicWeb = new YouTubeMusicWebEngine();
@@ -994,6 +999,7 @@ app.whenReady().then(async () => {
 
   setTimeout(() => {
     const s = store.getSettings();
+    if (!s.demoMode) void spotify.verifySession();
     if (!s.demoMode && s.preferredPrimarySource === 'spotify') {
       spotify.prewarmConnectObserver();
     } else if (

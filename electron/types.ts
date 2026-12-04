@@ -231,6 +231,8 @@ export interface SpotifyAuthState {
   avatarUrl?: string;
   product?: string;
   isPremium?: boolean;
+  /** Kayıtlı oturum Spotify tarafından kabul edilmiyor; yeniden giriş gerekir. */
+  needsReconnect?: boolean;
 }
 
 export interface SpotifyDevice {

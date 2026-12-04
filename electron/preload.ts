@@ -46,6 +46,7 @@ export interface AsioBridge {
   };
   auth: {
     getSpotifyState: () => Promise<SpotifyAuthState>;
+    onSpotifyChanged: (cb: (state: SpotifyAuthState) => void) => () => void;
     getSpotifyRedirectUri: () => Promise<string>;
     setSpotifyClientId: (clientId: string) => Promise<SpotifyAuthState>;
     connectSpotify: (clientId?: string) => Promise<SpotifyAuthState>;
@@ -218,6 +219,11 @@ const api: AsioBridge = {
   },
   auth: {
     getSpotifyState: () => ipcRenderer.invoke('auth:spotify:state'),
+    onSpotifyChanged: (cb) => {
+      const listener = (_e: unknown, state: SpotifyAuthState) => cb(state);
+      ipcRenderer.on('auth:spotify:changed', listener);
+      return () => void ipcRenderer.removeListener('auth:spotify:changed', listener);
+    },
     getSpotifyRedirectUri: () => ipcRenderer.invoke('auth:spotify:redirectUri'),
     setSpotifyClientId: (clientId) => ipcRenderer.invoke('auth:spotify:setClientId', clientId),
     connectSpotify: (clientId) => ipcRenderer.invoke('auth:spotify:connect', clientId),

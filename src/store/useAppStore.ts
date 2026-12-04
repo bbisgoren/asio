@@ -1227,6 +1227,11 @@ export const useAppStore = create<AppState>((set, get) => {
         setDemoSimulation(toDemoSimulation(effectiveSettings));
         applySilentLock(effectiveSettings);
 
+        // Gerçek köprüden gelir; uygulama ömrü boyunca tek abonelik
+        window.asio?.auth.onSpotifyChanged?.((state) => {
+          if (!get().settings.demoMode) set({ spotifyAuth: state });
+        });
+
         unsubscribeLibraryUpdates?.();
         unsubscribeLibraryUpdates = getAsioBridge().library.onLibraryUpdated((snapshot) => {
           if (!get().settings.demoMode) {

@@ -766,3 +766,41 @@ test('SpotifyService stops the engine and asks for a fallback when Spotify denie
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('SpotifyService reports a rejected session instead of showing it as connected', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'asio-sp-expired-'));
+  const origFetch = globalThis.fetch;
+  try {
+    const store = new LocalDataStore(dir);
+    store.updateSecrets({
+      spotifyAccessToken: 'eski',
+      spotifyRefreshToken: 'iptal',
+      spotifyClientId: 'cid',
+      spotifyExpiresAt: Date.now() - 1000
+    });
+    const sp = new SpotifyService(store);
+    let changes = 0;
+    sp.onAuthChanged = () => void changes++;
+
+    // Ağ hatası oturumu düşürmez
+    globalThis.fetch = (async () => {
+      throw new Error('offline');
+    }) as typeof fetch;
+    await sp.verifySession();
+    assert.equal(sp.getAuthState().isConnected, true);
+
+    // Sunucunun reddetmesi düşürür
+    globalThis.fetch = (async () => new Response('{"error":"invalid_grant"}', { status: 400 })) as typeof fetch;
+    await sp.verifySession();
+    assert.equal(sp.getAuthState().isConnected, false);
+    assert.equal(sp.getAuthState().needsReconnect, true);
+    assert.equal(changes, 1);
+
+    // Çıkış yapınca uyarı da temizlenir
+    assert.equal(sp.disconnect().needsReconnect, false);
+    sp.dispose();
+  } finally {
+    globalThis.fetch = origFetch;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

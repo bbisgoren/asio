@@ -381,6 +381,7 @@ function createDemoBridge(): AsioBridge {
     },
     auth: {
       getSpotifyState: async () => ({ ...spAuth }),
+      onSpotifyChanged: () => () => {},
       getSpotifyRedirectUri: async () => 'http://127.0.0.1:43821/callback',
       setSpotifyClientId: async (clientId) => {
         spAuth = { ...spAuth, clientId };
