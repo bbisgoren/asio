@@ -45,16 +45,19 @@ The packages have no Windows code signature, so SmartScreen may warn you. Checks
 
 ## Preview
 
-![Playing, search, lyrics and theme settings](assets/demo.gif)
+![Playing, song menu, browse, devices, lyrics and themes](assets/demo.gif)
 
-[Full quality video (MP4, 40 s, silent)](assets/demo.mp4). Everything on this page was captured in demo mode. The songs, artists and lyrics are made up.
+[Full quality video (MP4, 40 s, silent)](assets/demo.mp4). Everything on this page was captured in demo mode. The songs, artists, lyrics and output devices are made up.
 
 | | |
 | --- | --- |
 | ![Playlist](assets/screenshots/playlist.png) | ![Search results](assets/screenshots/search.png) |
-| ![Artist page](assets/screenshots/artist.png) | ![Queue panel](assets/screenshots/queue.png) |
-| ![Synced lyrics](assets/screenshots/lyrics.png) | ![Playlist transfer](assets/screenshots/transfer.png) |
-| ![Appearance settings](assets/screenshots/appearance.png) | ![Light theme](assets/screenshots/light.png) |
+| ![Browse categories](assets/screenshots/browse.png) | ![Now playing panel](assets/screenshots/playing.png) |
+| ![Devices panel](assets/screenshots/devices.png) | ![Mini player and phone remote](assets/screenshots/mini.png) |
+| ![Song menu](assets/screenshots/menu.png) | ![Queue panel](assets/screenshots/queue.png) |
+| ![Artist page](assets/screenshots/artist.png) | ![Synced lyrics](assets/screenshots/lyrics.png) |
+| ![Playlist transfer](assets/screenshots/transfer.png) | ![Appearance settings](assets/screenshots/appearance.png) |
+| ![Light theme](assets/screenshots/light.png) | |
 
 ## Features
 
@@ -71,15 +74,25 @@ Spotify needs no API key or Client ID. You sign in with your own account in a wi
 
 ### Listening
 
-Songs from different sources share one queue. Drag to reorder it, or let ASIO continue with similar songs when it runs out. The player bar and Settings hold the sleep timer, shuffle and repeat. Lyrics come from LRCLIB. With time-stamped lyrics, clicking a line jumps to that moment.
+Songs from different sources share one queue. Drag to reorder it, or let ASIO continue with similar songs when it runs out. Click the cover in the player bar for the song and its artist, or right-click it to add the song to a playlist, like it, queue it, set the sleep timer or copy its link. The + button next to the heart adds the current song to a playlist. Lyrics come from LRCLIB. With time-stamped lyrics, clicking a line jumps to that moment.
+
+### Finding music
+
+"For you" on the home page mixes recommendations from the Spotify and YouTube Music accounts you connected; your history is listed separately. Discover has category tiles, and you can add your own genres. A song found on both services is listed once. YouTube Music search also returns videos after the songs. When a video has only a video frame as its picture, ASIO looks up the song's album cover and uses it if the title and artist match.
 
 ### Library
 
-There are artist and album pages, saved albums and followed artists. You can create a playlist on Spotify, on Apple Music or only in ASIO. The transfer screen reads a public link, matches songs by ISRC and name similarity, and copies them to the destination you pick.
+There are artist and album pages, saved albums and followed artists. You can create a playlist on Spotify, on Apple Music or only in ASIO. Right-clicking a playlist in the sidebar plays, shuffles, customizes, pins or deletes it. The transfer screen reads a public link, matches songs by ISRC and name similarity, and copies them to the destination you pick.
+
+### Devices
+
+- **Speakers and headphones:** pick where ASIO's sound goes in the devices panel; other apps are not affected.
+- **Phone remote:** open the address shown in the devices panel in your phone's browser and enter the pairing code. The installer lets devices on the same subnet reach ASIO through Windows Firewall.
+- **Other computers:** ASIO on another PC on the same network can be paired and controlled.
 
 ### Desktop
 
-Keep playing in the tray after closing the window, use a mini player and global media keys, start with Windows (packaged builds) and control other devices on your network. Dark and light themes are included. The layout switches between full, compact and mobile as the window narrows. The interface is available in English and Turkish (Turkish on Turkish systems, English otherwise; change it under Settings > Appearance > Language). Right-clicking a playlist in the sidebar opens its actions. To use your phone as a remote, open the address shown under Settings > App > Devices in its browser and enter the pairing code. The installer lets devices on the same subnet reach ASIO through Windows Firewall.
+Keep playing in the tray after closing the window and use global media keys. The button next to the logo opens a mini player that stays on top; the one beside it switches to a phone-sized window. ASIO can start with Windows (packaged builds). Dark and light themes are included. The interface is in Turkish on Turkish systems and in English otherwise; you can change it under Settings > Appearance > Language.
 
 ### Updates
 
@@ -97,6 +110,8 @@ The installed version downloads new GitHub releases by itself and installs them 
 ASIO uses less when nothing is playing: single readings with it open were 118 and 165 MB. It grows while playing Spotify because it runs a hidden web player.
 
 Method: the private working set of each app's processes was summed, 8 samples 5 seconds apart, while that app was playing a Spotify song and the other one was not playing. 4 December 2026, Windows 11 Pro, Ryzen 9 9955HX, 32 GB RAM. This is one run on one computer; results vary with hardware, account and version.
+
+These figures were taken before the browse page, the phone remote, speaker selection and the other recent additions, and have not been measured again.
 
 ## Architecture
 
@@ -195,6 +210,8 @@ Connect accounts under Settings > Connections. Add music folders on the My Compu
 
 - Spotify and YouTube Music support relies on unofficial web endpoints. It can break when those services change, and any risk under their terms of use is yours.
 - LAN device control is not encrypted. Turn it off under Settings > App on networks you do not trust.
+- The phone remote uses plain HTTP, so someone on the same network could read the pairing code.
+- Speaker selection may not apply when Spotify plays through an external Edge or Chrome window.
 - There are no offline downloads.
 
 ## Contributing

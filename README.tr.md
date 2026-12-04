@@ -42,16 +42,19 @@ Paketlerde Windows kod imzası yoktur; SmartScreen uyarı verebilir. Sağlama to
 
 ## Önizleme
 
-![Çalma, arama, şarkı sözleri ve tema ayarları](assets/tr/demo.gif)
+![Çalma, şarkı menüsü, göz at, cihazlar, sözler ve temalar](assets/tr/demo.gif)
 
-[Tam kalite video (MP4, 40 sn, sessiz)](assets/tr/demo.mp4). Bu sayfadaki her şey demo modunda kaydedildi. Şarkılar, sanatçılar ve sözler uydurmadır.
+[Tam kalite video (MP4, 40 sn, sessiz)](assets/tr/demo.mp4). Bu sayfadaki her şey demo modunda kaydedildi. Şarkılar, sanatçılar, sözler ve ses çıkışları uydurmadır.
 
 | | |
 | --- | --- |
 | ![Çalma listesi](assets/tr/screenshots/playlist.png) | ![Arama sonuçları](assets/tr/screenshots/search.png) |
-| ![Sanatçı sayfası](assets/tr/screenshots/artist.png) | ![Sıra paneli](assets/tr/screenshots/queue.png) |
-| ![Eşzamanlı sözler](assets/tr/screenshots/lyrics.png) | ![Çalma listesi aktarımı](assets/tr/screenshots/transfer.png) |
-| ![Görünüm ayarları](assets/tr/screenshots/appearance.png) | ![Açık tema](assets/tr/screenshots/light.png) |
+| ![Göz at kategorileri](assets/tr/screenshots/browse.png) | ![Şimdi çalıyor paneli](assets/tr/screenshots/playing.png) |
+| ![Cihazlar paneli](assets/tr/screenshots/devices.png) | ![Mini oynatıcı ve telefon kumandası](assets/tr/screenshots/mini.png) |
+| ![Şarkı menüsü](assets/tr/screenshots/menu.png) | ![Sıra paneli](assets/tr/screenshots/queue.png) |
+| ![Sanatçı sayfası](assets/tr/screenshots/artist.png) | ![Eşzamanlı sözler](assets/tr/screenshots/lyrics.png) |
+| ![Çalma listesi aktarımı](assets/tr/screenshots/transfer.png) | ![Görünüm ayarları](assets/tr/screenshots/appearance.png) |
+| ![Açık tema](assets/tr/screenshots/light.png) | |
 
 ## Özellikler
 
@@ -68,15 +71,25 @@ Spotify için API anahtarı veya Client ID gerekmez. ASIO'nun açtığı pencere
 
 ### Dinleme
 
-Farklı kaynaklardaki şarkılar tek sırayı paylaşır. Sürükleyip yeniden sıralayabilir veya sıra bitince ASIO'nun benzer şarkılarla devam etmesini sağlayabilirsin. Oynatıcı çubuğu ve Ayarlar; uyku zamanlayıcısı, karıştırma ve tekrar seçeneklerini içerir. Sözler LRCLIB'den gelir. Zaman damgalı sözlerde bir satıra tıklayınca o ana atlanır.
+Farklı kaynaklardaki şarkılar tek sırayı paylaşır. Sürükleyip yeniden sıralayabilir veya sıra bitince ASIO'nun benzer şarkılarla devam etmesini sağlayabilirsin. Oynatıcı çubuğundaki kapağa tıklayınca şarkı ve sanatçısı yanda açılır; sağ tıklayınca listeye ekleme, beğenme, sıraya alma, uyku zamanlayıcısı ve bağlantı kopyalama menüsü gelir. Kalbin yanındaki + düğmesi çalan şarkıyı listeye ekler. Sözler LRCLIB'den gelir. Zaman damgalı sözlerde bir satıra tıklayınca o ana atlanır.
+
+### Müzik bulma
+
+Ana sayfadaki "Senin için", bağladığın Spotify ve YouTube Music hesaplarının önerilerini karıştırır; geçmişin ayrı listelenir. Keşfet'te kategori kutuları vardır, kendi türlerini de ekleyebilirsin. İki serviste de bulunan şarkı tek satırda görünür. YouTube Music araması şarkılardan sonra videoları da getirir. Görseli yalnız video karesi olan bir şarkı için ASIO albüm kapağını arar; ad ve sanatçı uyuşursa onu kullanır.
 
 ### Kitaplık
 
-Sanatçı ve albüm sayfaları, kaydedilen albümler ve takip edilen sanatçılar vardır. Spotify'da, Apple Music'te veya yalnız ASIO'da çalma listesi oluşturabilirsin. Aktarım ekranı herkese açık bir bağlantıyı okur, şarkıları ISRC ve ad benzerliğiyle eşleştirir ve seçtiğin hedefe kopyalar. Kenar çubuğunda bir listeye sağ tıklayınca çalma, karıştırma, kişiselleştirme, sabitleme ve (yerel listelerde) silme seçenekleri açılır.
+Sanatçı ve albüm sayfaları, kaydedilen albümler ve takip edilen sanatçılar vardır. Spotify'da, Apple Music'te veya yalnız ASIO'da çalma listesi oluşturabilirsin. Kenar çubuğunda bir listeye sağ tıklayınca çalma, karıştırma, kişiselleştirme, sabitleme ve silme seçenekleri açılır. Aktarım ekranı herkese açık bir bağlantıyı okur, şarkıları ISRC ve ad benzerliğiyle eşleştirir ve seçtiğin hedefe kopyalar.
+
+### Cihazlar
+
+- **Hoparlör ve kulaklık:** cihaz panelinden ASIO'nun sesinin nereden çıkacağını seç; diğer uygulamalar etkilenmez.
+- **Telefon kumandası:** cihaz panelinde yazan adresi telefonunun tarayıcısında açıp eşleşme kodunu gir. Kurulum, aynı alt ağdaki cihazların Windows güvenlik duvarından ASIO'ya erişmesine izin verir.
+- **Diğer bilgisayarlar:** aynı ağdaki başka bir bilgisayardaki ASIO eşleştirilip kontrol edilebilir.
 
 ### Masaüstü
 
-Pencere kapanınca tepside çalmaya devam etme, mini oynatıcı ve genel medya tuşları, Windows ile başlatma (paketlenmiş sürümler) ve ağdaki diğer cihazları kontrol etme. Koyu ve açık tema vardır. Pencere daraldıkça düzen tam, kompakt ve mobil arasında değişir. Arayüz İngilizce ve Türkçedir (Türkçe sistemlerde Türkçe, diğerlerinde İngilizce; Ayarlar > Görünüm > Dil ile değiştirilir). Telefonu kumanda olarak kullanmak için Ayarlar > Uygulama > Cihazlar altında yazan adresi telefonun tarayıcısında açıp eşleşme kodunu gir. Kurulum, aynı alt ağdaki cihazların Windows güvenlik duvarından ASIO'ya erişmesine izin verir.
+Pencere kapanınca tepside çalmaya devam eder, genel medya tuşları çalışır. Logonun yanındaki düğme hep üstte duran mini oynatıcıyı açar; yanındaki düğme pencereyi telefon boyutuna getirir. ASIO Windows ile başlayabilir (paketlenmiş sürümler). Koyu ve açık tema vardır. Arayüz Türkçe sistemlerde Türkçe, diğerlerinde İngilizcedir; Ayarlar > Görünüm > Dil ile değiştirilir.
 
 ### Güncellemeler
 
@@ -94,6 +107,8 @@ Kurulu sürüm yeni GitHub sürümlerini kendiliğinden indirir ve yeniden başl
 Bir şey çalmazken ASIO daha az kullanır: açıkken alınan tekil okumalar 118 ve 165 MB'tı. Spotify çalarken gizli bir web oynatıcı çalıştırdığı için artar.
 
 Yöntem: her uygulama bir Spotify şarkısı çalarken (diğeri çalmıyorken) işlemlerinin özel çalışma kümesi toplandı; 5 saniye arayla 8 örnek alındı. 4 Aralık 2026, Windows 11 Pro, Ryzen 9 9955HX, 32 GB RAM. Bu, tek bilgisayarda tek ölçümdür; sonuçlar donanıma, hesaba ve sürüme göre değişir.
+
+Bu değerler Göz at sayfası, telefon kumandası, hoparlör seçimi ve diğer son yeniliklerden önce alındı; yeniden ölçülmedi.
 
 ## Mimari
 
@@ -180,6 +195,8 @@ Hesapları Ayarlar > Bağlantılar bölümünden bağla. Müzik klasörlerini Bi
 
 - Spotify ve YouTube Music desteği resmî olmayan web uçlarına dayanır. Bu hizmetler değişince bozulabilir; kullanım koşullarından doğan risk sana aittir.
 - Yerel ağ cihaz kontrolü şifreli değildir. Güvenmediğin ağlarda Ayarlar > Uygulama bölümünden kapat.
+- Telefon kumandası düz HTTP kullanır; aynı ağdaki biri eşleşme kodunu okuyabilir.
+- Spotify harici bir Edge ya da Chrome penceresinden çalıyorsa hoparlör seçimi uygulanmayabilir.
 - Çevrimdışı indirme yoktur.
 
 ## Katkı
