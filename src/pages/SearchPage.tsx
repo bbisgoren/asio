@@ -266,7 +266,7 @@ export function SearchPage() {
           </>
         ) : query.trim() ? (
           <div className="py-16 text-sm text-[#a7a7a7]">
-            {t('No results for &ldquo;')}{query}&rdquo;.
+            {t('No results for “')}{query}&rdquo;.
           </div>
         ) : (
           <div className="space-y-7 pb-6 pt-3">

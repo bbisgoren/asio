@@ -87,17 +87,16 @@ The installed version downloads new GitHub releases by itself and installs them 
 
 ## Memory use
 
-![Idle memory: ASIO 95 MB, YouTube Music web 441 MB, Spotify desktop 538 MB](assets/ram.png)
+![Memory while playing Spotify: ASIO 321 MB, Spotify desktop 620 MB](assets/ram.png)
 
-| App | Median | Three runs | Processes | Session |
-| --- | ---: | ---: | ---: | --- |
-| ASIO 0.1 (x64) | 95 MB | 93 - 116 | 4 | Account data stored; the Spotify session was not verified during the run |
-| YouTube Music web (Brave) | 441 MB | 437 - 445 | 10 | Signed in, separate profile |
-| Spotify desktop 1.3.12 | 538 MB | 537 - 544 | 7 | Installed app, signed in |
+| App | While playing (median) | Range of 8 samples | Processes |
+| --- | ---: | ---: | ---: |
+| ASIO 0.1.1 (x64) | 321 MB | 314 - 324 | 8 |
+| Spotify desktop 1.3.12 | 620 MB | 613 - 624 | 7 |
 
-These are idle figures. Nothing was measured during playback, and ASIO uses noticeably more while playing Spotify because it opens a hidden web player. No window was visible (ASIO hidden, Spotify minimized, Brave headless). YouTube Music has no official desktop client, so the web version was measured.
+ASIO uses less when nothing is playing: single readings with it open were 118 and 165 MB. It grows while playing Spotify because it runs a hidden web player.
 
-Method: 100 seconds after launch, the private working set of each app's processes was summed. 4 December 2026, Windows 11 Pro, Ryzen 9 9955HX, 32 GB RAM, using the earlier Turkish language build of ASIO 0.1. Results vary with hardware, account and version.
+Method: the private working set of each app's processes was summed, 8 samples 5 seconds apart, while that app was playing a Spotify song and the other one was not playing. 4 December 2026, Windows 11 Pro, Ryzen 9 9955HX, 32 GB RAM. This is one run on one computer; results vary with hardware, account and version.
 
 ## Architecture
 
@@ -189,7 +188,6 @@ Connect accounts under Settings > Connections. Add music folders on the My Compu
 - [ ] Search, sorting and folders in the library
 - [ ] Local listening statistics
 - [x] Turkish as a selectable language
-- [ ] Memory measurements during playback
 - [ ] Upgrade to a supported Electron release (34 no longer gets updates)
 - [ ] Encryption for LAN control
 

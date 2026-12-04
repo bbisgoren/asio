@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/banner.png" alt="Bir çalma listesi gösteren ASIO" width="100%">
+  <img src="assets/tr/banner.png" alt="Bir çalma listesi gösteren ASIO" width="100%">
 </p>
 
 <p align="center">
@@ -42,16 +42,16 @@ Paketlerde Windows kod imzası yoktur; SmartScreen uyarı verebilir. Sağlama to
 
 ## Önizleme
 
-![Çalma, arama, şarkı sözleri ve tema ayarları](assets/demo.gif)
+![Çalma, arama, şarkı sözleri ve tema ayarları](assets/tr/demo.gif)
 
-[Tam kalite video (MP4, 40 sn, sessiz)](assets/demo.mp4). Bu sayfadaki her şey demo modunda kaydedildi. Şarkılar, sanatçılar ve sözler uydurmadır.
+[Tam kalite video (MP4, 40 sn, sessiz)](assets/tr/demo.mp4). Bu sayfadaki her şey demo modunda kaydedildi. Şarkılar, sanatçılar ve sözler uydurmadır.
 
 | | |
 | --- | --- |
-| ![Çalma listesi](assets/screenshots/playlist.png) | ![Arama sonuçları](assets/screenshots/search.png) |
-| ![Sanatçı sayfası](assets/screenshots/artist.png) | ![Sıra paneli](assets/screenshots/queue.png) |
-| ![Eşzamanlı sözler](assets/screenshots/lyrics.png) | ![Çalma listesi aktarımı](assets/screenshots/transfer.png) |
-| ![Görünüm ayarları](assets/screenshots/appearance.png) | ![Açık tema](assets/screenshots/light.png) |
+| ![Çalma listesi](assets/tr/screenshots/playlist.png) | ![Arama sonuçları](assets/tr/screenshots/search.png) |
+| ![Sanatçı sayfası](assets/tr/screenshots/artist.png) | ![Sıra paneli](assets/tr/screenshots/queue.png) |
+| ![Eşzamanlı sözler](assets/tr/screenshots/lyrics.png) | ![Çalma listesi aktarımı](assets/tr/screenshots/transfer.png) |
+| ![Görünüm ayarları](assets/tr/screenshots/appearance.png) | ![Açık tema](assets/tr/screenshots/light.png) |
 
 ## Özellikler
 
@@ -84,21 +84,20 @@ Kurulu sürüm yeni GitHub sürümlerini kendiliğinden indirir ve yeniden başl
 
 ## Bellek kullanımı
 
-![Boştaki bellek: ASIO 95 MB, YouTube Music web 441 MB, Spotify masaüstü 538 MB](assets/ram.png)
+![Spotify çalarken bellek: ASIO 321 MB, Spotify masaüstü 620 MB](assets/tr/ram.png)
 
-| Uygulama | Medyan | Üç ölçüm | İşlem sayısı | Oturum |
-| --- | ---: | ---: | ---: | --- |
-| ASIO 0.1 (x64) | 95 MB | 93 - 116 | 4 | Hesap verisi kayıtlı; ölçüm sırasında Spotify oturumu doğrulanmadı |
-| YouTube Music web (Brave) | 441 MB | 437 - 445 | 10 | Giriş yapılmış, ayrı profil |
-| Spotify masaüstü 1.3.12 | 538 MB | 537 - 544 | 7 | Kurulu uygulama, giriş yapılmış |
+| Uygulama | Çalarken (medyan) | 8 örneğin aralığı | İşlem sayısı |
+| --- | ---: | ---: | ---: |
+| ASIO 0.1.1 (x64) | 321 MB | 314 - 324 | 8 |
+| Spotify masaüstü 1.3.12 | 620 MB | 613 - 624 | 7 |
 
-Bunlar boştaki değerlerdir. Çalma sırasında ölçüm yapılmadı; ASIO, Spotify çalarken gizli bir web oynatıcı açtığı için belirgin biçimde daha fazla bellek kullanır. Görünür pencere yoktu (ASIO gizli, Spotify simge durumunda, Brave arayüzsüz). YouTube Music'in resmî masaüstü istemcisi olmadığından web sürümü ölçüldü.
+Bir şey çalmazken ASIO daha az kullanır: açıkken alınan tekil okumalar 118 ve 165 MB'tı. Spotify çalarken gizli bir web oynatıcı çalıştırdığı için artar.
 
-Yöntem: açılıştan 100 saniye sonra her uygulamanın işlemlerinin özel çalışma kümesi toplandı. 4 Aralık 2026, Windows 11 Pro, Ryzen 9 9955HX, 32 GB RAM, ASIO 0.1'in önceki Türkçe derlemesi. Sonuçlar donanıma, hesaba ve sürüme göre değişir.
+Yöntem: her uygulama bir Spotify şarkısı çalarken (diğeri çalmıyorken) işlemlerinin özel çalışma kümesi toplandı; 5 saniye arayla 8 örnek alındı. 4 Aralık 2026, Windows 11 Pro, Ryzen 9 9955HX, 32 GB RAM. Bu, tek bilgisayarda tek ölçümdür; sonuçlar donanıma, hesaba ve sürüme göre değişir.
 
 ## Mimari
 
-![Mimari şeması](assets/architecture.png)
+![Mimari şeması](assets/tr/architecture.png)
 
 Arayüzün Node API'lerine erişimi yoktur. Her istek `preload.ts` köprüsünden ana işleme gider. Spotify sesi, görünmez bir penceredeki web oynatıcıdan gelir; pencere 90 saniye hareketsizlikten sonra kapanır. Ayrıntılar [teknik notlarda](docs/TECHNICAL.md).
 
@@ -174,7 +173,6 @@ Hesapları Ayarlar > Bağlantılar bölümünden bağla. Müzik klasörlerini Bi
 - [ ] Kitaplıkta arama, sıralama ve klasörler
 - [ ] Yerel dinleme istatistikleri
 - [x] Seçilebilir Türkçe dil
-- [ ] Çalma sırasında bellek ölçümü
 - [ ] Desteklenen bir Electron sürümüne geçiş (34 artık güncelleme almıyor)
 - [ ] Yerel ağ kontrolünde şifreleme
 

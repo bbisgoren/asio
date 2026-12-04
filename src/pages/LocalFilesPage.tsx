@@ -307,7 +307,7 @@ export function LocalFilesPage() {
           </div>
         ) : filteredTracks.length === 0 ? (
           <div className="mx-2 rounded-xl bg-white/[0.03] py-12 text-center text-sm text-asio-muted">
-            {t('No songs matching &ldquo;')}{filterQuery}&rdquo;.
+            {t('No songs matching “')}{filterQuery}&rdquo;.
           </div>
         ) : (
           <TrackList tracks={filteredTracks} isLocalLibrary />
