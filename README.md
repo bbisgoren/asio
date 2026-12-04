@@ -79,13 +79,13 @@ Kapatınca tepside çalmaya devam etme, mini oynatıcı, genel medya tuşları, 
 
 ## Bellek kullanımı
 
-![Boşta bellek: ASIO 117 MB, YouTube Music web 388 MB, Spotify masaüstü 565 MB](assets/ram.png)
+![Boşta bellek: ASIO 95 MB, YouTube Music web 441 MB, Spotify masaüstü 538 MB](assets/ram.png)
 
 | Uygulama | Ortanca | Üç tur | Süreç | Oturum |
 | --- | ---: | ---: | ---: | --- |
-| ASIO 0.1.0 (x64) | 117 MB | 95 - 119 | 4 | Spotify ve YouTube Music bağlı |
-| YouTube Music web (Brave) | 388 MB | 384 - 389 | 9 | Giriş yapılmamış, boş profil |
-| Spotify masaüstü 1.3.12 | 565 MB | 532 - 578 | 7 | Kurulu uygulama, mevcut profil |
+| ASIO 0.1.0 (x64) | 95 MB | 93 - 116 | 4 | Spotify ve YouTube Music bağlı |
+| YouTube Music web (Brave) | 441 MB | 437 - 445 | 10 | Giriş yapılı, ayrı profil |
+| Spotify masaüstü 1.3.12 | 538 MB | 537 - 544 | 7 | Kurulu uygulama, giriş yapılı |
 
 Bu ölçüm yalnız boşta durumu gösterir. Müzik çalarken ölçüm yapılmadı; ASIO Spotify çalarken gizli bir web oynatıcı daha açtığı için kullanımı belirgin biçimde artar. Pencereler ekranda görünmüyordu (ASIO gizli, Spotify simge durumunda, Brave başsız). YouTube Music'in resmî masaüstü istemcisi olmadığı için web sürümü ölçüldü.
 
