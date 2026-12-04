@@ -9,7 +9,7 @@ import {
   type ExtractedArtwork
 } from './localMusic';
 import type { MetadataMatchingEngine } from './matcher';
-import { isPeerStreamUrl, type LocalDataStore } from './store';
+import { isPairedStreamUrl, isPeerStreamUrl, type LocalDataStore } from './store';
 import { electronFetch } from './youtubePoToken';
 import type { YouTubeMusicService } from './ytmusic';
 
@@ -433,6 +433,7 @@ export class LocalAudioProxy {
           'Content-Type': mimeType,
         });
         const fileStream = fs.createReadStream(filePath, { start, end });
+        fileStream.on('error', () => res.destroy());
         req.on('close', () => fileStream.destroy());
         fileStream.pipe(res);
         return;
@@ -445,6 +446,7 @@ export class LocalAudioProxy {
       'Content-Type': mimeType,
     });
     const fileStream = fs.createReadStream(filePath);
+    fileStream.on('error', () => res.destroy());
     req.on('close', () => fileStream.destroy());
     fileStream.pipe(res);
   }
@@ -528,7 +530,7 @@ export class LocalAudioProxy {
       const localTarget = useLocalTarget();
       if (localTarget) return localTarget;
       // Addresses saved by older versions follow the same rule.
-      if (isPeerStreamUrl(track.remoteStreamUrl)) {
+      if (isPairedStreamUrl(track.remoteStreamUrl, this.store.getPairedDevices())) {
         this.streamInfoCache.set(canonicalId, {
           canonicalId,
           activeSource: 'remote',
@@ -797,6 +799,8 @@ export class LocalAudioProxy {
       'User-Agent': userAgent
     };
     if (range) headers['Range'] = range;
-    return electronFetch(streamUrl, { headers, signal });
+    // A peer must not redirect the request elsewhere or receive this app's cookies
+    const peerOnly = isPeerStreamUrl(streamUrl) ? ({ redirect: 'error', credentials: 'omit' } as const) : {};
+    return electronFetch(streamUrl, { headers, signal, ...peerOnly });
   }
 }

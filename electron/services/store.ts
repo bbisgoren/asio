@@ -145,6 +145,16 @@ export function isPeerStreamUrl(value: unknown): value is string {
   }
 }
 
+/** Only a stream served by a currently paired device may be fetched; any other address is ignored. */
+export function isPairedStreamUrl(
+  value: unknown,
+  paired: ReadonlyArray<{ host: string; port: number }>
+): value is string {
+  if (!isPeerStreamUrl(value)) return false;
+  const url = new URL(value);
+  return paired.some((p) => p.host === url.hostname && p.port === Number(url.port || 80));
+}
+
 /** IDs such as `__proto__` could create forged entries if written to the record dictionary. */
 function isSafeRecordKey(key: unknown): key is string {
   return typeof key === 'string' && !(key in Object.prototype);

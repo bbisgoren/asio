@@ -179,3 +179,28 @@ test('LocalAudioProxy streams first SABR chunk immediately without waiting for f
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('LocalAudioProxy survives a local file that cannot be read after it was found', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'asio-proxy-unreadable-'));
+  try {
+    // A directory passes the existence and size checks but fails when it is read
+    const unreadable = path.join(dir, 'broken.mp3');
+    fs.mkdirSync(unreadable);
+    const store = new LocalDataStore(dir);
+    store.upsertTracks([
+      { canonicalId: 'local:broken', title: 'Broken', artists: [{ id: 'a', name: 'A' }], durationMs: 1000, localPath: unreadable }
+    ]);
+    const proxy = new LocalAudioProxy(store, {} as MetadataMatchingEngine, {} as YouTubeMusicService);
+    await proxy.start();
+    try {
+      await fetch(proxy.getStreamUrl('local:broken'))
+        .then((r) => r.arrayBuffer())
+        .catch(() => null);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    } finally {
+      proxy.close();
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

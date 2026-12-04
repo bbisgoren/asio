@@ -2,13 +2,16 @@ import { parseBrowserCommand } from '../electron/services/browserDiscovery';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import WebSocket from 'ws';
 import { DeviceControlService } from '../electron/services/deviceControl';
 import { isLocalNetworkAddress } from '../electron/services/lanGuard';
-import { LocalDataStore, type SecretCodec } from '../electron/services/store';
+import { parseAppleMusicUrl as parseAppleMusicApiUrl } from '../electron/services/appleMusic';
+import { parseAppleMusicUrl } from '../electron/services/urlParsers';
+import { isPairedStreamUrl, LocalDataStore, type SecretCodec } from '../electron/services/store';
 import { isAllowedAppNavigation, isSafeExternalUrl } from '../electron/windowSecurity';
 
 const tempDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'asio-security-'));
@@ -209,4 +212,51 @@ test('default browser command is accepted only for automatable Chromium browsers
   assert.equal(parseBrowserCommand(String.raw`C:\Apps\chrome.exe -- "%1"`), String.raw`C:\Apps\chrome.exe`);
   assert.equal(parseBrowserCommand(String.raw`"C:\Program Files\Mozilla Firefox\firefox.exe" -url "%1"`), null);
   assert.equal(parseBrowserCommand('rundll32 something'), null);
+});
+
+test('only streams from a paired device address are treated as peer streams', () => {
+  const paired = [{ host: '192.168.1.20', port: 43825 }];
+  assert.equal(isPairedStreamUrl('http://192.168.1.20:43825/api/stream?id=a&token=b', paired), true);
+  for (const url of [
+    'http://192.168.1.20:80/api/stream',
+    'http://192.168.1.99:43825/api/stream',
+    'http://example.com/api/stream',
+    'http://127.0.0.1:43825/api/stream',
+    'file:///api/stream',
+    undefined
+  ]) {
+    assert.equal(isPairedStreamUrl(url, paired), false, String(url));
+  }
+});
+
+test('Apple Music links must use the exact https host', () => {
+  for (const parse of [parseAppleMusicUrl, parseAppleMusicApiUrl]) {
+    assert.ok(parse('https://music.apple.com/us/playlist/x/pl.123'));
+    for (const url of [
+      'https://music.apple.com.example.com/us/playlist/x/pl.123',
+      'https://evilmusic.apple.com.example.com/us/album/x/1',
+      'http://music.apple.com/us/playlist/x/pl.123'
+    ]) {
+      assert.equal(parse(url), null, url);
+    }
+  }
+});
+
+test('a malformed request target gets an error response instead of an unhandled rejection', async () => {
+  const dir = tempDir();
+  const { service, port } = await startService(dir);
+  try {
+    const reply = await new Promise<string>((resolve, reject) => {
+      const socket = net.connect(port, '127.0.0.1', () => socket.write('GET http://a:b/ HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n'));
+      let data = '';
+      socket.setTimeout(3000, () => socket.destroy(new Error('no response')));
+      socket.on('data', (chunk) => (data += chunk));
+      socket.on('close', () => resolve(data));
+      socket.on('error', reject);
+    });
+    assert.match(reply, /^HTTP\/1\.1 400/);
+  } finally {
+    service.dispose();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

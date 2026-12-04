@@ -168,7 +168,14 @@ export class GoogleYouTubeAccount {
     return new Promise((resolve, reject) => {
       let redirectUri = '';
       const server = http.createServer((req, res) => {
-        const url = new URL(req.url ?? '/', redirectUri || 'http://127.0.0.1');
+        let url: URL;
+        try {
+          url = new URL(req.url ?? '/', redirectUri || 'http://127.0.0.1');
+        } catch {
+          res.writeHead(400, { Connection: 'close' });
+          res.end();
+          return;
+        }
         // Ignore requests with a mismatched state (such as favicons or other processes).
         if (url.searchParams.get('state') !== expectedState) {
           res.writeHead(404, { Connection: 'close' });

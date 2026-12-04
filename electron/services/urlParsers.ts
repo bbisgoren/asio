@@ -3,7 +3,7 @@ export function parseAppleMusicUrl(
 ): { storefront: string; kind: 'playlist' | 'album'; id: string } | null {
   try {
     const u = new URL(rawUrl.trim());
-    if (!u.hostname.includes('music.apple.com')) return null;
+    if (u.protocol !== 'https:' || u.hostname !== 'music.apple.com') return null;
     const parts = u.pathname.split('/').filter(Boolean);
     if (parts.length < 3) return null;
     const storefront = parts[0].length === 2 ? parts[0].toLowerCase() : 'tr';

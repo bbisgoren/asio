@@ -566,7 +566,7 @@ export function parseAppleMusicUrl(
 ): { storefront: string; kind: 'playlist' | 'album'; id: string } | null {
   try {
     const u = new URL(rawUrl.trim());
-    if (!u.hostname.includes('music.apple.com')) return null;
+    if (u.protocol !== 'https:' || u.hostname !== 'music.apple.com') return null;
     const parts = u.pathname.split('/').filter(Boolean);
     // Expected: /{storefront}/playlist/{slug}/{id} or /{storefront}/album/{slug}/{id}
     if (parts.length < 3) return null;

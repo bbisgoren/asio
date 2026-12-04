@@ -625,7 +625,13 @@ export class DeviceControlService {
       return;
     }
 
-    const url = new URL(req.url ?? '/', `http://127.0.0.1:${this.httpPort}`);
+    let url: URL;
+    try {
+      url = new URL(req.url ?? '/', `http://127.0.0.1:${this.httpPort}`);
+    } catch {
+      this.sendJson(res, 400, { error: 'Bad request.' });
+      return;
+    }
     const remoteIp = (req.socket.remoteAddress ?? '').replace(/^::ffff:/, '');
 
     try {
@@ -813,6 +819,7 @@ export class DeviceControlService {
           'Content-Type': mimeType
         });
         const stream = fs.createReadStream(filePath, { start, end });
+        stream.on('error', () => res.destroy());
         req.on('close', () => stream.destroy());
         stream.pipe(res);
         return;
@@ -825,6 +832,7 @@ export class DeviceControlService {
       'Content-Type': mimeType
     });
     const stream = fs.createReadStream(filePath);
+    stream.on('error', () => res.destroy());
     req.on('close', () => stream.destroy());
     stream.pipe(res);
   }

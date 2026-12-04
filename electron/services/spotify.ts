@@ -608,8 +608,13 @@ export class SpotifyService {
       }, 180_000);
 
       const server = http.createServer((req, res) => {
-        const url = new URL(req.url ?? '/', `http://127.0.0.1:${CALLBACK_PORT}`);
-        if (url.pathname !== '/callback') {
+        let url: URL | null = null;
+        try {
+          url = new URL(req.url ?? '/', `http://127.0.0.1:${CALLBACK_PORT}`);
+        } catch {
+          // Malformed request target
+        }
+        if (!url || url.pathname !== '/callback') {
           res.writeHead(404);
           res.end();
           return;
