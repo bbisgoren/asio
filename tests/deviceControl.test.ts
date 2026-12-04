@@ -306,3 +306,30 @@ test('parallel pairing requests cannot bypass the PIN attempt limit', async () =
     assert.equal(statuses.filter((s) => s === 429).length, 15);
   });
 });
+
+test('Browser remote needs the pairing code, takes only playback commands and rejects other origins', async () => {
+  await withService(async ({ service, commands }) => {
+    const { httpPort } = service as unknown as { httpPort: number };
+    const base = `http://127.0.0.1:${httpPort}`;
+    const post = (route: string, body: unknown, headers: Record<string, string> = {}) =>
+      fetch(base + route, { method: 'POST', headers: { Connection: 'close', ...headers }, body: JSON.stringify(body) });
+    const { pin } = service.getLocalInfo();
+
+    assert.match(await (await fetch(base + '/')).text(), /id="login"/);
+    assert.equal((await post('/api/web/login', { pin: pin === '000000' ? '111111' : '000000' })).status, 403);
+    assert.equal((await post('/api/web/login', { pin }, { Origin: 'http://evil.example' })).status, 403);
+
+    const login = await post('/api/web/login', { pin }, { Origin: base });
+    assert.equal(login.status, 200);
+    const auth = { Authorization: `Bearer ${((await login.json()) as { token: string }).token}` };
+
+    assert.equal((await post('/api/web/command', { action: 'NEXT' }, auth)).status, 200);
+    assert.equal((await post('/api/web/command', { action: 'PLAY_QUEUE', tracks: [] }, auth)).status, 400);
+    assert.deepEqual(commands.map((command) => command.action), ['NEXT']);
+    // The browser token does not open the paired-device API.
+    assert.equal((await fetch(base + '/api/library', { headers: auth })).status, 401);
+
+    service.regeneratePin();
+    assert.equal((await post('/api/web/command', { action: 'NEXT' }, auth)).status, 401);
+  });
+});

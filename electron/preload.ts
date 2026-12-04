@@ -41,6 +41,8 @@ export interface AsioBridge {
     close: () => Promise<void>;
     /** Toggles the mini player and returns whether it is open. */
     toggleMini: () => Promise<boolean>;
+    /** Toggles the phone-sized window and returns whether it is on. */
+    toggleMobile: () => Promise<boolean>;
     toggleDevTools: () => Promise<void>;
     onTrayMediaAction: (cb: (action: 'toggle' | 'next' | 'prev') => void) => () => void;
   };
@@ -209,6 +211,12 @@ const api: AsioBridge = {
       // A hidden or covered window may not emit a resize event; update the layout anyway.
       setTimeout(() => window.dispatchEvent(new Event('resize')), 150);
       return mini;
+    },
+    toggleMobile: async () => {
+      const on = await ipcRenderer.invoke('window:toggleMobile');
+      // A hidden or covered window may not emit a resize event; update the layout anyway.
+      setTimeout(() => window.dispatchEvent(new Event('resize')), 150);
+      return on;
     },
     toggleDevTools: () => ipcRenderer.invoke('window:toggleDevTools'),
     onTrayMediaAction: (cb) => {

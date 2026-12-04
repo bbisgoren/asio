@@ -21,7 +21,11 @@ export interface AppSettings {
   /** Appearance customization. */
   theme: ThemeMode;
   /** Interface language. */
-  language: 'en' | 'tr';
+  uiLanguage: 'system' | 'en' | 'tr';
+  /** Name of the speaker or headphones ASIO plays through; '' follows Windows. */
+  audioOutput: string;
+  /** Genres the user added to Discover. */
+  discoverGenres: string[];
   /** Keep playing in the tray when the window is closed. */
   /** Whether Spotify Premium has been applied once as the default source. */
   spotifyDefaultApplied: boolean;
@@ -83,7 +87,9 @@ export type DemoLatency = 0 | 300 | 1500;
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
   theme: 'dark',
-  language: 'en',
+  uiLanguage: 'system',
+  audioOutput: '',
+  discoverGenres: [],
   spotifyDefaultApplied: false,
   closeToTray: false,
   launchAtLogin: false,
@@ -426,6 +432,7 @@ export type RemoteCommandAction =
   | 'TOGGLE_MUTE'
   | 'TOGGLE_SHUFFLE'
   | 'CYCLE_REPEAT'
+  | 'TOGGLE_FAVORITE'
   | 'PLAY_QUEUE'
   | 'PLAY_NEXT'
   | 'ADD_TO_QUEUE'

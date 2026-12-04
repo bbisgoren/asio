@@ -1,3 +1,4 @@
+import { audioOutputScript } from '../audioOutput';
 import { t } from '../i18n';
 import { app } from 'electron';
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
@@ -223,6 +224,7 @@ export class SpotifyWebEngine {
   private readonly launchBrowser: NonNullable<SpotifyWebEngineOptions['launchBrowser']>;
   private proc: ChildProcess | null = null;
   private cdp: CdpSession | null = null;
+  private audioOutput = '';
   private sdkServer: SdkPlayerServer | null = null;
   /** Do not launch a new browser with the same profile until the closing browser releases it. */
   private browserExit: Promise<void> | null = null;
@@ -368,6 +370,11 @@ export class SpotifyWebEngine {
     return promise;
   }
 
+  setAudioOutput(label: string): void {
+    this.audioOutput = label;
+    void this.cdp?.send('Runtime.evaluate', { expression: audioOutputScript(label) }).catch(() => {});
+  }
+
   async ensureStarted(auth: SpotifyWebEngineAuth): Promise<SpotifyWebEngineStartResult> {
     if (this.isRunning() && this.deviceId) {
       this.touchActivity();
@@ -484,6 +491,8 @@ export class SpotifyWebEngine {
       this.cdp = cdp;
       this.watchPlaybackLicenses(cdp);
       await cdp.send('Page.enable');
+      // Runs on every page the player loads, before its own scripts.
+      await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: audioOutputScript(this.audioOutput) }).catch(() => {});
       await cdp.send('Network.enable');
       await cdp.send('Runtime.enable');
       if (gen !== this.generation) return cancelled;
@@ -498,6 +507,7 @@ export class SpotifyWebEngine {
         if (gen !== this.generation) return cancelled;
         this.activePath = 'full';
       }
+      this.setAudioOutput(this.audioOutput);
 
       assertOwned();
       this.deviceId = deviceId;

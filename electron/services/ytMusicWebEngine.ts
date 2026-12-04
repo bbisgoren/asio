@@ -1,3 +1,4 @@
+import { audioOutputScript } from '../audioOutput';
 import { t } from '../i18n';
 import { app, BrowserWindow, session } from 'electron';
 import type { YouTubeWebPlaybackState, YouTubeWebPlayResult } from '../types';
@@ -167,6 +168,15 @@ export class YouTubeMusicWebEngine {
     }
   }
 
+  private audioOutput = '';
+
+  setAudioOutput(label: string): void {
+    this.audioOutput = label;
+    if (this.win && !this.win.isDestroyed()) {
+      void this.win.webContents.executeJavaScript(audioOutputScript(label)).catch(() => {});
+    }
+  }
+
   private ensureWindow(): BrowserWindow {
     if (this.win && !this.win.isDestroyed()) return this.win;
     this.ensureSessionFilter();
@@ -186,6 +196,7 @@ export class YouTubeMusicWebEngine {
     win.webContents.on('dom-ready', () => {
       if (!win.isDestroyed()) {
         void win.webContents.executeJavaScript(YTM_AUDIO_ONLY_SCRIPT).catch(() => {});
+        void win.webContents.executeJavaScript(audioOutputScript(this.audioOutput)).catch(() => {});
       }
     });
     win.on('closed', () => {

@@ -409,6 +409,29 @@ export class LocalDataStore {
     if (changed) this.saveLibrary();
   }
 
+  /** Tracks anywhere in the library, once each. */
+  listAllTracks(): Track[] {
+    return Object.values(this.library.tracks);
+  }
+
+  /** Swaps the stored artwork of the given tracks, including their copies inside playlists. */
+  replaceArtwork(byCanonicalId: Map<string, string>): void {
+    if (byCanonicalId.size === 0) return;
+    let changed = false;
+    const visit = (value: unknown): void => {
+      if (!value || typeof value !== 'object') return;
+      const record = value as { canonicalId?: unknown; artworkUrl?: string };
+      const art = typeof record.canonicalId === 'string' ? byCanonicalId.get(record.canonicalId) : undefined;
+      if (art && record.artworkUrl !== art) {
+        record.artworkUrl = art;
+        changed = true;
+      }
+      Object.values(value).forEach(visit);
+    };
+    visit(this.library);
+    if (changed) this.saveLibrary();
+  }
+
   getTrack(canonicalId: string): Track | undefined {
     return Object.hasOwn(this.library.tracks, canonicalId) ? this.library.tracks[canonicalId] : undefined;
   }

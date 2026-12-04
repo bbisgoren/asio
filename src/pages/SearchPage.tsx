@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { ArrowsClockwise, MusicNote, Play } from '@phosphor-icons/react';
 import { AlbumCard, ArtistCard, PlaylistCard, Shelf } from '../components/CatalogShelf';
 import { SpotifyGlyph, YouTubeMusicGlyph } from '../components/PlatformIcons';
+import { BrowseGrid } from '../components/BrowseGrid';
 import { TrackList } from '../components/TrackList';
 import { getAsioBridge } from '../data/demoData';
 import { thumbUrl } from '../lib/artwork';
@@ -11,15 +12,6 @@ import { formatArtists, type CatalogSearchResult, type SearchFilter, type Track 
 
 const EMPTY_CATALOG: CatalogSearchResult = { albums: [], artists: [], playlists: [] };
 const SHELF_LIMIT = 6;
-
-const QUICK_SUGGESTIONS = [
-  t('Indie Rock'),
-  t('Night Drive'),
-  t('Acoustic'),
-  'Lo-Fi',
-  'Synthwave',
-  t('Classical')
-];
 
 export function SearchPage() {
   const query = useAppStore((s) => s.searchQuery);
@@ -270,18 +262,7 @@ export function SearchPage() {
           </div>
         ) : (
           <div className="space-y-7 pb-6 pt-3">
-            <div className="flex flex-wrap gap-2">
-              {QUICK_SUGGESTIONS.map((term) => (
-                <button
-                  key={term}
-                  type="button"
-                  onClick={() => setSearchQuery(term)}
-                  className="rounded-full bg-asio-elevated px-4 py-2 text-[13px] font-medium text-asio-text ring-1 ring-white/[0.06] transition-colors hover:bg-white/[0.1]"
-                >
-                  {term}
-                </button>
-              ))}
-            </div>
+            <BrowseGrid filter={filter} />
 
             {needsSpotifyConnection ? (
               connectPrompt(t('Connect your Spotify account first to see Spotify recommendations.'))

@@ -1,6 +1,7 @@
 import { t } from '../../electron/i18n';
 import { useEffect, useRef } from 'react';
-import { CaretLeft, CaretRight, PictureInPicture, Code, MagnifyingGlass, Minus, SpeakerSlash, Square, X } from '@phosphor-icons/react';
+import { CaretLeft, CaretRight, PictureInPicture,
+  DeviceMobile, Code, MagnifyingGlass, Minus, SpeakerSlash, Square, X } from '@phosphor-icons/react';
 import { getAsioBridge } from '../data/demoData';
 import { useAppStore } from '../store/useAppStore';
 import { AsioLogo } from './PlatformIcons';
@@ -61,9 +62,14 @@ export function TitleBar({ compact = false }: TitleBarProps) {
         </button>
         <div className="app-no-drag flex gap-1">
           {isElectron && (
-            <button type="button" onClick={() => void getAsioBridge().window.toggleMini()} aria-label={t('Mini player')} title={t('Mini player')} className="flex h-7 w-7 items-center justify-center rounded-full bg-white/[0.06] text-asio-text hover:bg-white/[0.12]">
+            <>
+            <button type="button" onClick={() => void useAppStore.getState().toggleMini()} aria-label={t('Mini player')} title={t('Mini player')} className="flex h-7 w-7 items-center justify-center rounded-full bg-white/[0.06] text-asio-text hover:bg-white/[0.12]">
               <PictureInPicture size={14} />
             </button>
+            <button type="button" onClick={() => void getAsioBridge().window.toggleMobile()} aria-label={t('Mobile view')} title={t('Mobile view')} className="flex h-7 w-7 items-center justify-center rounded-full bg-white/[0.06] text-asio-text hover:bg-white/[0.12]">
+              <DeviceMobile size={14} />
+            </button>
+            </>
           )}
           <button type="button" onClick={goBack} disabled={!canBack} aria-label={t('Back')} title={t('Back (Alt+←)')} className="flex h-7 w-7 items-center justify-center rounded-full bg-white/[0.06] text-asio-text hover:bg-white/[0.12] disabled:opacity-30">
             <CaretLeft size={14} />
@@ -75,7 +81,7 @@ export function TitleBar({ compact = false }: TitleBarProps) {
       </div>
 
       {!compact && (
-        <label className="app-no-drag relative flex h-8 items-center" title={t('Search (Ctrl+K)')}>
+        <label className="app-no-drag asio-search relative flex h-8 items-center" title={t('Search (Ctrl+K)')}>
           <MagnifyingGlass size={16} className="pointer-events-none absolute left-3 text-asio-faint" />
           <input
             ref={searchInputRef}

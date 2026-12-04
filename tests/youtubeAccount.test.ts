@@ -398,8 +398,9 @@ test('searchSongs retries without the Songs filter and ignores Turkish type and 
     const [track] = await yt.searchSongs('track');
     assert.equal(track.artists[0]?.name, 'Artist A');
     assert.equal(track.albumTitle, undefined);
-    assert.equal(sentParams.length, 2);
-    assert.equal(sentParams[1], undefined);
+    // Songs filter, videos filter, then the unfiltered fallback.
+    assert.equal(sentParams.length, 3);
+    assert.equal(sentParams[2], undefined);
 
     sentParams.length = 0;
     assert.deepEqual(await yt.searchSongs('TRABC2400001'), []);
@@ -598,6 +599,30 @@ test('searchSongs extracts musicCardShelfRenderer Top Result and supplements spa
     assert.equal(results[0]?.artists[0]?.name, 'Artist X');
     assert.equal(results[1]?.ytVideoId, 'extra2');
     assert.equal(results[1]?.isOfficialTopicChannel, false);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('searchSongs also returns video results after the songs, without duplicates', async () => {
+  const realFetch = globalThis.fetch;
+  const row = (videoId: string) => ({
+    musicResponsiveListItemRenderer: {
+      playlistItemData: { videoId },
+      flexColumns: [videoId, 'Artist • 3:05'].map((text) => ({
+        musicResponsiveListItemFlexColumnRenderer: { text: { runs: [{ text }] } }
+      }))
+    }
+  });
+  globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+    const params = (JSON.parse(String(init?.body)) as { params?: string }).params ?? '';
+    const ids = params.startsWith('EgWKAQIQ') ? ['s1', 'v1'] : ['s1', 's2', 's3', 's4', 's5', 's6'];
+    return json({ contents: ids.map(row) });
+  }) as typeof fetch;
+  try {
+    const yt = new YouTubeMusicService(undefined, undefined, () => null);
+    const found = await yt.searchSongs('track', 6);
+    assert.deepEqual(found.map((t) => t.ytVideoId), ['s1', 's2', 's3', 's4', 's5', 'v1']);
   } finally {
     globalThis.fetch = realFetch;
   }

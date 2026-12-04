@@ -1,3 +1,5 @@
+import { routeAudioOutput } from '../electron/audioOutput';
+import { MiniPlayer } from './components/MiniPlayer';
 import { lazy, Suspense, useEffect, useRef } from 'react';
 import { PlayerBar } from './components/PlayerBar';
 import { Sidebar } from './components/Sidebar';
@@ -90,6 +92,9 @@ export function App() {
   const isShortcutsOpen = useAppStore((s) => s.isShortcutsOpen);
   const spotifyFallbackPrompt = useAppStore((s) => s.spotifyFallbackPrompt);
   const developerMode = useAppStore((s) => s.settings.developerMode);
+  const audioOutput = useAppStore((s) => s.settings.audioOutput);
+  useEffect(() => routeAudioOutput(audioOutput), [audioOutput]);
+  const isMini = useAppStore((s) => s.isMini);
   useAppearance();
   const isPlaylistDialogOpen = useAppStore((s) => s.playlistDialog !== null);
   const togglePlayPause = useAppStore((s) => s.togglePlayPause);
@@ -247,6 +252,16 @@ export function App() {
       {developerMode && <DevPanel />}
     </Suspense>
   );
+
+  if (isMini) {
+    return (
+      <>
+        <MiniPlayer />
+        {overlays}
+        {toast}
+      </>
+    );
+  }
 
   if (layout === 'mobile') {
     return (

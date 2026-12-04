@@ -1,3 +1,4 @@
+import { WEB_REMOTE_ACTIONS, webRemotePage, webRemoteState } from './webRemote';
 import { t } from '../i18n';
 import crypto from 'node:crypto';
 import dgram from 'node:dgram';
@@ -84,6 +85,17 @@ function isAllowedLanClient(req: http.IncomingMessage): boolean {
   return !req.headers.origin && isLocalNetworkAddress(req.socket.remoteAddress ?? '');
 }
 
+/**
+ * The browser remote sends an Origin header on POST. Accept it only when it is this server addressed by
+ * IP, so a website (including a DNS-rebinding one) cannot reach these routes.
+ */
+function isAllowedWebRemote(req: http.IncomingMessage): boolean {
+  const host = req.headers.host ?? '';
+  if (!/^\d{1,3}(\.\d{1,3}){3}:\d+$/.test(host)) return false;
+  if (req.headers.origin && req.headers.origin !== `http://${host}`) return false;
+  return isLocalNetworkAddress(req.socket.remoteAddress ?? '');
+}
+
 function isShortText(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0 && value.length <= 200;
 }
@@ -104,7 +116,9 @@ function getLocalIpv4Addresses(): Array<{ address: string; netmask: string; broa
       }
     }
   }
-  return result;
+  const rank = (ip: string) =>
+    ip.startsWith('192.168.') ? 0 : /^(10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip) ? 1 : ip.startsWith('169.254.') ? 3 : 2;
+  return result.sort((a, b) => rank(a.address) - rank(b.address));
 }
 
 function pickLocalIpForPeer(peerHost: string): string {
@@ -121,6 +135,8 @@ export class DeviceControlService {
   private udpSocket: dgram.Socket | null = null;
   private discoverTimer: ReturnType<typeof setInterval> | null = null;
   private httpPort = HTTP_PORT_START;
+  /** Browser remote logins; cleared when the code changes or the app restarts. */
+  private readonly webSessions = new Set<string>();
 
   private readonly discovered = new Map<string, DiscoveredPeer>();
   private readonly peerStates = new Map<string, RemotePlaybackState>();
@@ -226,6 +242,7 @@ export class DeviceControlService {
   }
 
   regeneratePin(): DeviceControlLocalInfo {
+    this.webSessions.clear();
     this.store.regenerateDeviceControlPin();
     return this.getLocalInfo();
   }
@@ -617,10 +634,94 @@ export class DeviceControlService {
     ) ?? null;
   }
 
+  /** Counts failed codes per address and overall; the app and the browser remote share the limit. */
+  private checkPin(remoteIp: string, pin: unknown): 'ok' | 'wrong' | 'limited' {
+    const now = Date.now();
+    const attempt = this.pairAttempts.get(remoteIp);
+    const globalFailures = now < this.globalPairFailures.resetAt ? this.globalPairFailures.count : 0;
+    if (
+      globalFailures >= PAIR_GLOBAL_MAX_ATTEMPTS ||
+      (attempt && now < attempt.resetAt && attempt.count >= PAIR_MAX_ATTEMPTS)
+    ) {
+      return 'limited';
+    }
+    if (typeof pin !== 'string' || !constantTimePinEqual(pin, this.store.getDeviceControlIdentity().pin)) {
+      const prevCount = attempt && now < attempt.resetAt ? attempt.count : 0;
+      this.pairAttempts.set(remoteIp, { count: prevCount + 1, resetAt: now + PAIR_WINDOW_MS });
+      this.globalPairFailures = {
+        count: globalFailures + 1,
+        resetAt: globalFailures ? this.globalPairFailures.resetAt : now + PAIR_GLOBAL_WINDOW_MS
+      };
+      return 'wrong';
+    }
+    this.pairAttempts.delete(remoteIp);
+    return 'ok';
+  }
+
+  private isCurrentFavorite(): boolean {
+    const id = this.localState?.currentTrack?.canonicalId;
+    return Boolean(id) && this.store.getLibrarySnapshot().favorites.some((track) => track.canonicalId === id);
+  }
+
+  private async handleWebRemote(req: http.IncomingMessage, res: http.ServerResponse, path: string): Promise<void> {
+    if (!isAllowedWebRemote(req)) {
+      this.sendJson(res, 403, { error: t('This request is not allowed.') });
+      return;
+    }
+    if (req.method === 'GET' && path === '/') {
+      res.writeHead(200, {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src https:; connect-src 'self'; form-action 'none'; frame-ancestors 'none'"
+      });
+      res.end(webRemotePage());
+      return;
+    }
+    if (req.method === 'POST' && path === '/api/web/login') {
+      const body = (await this.readJsonBody(req, PAIR_BODY_LIMIT)) as { pin?: unknown };
+      const result = this.checkPin((req.socket.remoteAddress ?? '').replace(/^::ffff:/, ''), body.pin);
+      if (result !== 'ok') {
+        this.sendJson(res, result === 'limited' ? 429 : 403, { error: t('Incorrect pairing code.') });
+        return;
+      }
+      const token = crypto.randomBytes(32).toString('hex');
+      this.webSessions.add(token);
+      this.sendJson(res, 200, { token });
+      return;
+    }
+    const token = req.headers.authorization?.slice('Bearer '.length) ?? '';
+    if (!this.webSessions.has(token)) {
+      this.sendJson(res, 401, { error: t('Unauthorized device access.') });
+      return;
+    }
+    if (req.method === 'GET' && path === '/api/web/state') {
+      this.sendJson(res, 200, webRemoteState(this.localState, this.isCurrentFavorite()));
+      return;
+    }
+    if (req.method === 'POST' && path === '/api/web/command') {
+      const { action, positionMs, volume } = (await this.readJsonBody(req, PAIR_BODY_LIMIT)) as RemoteCommandPayload;
+      if (!WEB_REMOTE_ACTIONS.has(action)) {
+        this.sendJson(res, 400, { error: t('Missing command.') });
+        return;
+      }
+      this.onIncomingCommand?.({ action, positionMs, volume }, 'web-remote');
+      this.sendJson(res, 200, { ok: true });
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  }
+
   private async handleHttpRequest(
     req: http.IncomingMessage,
     res: http.ServerResponse
   ): Promise<void> {
+    const path = (req.url ?? '/').split('?')[0];
+    if (path === '/' || path.startsWith('/api/web/')) {
+      await this.handleWebRemote(req, res, path).catch(() => this.sendJson(res, 500, { error: t('Server error') }));
+      return;
+    }
+
     if (!isAllowedLanClient(req)) {
       this.sendJson(res, 403, { error: t('This request is not allowed.') });
       return;
@@ -658,31 +759,14 @@ export class DeviceControlService {
           pin?: string;
           reverseToken?: string;
         };
-        // Do not await between checking the limit and incrementing the counter, or concurrent requests can exceed it.
-        const now = Date.now();
-        const attempt = this.pairAttempts.get(remoteIp);
-        const globalFailures =
-          now < this.globalPairFailures.resetAt ? this.globalPairFailures.count : 0;
-        if (
-          globalFailures >= PAIR_GLOBAL_MAX_ATTEMPTS ||
-          (attempt && now < attempt.resetAt && attempt.count >= PAIR_MAX_ATTEMPTS)
-        ) {
-          this.sendJson(res, 429, { error: t('Too many failed attempts. Try again later.') });
+        const pinResult = this.checkPin(remoteIp, body.pin);
+        if (pinResult !== 'ok') {
+          this.sendJson(res, pinResult === 'limited' ? 429 : 403, {
+            error: pinResult === 'limited' ? t('Too many failed attempts. Try again later.') : t('Incorrect pairing code.')
+          });
           return;
         }
-
         const identity = this.store.getDeviceControlIdentity();
-        if (typeof body.pin !== 'string' || !constantTimePinEqual(body.pin, identity.pin)) {
-          const prevCount = attempt && now < attempt.resetAt ? attempt.count : 0;
-          this.pairAttempts.set(remoteIp, { count: prevCount + 1, resetAt: now + PAIR_WINDOW_MS });
-          this.globalPairFailures = {
-            count: globalFailures + 1,
-            resetAt: globalFailures ? this.globalPairFailures.resetAt : now + PAIR_GLOBAL_WINDOW_MS
-          };
-          this.sendJson(res, 403, { error: t('Incorrect pairing code.') });
-          return;
-        }
-        this.pairAttempts.delete(remoteIp);
 
         if (!isShortText(body.deviceId) || !isShortText(body.reverseToken)) {
           this.sendJson(res, 400, { error: t('Missing device information.') });

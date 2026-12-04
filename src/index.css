@@ -664,3 +664,30 @@ input[type='range'] + button:active,
 :root[data-theme='light'] [class*='bg-gradient-to-br'] > svg {
   color: #ffffff;
 }
+
+/* YouTube video thumbnails are 16:9; show them whole instead of cropping them into a square. */
+img[src*='i.ytimg.com/vi/'] {
+  object-fit: contain !important;
+  background: #000;
+}
+
+/* ---- Separation: search and player bar stand out from the background. ---- */
+.asio-search input {
+  background: color-mix(in srgb, var(--color-asio-text) 11%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-asio-text) 24%, transparent);
+}
+
+.asio-search input:hover {
+  background: color-mix(in srgb, var(--color-asio-text) 15%, transparent);
+}
+
+.asio-search input:focus {
+  box-shadow: inset 0 0 0 2px var(--color-asio-accent);
+}
+
+.asio-player {
+  background: var(--color-asio-elevated);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--color-asio-text) 13%, transparent),
+    0 -8px 24px rgba(0, 0, 0, 0.25);
+}

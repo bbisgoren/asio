@@ -13,7 +13,7 @@
 <p align="center">
   <a href="https://github.com/bbisgoren/asio/actions/workflows/ci.yml"><img src="https://github.com/bbisgoren/asio/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT">
-  <img src="https://img.shields.io/badge/version-0.1.1-informational" alt="Version 0.1.1">
+  <img src="https://img.shields.io/badge/version-0.1-informational" alt="Version 0.1">
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D4" alt="Windows 10 and 11">
   <img src="https://img.shields.io/badge/Electron-34-47848F?logo=electron&logoColor=white" alt="Electron 34">
   <img src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black" alt="React 19">
@@ -79,7 +79,7 @@ There are artist and album pages, saved albums and followed artists. You can cre
 
 ### Desktop
 
-Keep playing in the tray after closing the window, use a mini player and global media keys, start with Windows (packaged builds) and control other devices on your network. Dark and light themes are included. The layout switches between full, compact and mobile as the window narrows. The interface is available in English and Turkish (Settings > Appearance > Language). Right-clicking a playlist in the sidebar opens its actions.
+Keep playing in the tray after closing the window, use a mini player and global media keys, start with Windows (packaged builds) and control other devices on your network. Dark and light themes are included. The layout switches between full, compact and mobile as the window narrows. The interface is available in English and Turkish (Turkish on Turkish systems, English otherwise; change it under Settings > Appearance > Language). Right-clicking a playlist in the sidebar opens its actions. To use your phone as a remote, open the address shown under Settings > App > Devices in its browser and enter the pairing code. The installer lets devices on the same subnet reach ASIO through Windows Firewall.
 
 ### Updates
 
@@ -91,7 +91,7 @@ The installed version downloads new GitHub releases by itself and installs them 
 
 | App | While playing (median) | Range of 8 samples | Processes |
 | --- | ---: | ---: | ---: |
-| ASIO 0.1.1 (x64) | 321 MB | 314 - 324 | 8 |
+| ASIO 0.1 (x64) | 321 MB | 314 - 324 | 8 |
 | Spotify desktop 1.3.12 | 620 MB | 613 - 624 | 7 |
 
 ASIO uses less when nothing is playing: single readings with it open were 118 and 165 MB. It grows while playing Spotify because it runs a hidden web player.

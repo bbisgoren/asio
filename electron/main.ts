@@ -20,6 +20,7 @@ import type {
 } from './types';
 import { AppleMusicService } from './services/appleMusic';
 import { LocalAudioProxy } from './services/audioProxy';
+import { CoverResolver, isVideoArt } from './services/coverResolver';
 import { DeviceControlService } from './services/deviceControl';
 import { scanAudioFile, scanAudioFolder, SUPPORTED_AUDIO_EXTENSIONS } from './services/localMusic';
 import { deduplicateTracks, MetadataMatchingEngine } from './services/matcher';
@@ -28,7 +29,7 @@ import { SpotifyService } from './services/spotify';
 import type { SpotifyEngineMemory } from './services/spotifyWebEngine';
 import { LocalDataStore } from './services/store';
 import { SyncEngine } from './services/syncEngine';
-import { setLanguage } from './i18n';
+import { resolveLanguage, setLanguage, type LanguageChoice } from './i18n';
 import { startAutoUpdate } from './services/updater';
 import { parseYouTubePlaylistUrl, parseYouTubeVideoUrl } from './services/urlParsers';
 import { YouTubeMusicService } from './services/ytmusic';
@@ -40,6 +41,7 @@ let store: LocalDataStore;
 let spotify: SpotifyService;
 let appleMusic: AppleMusicService;
 let ytMusic: YouTubeMusicService;
+let covers: CoverResolver;
 let ytMusicWeb: YouTubeMusicWebEngine;
 let matcher: MetadataMatchingEngine;
 let audioProxy: LocalAudioProxy;
@@ -208,6 +210,23 @@ function applySystemSettings(): void {
   if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: settings.launchAtLogin });
 }
 
+function applySystemLanguage(choice: LanguageChoice): void {
+  setLanguage(resolveLanguage(choice, app.getPreferredSystemLanguages()[0] ?? app.getLocale()));
+}
+
+/** Gives songs already in the library their album art in place of a video frame, a few at a time. */
+async function repairLibraryCovers(): Promise<void> {
+  if (store.getSettings().demoMode) return;
+  const pending = store.listAllTracks().filter((track) => isVideoArt(track.artworkUrl));
+  for (let i = 0; i < pending.length; i += 12) {
+    const batch = await covers.withAlbumArt(pending.slice(i, i + 12), 15_000);
+    const art = new Map(batch.filter((t) => t.artworkUrl && !isVideoArt(t.artworkUrl)).map((t) => [t.canonicalId, t.artworkUrl!]));
+    if (art.size === 0) continue;
+    store.replaceArtwork(art);
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('library:updated', getSnapshot());
+  }
+}
+
 function getSnapshot(): ReturnType<LocalDataStore['getLibrarySnapshot']> {
   return audioProxy.enrichSnapshot(store.getLibrarySnapshot());
 }
@@ -293,22 +312,26 @@ function registerIpcHandlers(): void {
     else mainWindow.maximize();
   });
   ipcMain.handle('window:close', () => mainWindow?.close());
-  let boundsBeforeMini: Electron.Rectangle | null = null;
-  // Mini player: a small always-on-top window (the UI switches to its mobile layout).
-  ipcMain.handle('window:toggleMini', () => {
+  // Small window shapes: the mini player (always on top) and the phone-sized layout.
+  let windowMode: 'normal' | 'mini' | 'mobile' = 'normal';
+  let normalBounds: Electron.Rectangle | null = null;
+  const toggleWindowMode = (target: 'mini' | 'mobile'): boolean => {
     if (!mainWindow || mainWindow.isDestroyed()) return false;
-    if (boundsBeforeMini) {
-      mainWindow.setAlwaysOnTop(false);
-      mainWindow.setBounds(boundsBeforeMini);
-      boundsBeforeMini = null;
-      return false;
+    const next = windowMode === target ? 'normal' : target;
+    if (windowMode === 'normal') {
+      if (mainWindow.isMaximized()) mainWindow.unmaximize();
+      normalBounds = mainWindow.getBounds();
     }
-    if (mainWindow.isMaximized()) mainWindow.unmaximize();
-    boundsBeforeMini = mainWindow.getBounds();
-    mainWindow.setSize(380, 640);
-    mainWindow.setAlwaysOnTop(true);
-    return true;
-  });
+    windowMode = next;
+    mainWindow.setAlwaysOnTop(next === 'mini');
+    mainWindow.setMinimumSize(320, next === 'mini' ? 360 : 560);
+    if (next === 'mini') mainWindow.setSize(400, 420);
+    else if (next === 'mobile') mainWindow.setSize(400, 760);
+    else if (normalBounds) mainWindow.setBounds(normalBounds);
+    return next === target;
+  };
+  ipcMain.handle('window:toggleMini', () => toggleWindowMode('mini'));
+  ipcMain.handle('window:toggleMobile', () => toggleWindowMode('mobile'));
   ipcMain.handle('window:toggleDevTools', () => {
     if (!mainWindow || !store.getSettings().developerMode) return;
     mainWindow.webContents.toggleDevTools();
@@ -411,16 +434,18 @@ function registerIpcHandlers(): void {
       if (directYtVideoId) {
         const directTrack = await ytMusic.fetchTrackByVideoId(directYtVideoId);
         if (directTrack) {
-          store.upsertTracks([directTrack]);
-          return [audioProxy.enrichTrack(directTrack)];
+          const shown = await covers.withAlbumArt([directTrack]);
+          store.upsertTracks(shown);
+          return shown.map((t) => audioProxy.enrichTrack(t));
         }
       } else {
         const directYtPlaylist = parseYouTubePlaylistUrl(trimmed);
         if (directYtPlaylist) {
           const preview = await ytMusic.fetchPublicPlaylistByUrl(trimmed).catch(() => null);
           if (preview && preview.tracks.length > 0) {
-            store.upsertTracks(preview.tracks);
-            return preview.tracks.map((t) => audioProxy.enrichTrack(t));
+            const shown = await covers.withAlbumArt(preview.tracks);
+            store.upsertTracks(shown);
+            return shown.map((t) => audioProxy.enrichTrack(t));
           }
         }
       }
@@ -455,6 +480,7 @@ function registerIpcHandlers(): void {
       tracks = [...localHits, ...remoteMerged.filter((t) => !seenIds.has(t.canonicalId))];
     }
 
+    tracks = await covers.withAlbumArt(tracks);
     if (tracks.length > 0) {
       store.upsertTracks(tracks);
     }
@@ -478,10 +504,13 @@ function registerIpcHandlers(): void {
       ytConnected ? ytMusic.fetchDiscoverFeed() : Promise.resolve([])
     ]);
 
-    const rawSections: DiscoverSection[] = [
+    const found: DiscoverSection[] = [
       ...(spRes.status === 'fulfilled' ? spRes.value : []),
       ...(ytRes.status === 'fulfilled' ? ytRes.value : [])
     ];
+    const rawSections = await Promise.all(
+      found.map(async (section) => ({ ...section, tracks: await covers.withAlbumArt(section.tracks) }))
+    );
     const allTracks = rawSections.flatMap((s) => s.tracks);
     if (allTracks.length > 0) {
       store.upsertTracks(allTracks);
@@ -885,11 +914,15 @@ function registerIpcHandlers(): void {
     ) {
       applySystemSettings();
     }
-    if (prev.language !== next.language) {
-      setLanguage(next.language);
+    if (prev.uiLanguage !== next.uiLanguage) {
+      applySystemLanguage(next.uiLanguage);
       tray?.destroy();
       tray = null;
       setupTray();
+    }
+    if (prev.audioOutput !== next.audioOutput) {
+      spotify.setAudioOutput(next.audioOutput);
+      ytMusicWeb.setAudioOutput(next.audioOutput);
     }
     if (prev.lanControl !== next.lanControl) toggleLanControl(next.lanControl);
     // Cancel pending consent when leaving the Spotify source (or real mode).
@@ -946,7 +979,7 @@ let toggleLanControl: (enabled: boolean) => void = () => {};
 app.whenReady().then(async () => {
   if (!gotSingleInstanceLock) return;
   store = new LocalDataStore();
-  setLanguage(store.getSettings().language);
+  applySystemLanguage(store.getSettings().uiLanguage);
   spotify = new SpotifyService(store);
   spotify.onAuthChanged = () => {
     if (mainWindow && !mainWindow.isDestroyed()) {
@@ -956,6 +989,9 @@ app.whenReady().then(async () => {
   appleMusic = new AppleMusicService(store);
   ytMusic = new YouTubeMusicService(store);
   ytMusicWeb = new YouTubeMusicWebEngine();
+  spotify.setAudioOutput(store.getSettings().audioOutput);
+  ytMusicWeb.setAudioOutput(store.getSettings().audioOutput);
+  covers = new CoverResolver((query) => ytMusic.searchSongs(query, 5, true));
   matcher = new MetadataMatchingEngine(ytMusic, store);
   audioProxy = new LocalAudioProxy(store, matcher, ytMusic);
   syncEngine = new SyncEngine(store, spotify, appleMusic, ytMusic);
@@ -1026,6 +1062,7 @@ app.whenReady().then(async () => {
     }
   });
   setTimeout(() => syncEngine.triggerSmartSyncIfStale(10_000), 2500);
+  setTimeout(() => void repairLibraryCovers(), 8000);
   startAutoUpdate(() => {
     isQuitting = true;
   });

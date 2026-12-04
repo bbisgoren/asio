@@ -13,7 +13,7 @@
 <p align="center">
   <a href="https://github.com/bbisgoren/asio/actions/workflows/ci.yml"><img src="https://github.com/bbisgoren/asio/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <img src="https://img.shields.io/badge/license-MIT-blue" alt="Lisans: MIT">
-  <img src="https://img.shields.io/badge/version-0.1.1-informational" alt="Sürüm 0.1.1">
+  <img src="https://img.shields.io/badge/version-0.1-informational" alt="Sürüm 0.1">
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D4" alt="Windows 10 ve 11">
 </p>
 
@@ -76,7 +76,7 @@ Sanatçı ve albüm sayfaları, kaydedilen albümler ve takip edilen sanatçıla
 
 ### Masaüstü
 
-Pencere kapanınca tepside çalmaya devam etme, mini oynatıcı ve genel medya tuşları, Windows ile başlatma (paketlenmiş sürümler) ve ağdaki diğer cihazları kontrol etme. Koyu ve açık tema vardır. Pencere daraldıkça düzen tam, kompakt ve mobil arasında değişir. Arayüz İngilizce ve Türkçedir (Ayarlar > Görünüm > Dil).
+Pencere kapanınca tepside çalmaya devam etme, mini oynatıcı ve genel medya tuşları, Windows ile başlatma (paketlenmiş sürümler) ve ağdaki diğer cihazları kontrol etme. Koyu ve açık tema vardır. Pencere daraldıkça düzen tam, kompakt ve mobil arasında değişir. Arayüz İngilizce ve Türkçedir (Türkçe sistemlerde Türkçe, diğerlerinde İngilizce; Ayarlar > Görünüm > Dil ile değiştirilir). Telefonu kumanda olarak kullanmak için Ayarlar > Uygulama > Cihazlar altında yazan adresi telefonun tarayıcısında açıp eşleşme kodunu gir. Kurulum, aynı alt ağdaki cihazların Windows güvenlik duvarından ASIO'ya erişmesine izin verir.
 
 ### Güncellemeler
 
@@ -88,7 +88,7 @@ Kurulu sürüm yeni GitHub sürümlerini kendiliğinden indirir ve yeniden başl
 
 | Uygulama | Çalarken (medyan) | 8 örneğin aralığı | İşlem sayısı |
 | --- | ---: | ---: | ---: |
-| ASIO 0.1.1 (x64) | 321 MB | 314 - 324 | 8 |
+| ASIO 0.1 (x64) | 321 MB | 314 - 324 | 8 |
 | Spotify masaüstü 1.3.12 | 620 MB | 613 - 624 | 7 |
 
 Bir şey çalmazken ASIO daha az kullanır: açıkken alınan tekil okumalar 118 ve 165 MB'tı. Spotify çalarken gizli bir web oynatıcı çalıştırdığı için artar.

@@ -5,6 +5,7 @@ import { ArrowsOutSimple, MusicNote, Play, X } from '@phosphor-icons/react';
 import { findActiveLyricIndex } from '../data/demoContent';
 import { useLiveTimeMs } from '../hooks/useLiveTime';
 import { useSyncedLyrics } from '../hooks/useSyncedLyrics';
+import { NowPlayingPanel } from './NowPlayingPanel';
 import { useAppStore, type RightPanelTab } from '../store/useAppStore';
 import { formatArtists, formatDuration, type Track } from '../types/asio';
 
@@ -59,6 +60,7 @@ export function QueueDrawer({ overlay = false }: QueueDrawerProps) {
 
   const upcoming = currentIndex >= 0 ? queue.slice(currentIndex + 1) : [];
   const tabs: Array<{ id: RightPanelTab; label: string }> = [
+    { id: 'now', label: t('Playing') },
     { id: 'upnext', label: t('Up next') },
     { id: 'lyrics', label: t('Lyrics') }
   ];
@@ -102,6 +104,8 @@ export function QueueDrawer({ overlay = false }: QueueDrawerProps) {
           <X size={16} />
         </button>
       </div>
+
+      {activeTab === 'now' && <NowPlayingPanel track={currentTrack} />}
 
       {activeTab === 'upnext' && (
         <div key="upnext" className="asio-page-enter mt-4 min-h-0 flex-1 overflow-y-auto">

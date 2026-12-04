@@ -267,6 +267,7 @@ export function installBrowserDemoBridgeIfNeeded(): void {
 
 function createDemoBridge(): AsioBridge {
   let snapshot: LibrarySnapshot = createDemoSnapshot();
+  let demoMini = false;
   let demoSettings: AppSettings = { ...readStoredBrowserSettings(), demoMode: true };
   const browserBlobUrls = new Map<string, string>();
 
@@ -373,7 +374,8 @@ function createDemoBridge(): AsioBridge {
       close: async () => {
         await realElectronBridge?.window.close();
       },
-      toggleMini: async () => (await realElectronBridge?.window.toggleMini()) ?? false,
+      toggleMini: async () => (realElectronBridge ? realElectronBridge.window.toggleMini() : (demoMini = !demoMini)),
+      toggleMobile: async () => (await realElectronBridge?.window.toggleMobile()) ?? false,
       toggleDevTools: async () => {
         await realElectronBridge?.window.toggleDevTools();
       },

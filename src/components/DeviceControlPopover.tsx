@@ -3,27 +3,29 @@ import { useEffect, useRef, useState } from 'react';
 import {
   ArrowsClockwise,
   ArrowsLeftRight,
+  CaretDown,
   Desktop,
   DeviceMobile,
-  Key,
   LinkBreak,
   PlugsConnected,
-  SpeakerHigh
+  Devices,
+  X
 } from '@phosphor-icons/react';
 import { useAppStore } from '../store/useAppStore';
+import { AudioOutputList } from './AudioOutputList';
 
 interface DeviceControlPopoverProps {
-  placement?: 'up' | 'down';
   /** Inline, always-open panel without a trigger button on the Settings page. */
   inline?: boolean;
 }
 
 /** ASIO Device Control System — discover, pair, control, and transfer to Android/PC devices on the network. */
-export function DeviceControlPopover({ placement = 'up', inline = false }: DeviceControlPopoverProps) {
+export function DeviceControlPopover({ inline = false }: DeviceControlPopoverProps) {
   const localDeviceInfo = useAppStore((s) => s.localDeviceInfo);
   const remoteDevices = useAppStore((s) => s.remoteDevices);
   const activeRemoteDeviceId = useAppStore((s) => s.activeRemoteDeviceId);
   const currentTrack = useAppStore((s) => s.currentTrack);
+  const isPlaying = useAppStore((s) => s.isPlaying);
   const refreshDevices = useAppStore((s) => s.refreshDevices);
   const regenerateDevicePin = useAppStore((s) => s.regenerateDevicePin);
   const pairDevice = useAppStore((s) => s.pairDevice);
@@ -38,6 +40,7 @@ export function DeviceControlPopover({ placement = 'up', inline = false }: Devic
   const open = inline || popoverOpen;
   const [pinForDevice, setPinForDevice] = useState<Record<string, string>>({});
   const [manualOpen, setManualOpen] = useState(false);
+  const [phoneOpen, setPhoneOpen] = useState(false);
   const [manualAddress, setManualAddress] = useState('');
   const [manualPin, setManualPin] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -68,6 +71,13 @@ export function DeviceControlPopover({ placement = 'up', inline = false }: Devic
   const activeDevice = activeRemoteDeviceId
     ? remoteDevices.find((d) => d.deviceId === activeRemoteDeviceId)
     : null;
+
+  const localName = localDeviceInfo?.deviceName ?? t('This computer');
+  const outputTrack = activeDevice ? activeDevice.playbackState?.currentTrack : currentTrack;
+  const outputPlaying = activeDevice ? Boolean(activeDevice.playbackState?.isPlaying) : isPlaying;
+  const OutputIcon = activeDevice?.platform === 'android' ? DeviceMobile : Desktop;
+  const address = localDeviceInfo?.addresses[0] ? `http://${localDeviceInfo.addresses[0]}:${localDeviceInfo.port}` : null;
+  const heading = 'px-2 pb-1 pt-4 text-[12px] font-medium text-asio-faint';
 
   const handlePair = async (deviceId: string, host: string, port: number) => {
     const pin = (pinForDevice[deviceId] ?? '').trim();
@@ -117,7 +127,7 @@ export function DeviceControlPopover({ placement = 'up', inline = false }: Devic
         aria-expanded={open}
         title={t('Device control')}
         aria-label={t('Device control')}
-        className={`flex h-7 shrink-0 items-center gap-1.5 rounded-lg px-2 text-xs font-medium transition-colors ${
+        className={`relative flex h-7 shrink-0 items-center gap-1.5 rounded-lg px-2 text-xs font-medium transition-colors ${
           activeDevice
             ? 'bg-asio-accent/20 text-asio-accent ring-1 ring-inset ring-asio-accent/40'
             : open
@@ -128,97 +138,84 @@ export function DeviceControlPopover({ placement = 'up', inline = false }: Devic
         {activeDevice?.platform === 'android' ? (
           <DeviceMobile size={16} weight="fill" />
         ) : (
-          <SpeakerHigh size={16} weight={activeDevice ? 'fill' : 'regular'} />
+          <Devices size={16} weight={activeDevice ? 'fill' : 'regular'} />
         )}
         {activeDevice && (
           <span className="max-w-[100px] truncate text-[11.5px]">{activeDevice.deviceName}</span>
         )}
+        {activeDevice && <span className="absolute -bottom-1 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-asio-accent" />}
       </button>
       )}
 
       {open && (
         <div
           role="dialog"
-          aria-label={t('Device control')}
+          aria-label={t('Devices')}
           className={
             inline
-              ? 'w-full rounded-[14px] bg-white/[0.03] p-3 ring-1 ring-white/[0.06]'
-              : `asio-popover-enter absolute right-0 z-40 w-[360px] max-w-[calc(100vw-24px)] rounded-[14px] bg-asio-popover p-3 shadow-2xl ring-1 ring-white/[0.08] ${
-                  placement === 'up' ? 'bottom-full mb-3' : 'top-full mt-3'
-                }`
+              ? 'flex w-full flex-col rounded-[14px] bg-asio-elevated p-4'
+              : 'asio-popover-enter fixed bottom-[100px] right-3 z-40 flex max-h-[calc(100dvh-170px)] w-[300px] max-w-[calc(100vw-24px)] flex-col rounded-[14px] bg-asio-popover p-4 shadow-2xl ring-1 ring-white/[0.08]'
           }
         >
-          <div className="flex items-center justify-between px-1 pb-2.5">
-            <div>
-              <div className="text-[13.5px] font-semibold text-asio-text">{t('Device control')}</div>
-              <div className="text-[11px] text-asio-faint">{t('ASIO devices on the same Wi-Fi')}</div>
-            </div>
-            <button
-              type="button"
-              onClick={() => void refreshDevices()}
-              title={t('Scan for devices')}
-              aria-label={t('Scan for devices')}
-              className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/[0.06] text-asio-muted hover:bg-white/[0.12] hover:text-white"
-            >
-              <ArrowsClockwise size={14} />
-            </button>
-          </div>
-
-          {/* This computer */}
-          <div
-            onClick={() => {
-              if (activeRemoteDeviceId) setActiveRemoteDevice(null);
-            }}
-            className={`cursor-pointer rounded-xl p-2.5 transition-colors ${
-              !activeRemoteDeviceId ? 'bg-asio-accent/12 ring-1 ring-asio-accent/35' : 'bg-white/[0.04] hover:bg-white/[0.07]'
-            }`}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex min-w-0 items-center gap-2.5">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/[0.08] text-asio-accent">
-                  <Desktop size={17} weight="fill" />
-                </div>
-                <div className="min-w-0">
-                  <div className="truncate text-[13px] font-medium text-asio-text">
-                    {localDeviceInfo?.deviceName ?? t('This computer')}
-                  </div>
-                  <div className="text-[11px] text-asio-faint">
-                    {!activeRemoteDeviceId ? t('Currently playing on this device') : t('Switch back to this computer')}
-                  </div>
-                </div>
-              </div>
-              {localDeviceInfo && (
-                <div className="flex items-center gap-1 rounded-md bg-black/30 px-2 py-1 text-[11px] font-mono text-asio-text">
-                  <Key size={11} className="text-asio-accent" />
-                  <span>{localDeviceInfo.pin}</span>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      void regenerateDevicePin();
-                    }}
-                    title={t('Generate new code')}
-                    className="ml-1 text-asio-faint hover:text-white"
-                  >
-                    <ArrowsClockwise size={11} />
-                  </button>
-                </div>
+          <div className="flex items-center justify-between pb-3">
+            <h2 className="text-[16px] font-semibold tracking-[-0.02em] text-asio-text">{t('Devices')}</h2>
+            <div className="flex gap-1">
+              <button
+                type="button"
+                onClick={() => void refreshDevices()}
+                title={t('Scan for devices')}
+                aria-label={t('Scan for devices')}
+                className="flex h-7 w-7 items-center justify-center rounded-full text-asio-faint hover:bg-white/10 hover:text-white"
+              >
+                <ArrowsClockwise size={15} />
+              </button>
+              {!inline && (
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  aria-label={t('Close panel')}
+                  title={t('Close')}
+                  className="flex h-7 w-7 items-center justify-center rounded-full text-asio-faint hover:bg-white/10 hover:text-white"
+                >
+                  <X size={16} />
+                </button>
               )}
             </div>
-            {localDeviceInfo && localDeviceInfo.addresses.length > 0 && (
-              <div className="mt-1.5 text-[10.5px] text-asio-faint">
-                {t('Address:')}{' '}{localDeviceInfo.addresses[0]}:{localDeviceInfo.port}
-              </div>
-            )}
           </div>
 
-          {/* Network peers */}
-          <div className="mt-2.5 max-h-[260px] space-y-2 overflow-y-auto">
-            {remoteDevices.length === 0 ? (
-              <div className="rounded-xl bg-white/[0.03] px-3 py-4 text-center text-xs text-asio-faint">
-                {t('No other ASIO devices found on the network. Open the Android or PC app on the same Wi-Fi network.')}
+          <div className={inline ? '' : 'min-h-0 flex-1 overflow-y-auto'}>
+            <div className="flex items-center gap-3 rounded-xl bg-white/[0.05] px-3 py-3">
+              <OutputIcon size={22} className="shrink-0 text-asio-accent" />
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-[13.5px] font-semibold text-asio-accent">{activeDevice?.deviceName ?? localName}</div>
+                <div className="truncate text-[12px] text-asio-faint">{outputTrack?.title ?? t('Nothing is playing')}</div>
               </div>
-            ) : (
+              {outputTrack && (
+                <span className="asio-eq shrink-0 text-asio-accent" data-playing={outputPlaying} aria-hidden="true">
+                  <span />
+                  <span />
+                  <span />
+                </span>
+              )}
+            </div>
+
+            <AudioOutputList heading={heading} />
+
+            {(activeRemoteDeviceId || remoteDevices.length > 0) && <div className={heading}>{t('Other devices')}</div>}
+            {activeRemoteDeviceId && (
+              <button
+                type="button"
+                onClick={() => setActiveRemoteDevice(null)}
+                className="flex w-full items-center gap-3 rounded-xl px-2 py-2.5 text-left hover:bg-white/[0.06]"
+              >
+                <Desktop size={22} className="shrink-0 text-asio-muted" />
+                <span className="min-w-0">
+                  <span className="block truncate text-[13.5px] font-medium text-asio-text">{localName}</span>
+                  <span className="block text-[11.5px] text-asio-faint">{t('Switch back to this computer')}</span>
+                </span>
+              </button>
+            )}
+            {remoteDevices.length > 0 && (
               remoteDevices.map((dev) => {
                 const isActive = activeRemoteDeviceId === dev.deviceId;
                 const Icon = dev.platform === 'android' ? DeviceMobile : Desktop;
@@ -229,26 +226,15 @@ export function DeviceControlPopover({ placement = 'up', inline = false }: Devic
                     : t('Offline');
 
                 return (
-                  <div
-                    key={dev.deviceId}
-                    className={`rounded-xl p-2.5 transition-colors ${
-                      isActive
-                        ? 'bg-asio-accent/12 ring-1 ring-asio-accent/35'
-                        : 'bg-white/[0.04]'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <div className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/[0.07] text-asio-text">
-                        <Icon size={17} />
-                        <span
-                          className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-asio-popover ${
-                            dev.isOnline ? 'bg-emerald-400' : 'bg-zinc-500'
-                          }`}
-                        />
-                      </div>
+                  <div key={dev.deviceId} className="rounded-xl px-2 py-2.5 hover:bg-white/[0.04]">
+                    <div className="flex items-center gap-3">
+                      <Icon size={22} className={`shrink-0 ${isActive ? 'text-asio-accent' : 'text-asio-muted'}`} />
                       <div className="min-w-0 flex-1">
-                        <div className="truncate text-[13px] font-medium text-asio-text">{dev.deviceName}</div>
-                        <div className="truncate text-[11px] text-asio-faint">{playingLabel}</div>
+                        <div className={`truncate text-[13.5px] font-medium ${isActive ? 'text-asio-accent' : 'text-asio-text'}`}>{dev.deviceName}</div>
+                        <div className="flex items-center gap-1.5 text-[11.5px] text-asio-faint">
+                          <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dev.isOnline ? 'bg-emerald-400' : 'bg-zinc-500'}`} />
+                          <span className="truncate">{playingLabel}</span>
+                        </div>
                       </div>
                       {dev.isPaired && (
                         <button
@@ -330,17 +316,52 @@ export function DeviceControlPopover({ placement = 'up', inline = false }: Devic
                 );
               })
             )}
+
           </div>
 
-          {/* Connect manually by IP */}
-          <div className="mt-2.5 border-t border-white/[0.06] pt-2">
+          <div className="mt-3 space-y-3 border-t border-white/[0.06] pt-3">
+            {localDeviceInfo && address && (
+              <div>
+                <button
+                  type="button"
+                  onClick={() => setPhoneOpen((v) => !v)}
+                  aria-expanded={phoneOpen}
+                  className="flex w-full items-center gap-2 text-[12.5px] font-medium text-asio-muted hover:text-white"
+                >
+                  <DeviceMobile size={15} />
+                  <span className="flex-1 text-left">{t('Use your phone as a remote')}</span>
+                  <CaretDown size={13} className={`transition-transform ${phoneOpen ? 'rotate-180' : ''}`} />
+                </button>
+                {phoneOpen && (
+                  <div className="mt-2 space-y-1 pl-[23px] text-[12px] text-asio-faint">
+                    <div>{t('On your phone, open in a browser:')}</div>
+                    <div className="select-all break-all text-asio-text">{address}</div>
+                    <div className="flex items-center gap-2">
+                      {t('Code')}
+                      <span className="select-all text-[13px] tracking-[0.15em] text-asio-text">{localDeviceInfo.pin}</span>
+                      <button
+                        type="button"
+                        onClick={() => void regenerateDevicePin()}
+                        title={t('Generate new code')}
+                        aria-label={t('Generate new code')}
+                        className="p-1 hover:text-white"
+                      >
+                        <ArrowsClockwise size={13} />
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
             <button
               type="button"
               onClick={() => setManualOpen((v) => !v)}
-              className="flex w-full items-center gap-1.5 text-[11.5px] font-medium text-asio-muted hover:text-white"
+              aria-expanded={manualOpen}
+              className="flex w-full items-center gap-2 text-[12.5px] font-medium text-asio-muted hover:text-white"
             >
-              <PlugsConnected size={13} />
-              <span>{manualOpen ? t('Hide manual connection') : t('Connect manually with IP address')}</span>
+              <PlugsConnected size={15} />
+              <span className="flex-1 text-left">{t("Don't see your device?")}</span>
+              <CaretDown size={13} className={`transition-transform ${manualOpen ? 'rotate-180' : ''}`} />
             </button>
             {manualOpen && (
               <div className="mt-2 flex gap-1.5">

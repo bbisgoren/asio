@@ -1,6 +1,6 @@
 {
   "name": "asio-desktop",
-  "version": "0.1.1",
+  "version": "0.1.0",
   "description": "ASIO (All Songs In One): Spotify, YouTube Music, Apple Music and local files in one Windows desktop client",
   "license": "MIT",
   "author": "ASIO Contributors",
@@ -14,7 +14,7 @@
     "pack": "npm run build && electron-builder --dir",
     "dist:win": "npm run build && electron-builder --win nsis portable --publish never",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test tests/matcher.test.ts tests/shift.test.ts tests/audioQuality.test.ts tests/audioProxy.test.ts tests/localMusic.test.ts tests/store.test.ts tests/spotify.test.ts tests/youtubeAccount.test.ts tests/ytMusicWebEngine.test.ts tests/playbackRules.test.ts tests/spotifyEngine.test.ts tests/deviceControl.test.ts tests/lyricsSync.test.ts tests/security.test.ts tests/spotifyCatalog.test.ts",
+    "test": "tsx --test tests/matcher.test.ts tests/shift.test.ts tests/audioQuality.test.ts tests/audioProxy.test.ts tests/localMusic.test.ts tests/store.test.ts tests/spotify.test.ts tests/youtubeAccount.test.ts tests/ytMusicWebEngine.test.ts tests/playbackRules.test.ts tests/spotifyEngine.test.ts tests/deviceControl.test.ts tests/lyricsSync.test.ts tests/security.test.ts tests/spotifyCatalog.test.ts tests/recommendations.test.ts tests/language.test.ts tests/coverResolver.test.ts",
     "test:e2e": "playwright test"
   },
   "dependencies": {

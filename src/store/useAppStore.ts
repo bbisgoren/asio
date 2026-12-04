@@ -107,8 +107,8 @@ function updateMediaSessionState(isPlaying: boolean, currentTimeMs: number, dura
   }
 }
 
-export type RightPanelTab = 'upnext' | 'lyrics';
-export type PlaylistDialogState = { mode: 'create' } | { mode: 'edit'; playlistId: string } | null;
+export type RightPanelTab = 'now' | 'upnext' | 'lyrics';
+export type PlaylistDialogState = { mode: 'create'; track?: Track } | { mode: 'edit'; playlistId: string } | null;
 export type FullscreenTab = 'artwork' | 'artist' | 'lyrics';
 
 export type DevLogLevel = 'info' | 'warn' | 'error';
@@ -128,6 +128,9 @@ interface AppState {
   searchQuery: string;
   isSidebarCollapsed: boolean;
   isQueueOpen: boolean;
+  /** The window is the mini player. */
+  isMini: boolean;
+  toggleMini: () => Promise<void>;
   rightPanelTab: RightPanelTab;
   isFullscreenOpen: boolean;
   fullscreenTab: FullscreenTab;
@@ -1142,6 +1145,10 @@ export const useAppStore = create<AppState>((set, get) => {
     searchQuery: '',
     isSidebarCollapsed: false,
     isQueueOpen: false,
+    isMini: false,
+    toggleMini: async () => {
+      set({ isMini: await getAsioBridge().window.toggleMini() });
+    },
     rightPanelTab: 'upnext',
     playlistDialog: null,
     viewHistory: [],
@@ -1221,7 +1228,7 @@ export const useAppStore = create<AppState>((set, get) => {
           effectiveSettings = await settingsSource.settings.update({ developerMode: true });
         }
 
-        applyLanguage(effectiveSettings.language);
+        applyLanguage(effectiveSettings.uiLanguage);
 
         const safeVolume = Math.max(0, Math.min(1, effectiveSettings.volume ?? 0.85));
         const safeMuted = Boolean(effectiveSettings.isMuted);
@@ -1303,6 +1310,9 @@ export const useAppStore = create<AppState>((set, get) => {
               break;
             case 'TOGGLE_SHUFFLE':
               st.toggleShuffle();
+              break;
+            case 'TOGGLE_FAVORITE':
+              if (st.currentTrack) void st.toggleFavorite(st.currentTrack);
               break;
             case 'CYCLE_REPEAT':
               st.cycleRepeat();
@@ -1964,7 +1974,7 @@ export const useAppStore = create<AppState>((set, get) => {
       applySilentLock(next);
       setDemoSimulation(toDemoSimulation(next));
       set({ settings: next });
-      applyLanguage(next.language);
+      applyLanguage(next.uiLanguage);
 
       if (
         prev.demoLatencyMs !== next.demoLatencyMs ||
@@ -2076,6 +2086,9 @@ export const useAppStore = create<AppState>((set, get) => {
               break;
             case 'TOGGLE_SHUFFLE':
               st.toggleShuffle();
+              break;
+            case 'TOGGLE_FAVORITE':
+              if (st.currentTrack) void st.toggleFavorite(st.currentTrack);
               break;
             case 'CYCLE_REPEAT':
               st.cycleRepeat();

@@ -28,6 +28,7 @@ export function PlaylistDialog() {
   const spotifyConnected = useAppStore((s) => s.spotifyAuth.isConnected);
   const appleConnected = useAppStore((s) => s.appleAuth.isConnected);
   const createPlaylist = useAppStore((s) => s.createPlaylist);
+  const addToPlaylist = useAppStore((s) => s.addToPlaylist);
   const updatePlaylist = useAppStore((s) => s.updatePlaylist);
 
   const playlist = dialog?.mode === 'edit' ? library.playlists.find((p) => p.id === dialog.playlistId) : undefined;
@@ -83,7 +84,8 @@ export function PlaylistDialog() {
           ...(canRename ? { title: trimmed, description: description.trim() } : {})
         });
       } else {
-        await createPlaylist(trimmed, { description: description.trim(), target, ...personal });
+        const created = await createPlaylist(trimmed, { description: description.trim(), target, ...personal });
+        if (created && dialog?.mode === 'create' && dialog.track) await addToPlaylist(created.id, dialog.track);
       }
       close();
     } catch {

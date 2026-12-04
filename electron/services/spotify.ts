@@ -56,7 +56,7 @@ export type EmbeddedSpotifyEngine = Pick<
   Partial<
     Pick<
       SpotifyWebEngine,
-      'getMemoryUsageMb' | 'getPathDiagnostic' | 'getLicenseResultCount' | 'waitForLicenseResult'
+      'setAudioOutput' | 'getMemoryUsageMb' | 'getPathDiagnostic' | 'getLicenseResultCount' | 'waitForLicenseResult'
     >
   >;
 
@@ -275,6 +275,10 @@ export class SpotifyService {
   dispose(): void {
     this.closeDealerSocket();
     this.releaseEmbeddedEngine();
+  }
+
+  setAudioOutput(label: string): void {
+    this.embedded.setAudioOutput?.(label);
   }
 
   /** Completely shuts down the embedded engine when switching to another audio source (0 MB idle). */

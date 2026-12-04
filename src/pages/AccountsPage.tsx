@@ -30,6 +30,7 @@ import { getAsioBridge } from '../data/demoData';
 import { buildDevDiagnostics } from '../lib/devDiagnostics';
 import { ACCENTS } from '../hooks/useAppearance';
 import { DeviceControlPopover } from '../components/DeviceControlPopover';
+import { AudioOutputList } from '../components/AudioOutputList';
 import { useAppStore } from '../store/useAppStore';
 import type {
   AccountsTabId,
@@ -754,7 +755,7 @@ function ApplicationTab() {
           </Row>
         ))}
         <Row title={t('Mini player')} subtitle={t('Small always-on-top window. Also accessible from the top bar button.')}>
-          <SecondaryButton onClick={() => void getAsioBridge().window.toggleMini()}>{t('Toggle')}</SecondaryButton>
+          <SecondaryButton onClick={() => void useAppStore.getState().toggleMini()}>{t('Toggle')}</SecondaryButton>
         </Row>
         <Row title={t('Keyboard shortcuts')} subtitle={t('Full list of shortcuts (? key).')}>
           <SecondaryButton onClick={() => openShortcuts(true)}>{t('Show')}</SecondaryButton>
@@ -765,7 +766,10 @@ function ApplicationTab() {
       {settings.lanControl ? (
         <DeviceControlPopover inline />
       ) : (
-        <p className="text-[12.5px] text-asio-faint">{t('Local network device control is off.')}</p>
+        <>
+          <p className="text-[12.5px] text-asio-faint">{t('Local network device control is off.')}</p>
+          <AudioOutputList heading="px-1 pb-1.5 pt-4 text-[11px] font-semibold uppercase tracking-[0.06em] text-asio-faint" />
+        </>
       )}
     </>
   );
@@ -780,14 +784,15 @@ function AppearanceTab() {
       <Header title={t('Appearance')} subtitle={t('Make ASIO yours. Changes apply immediately.')} />
       <Group>
         <Row title={t('Language')} subtitle={t('Changing the language reloads the window.')}>
-          <Segmented<'en' | 'tr'>
+          <Segmented<'system' | 'en' | 'tr'>
             ariaLabel={t('Language')}
             options={[
+              { val: 'system', label: t('System') },
               { val: 'en', label: 'English' },
               { val: 'tr', label: 'Türkçe' }
             ]}
-            value={settings.language}
-            onChange={(v) => void updateSettings({ language: v })}
+            value={settings.uiLanguage}
+            onChange={(v) => void updateSettings({ uiLanguage: v })}
           />
         </Row>
         <Row title={t('Theme')} subtitle={t('System follows your Windows setting.')}>

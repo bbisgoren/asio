@@ -34,6 +34,7 @@ import { parseYouTubePlaylistUrl, parseYouTubeVideoUrl } from './urlParsers';
 const YT_MUSIC_PARTITION = 'persist:asio-ytmusic';
 const DEFAULT_ACCOUNT_NAME = 'YouTube Music';
 const SONGS_SEARCH_PARAMS = 'EgWKAQIIAWoKEAMQBBAJEAoQBQ%3D%3D';
+const VIDEOS_SEARCH_PARAMS = 'EgWKAQIQAWoKEAMQBBAJEAoQBQ%3D%3D';
 const ISRC_PATTERN = /^[A-Z]{2}[A-Z0-9]{3}\d{7}$/i;
 
 const SESSION_REFRESH_COOLDOWN_MS = 60_000;
@@ -864,7 +865,7 @@ export class YouTubeMusicService {
     return null;
   }
 
-  async searchSongs(query: string, limit = 20): Promise<Track[]> {
+  async searchSongs(query: string, limit = 20, songsOnly = false): Promise<Track[]> {
     const trimmed = query.trim();
     const directVideoId = parseYouTubeVideoUrl(trimmed);
     if (directVideoId) {
@@ -883,17 +884,26 @@ export class YouTubeMusicService {
 
     const songs = await search(SONGS_SEARCH_PARAMS);
     // Do not repeat an ISRC search without a filter; callers treat the first result as an exact match.
-    if (ISRC_PATTERN.test(trimmed)) return songs.slice(0, limit);
-    if (songs.length >= Math.min(limit, 5)) return songs.slice(0, limit);
+    if (songsOnly || ISRC_PATTERN.test(trimmed)) return songs.slice(0, limit);
 
-    const unfiltered = await search().catch(() => []);
-    if (unfiltered.length === 0) return songs.slice(0, limit);
+    // Some songs exist only as videos (live takes, remixes, uploads), so list those after the songs.
+    const [videos, unfiltered] = await Promise.all([
+      search(VIDEOS_SEARCH_PARAMS).catch(() => []),
+      songs.length >= Math.min(limit, 5) ? Promise.resolve([]) : search().catch(() => [])
+    ]);
 
     const seenIds = new Set(songs.map((s) => s.ytVideoId).filter(Boolean));
-    const extra = unfiltered
-      .filter((t) => !t.ytVideoId || !seenIds.has(t.ytVideoId))
+    const extra = [...videos, ...unfiltered]
+      .filter((t) => {
+        if (!t.ytVideoId) return true;
+        if (seenIds.has(t.ytVideoId)) return false;
+        seenIds.add(t.ytVideoId);
+        return true;
+      })
       .map((t) => ({ ...t, isOfficialTopicChannel: false }));
-    return [...songs, ...extra].slice(0, limit);
+    // Keep up to a third of the list for videos when there are enough songs to fill the rest.
+    const songSlots = limit - Math.min(extra.length, Math.floor(limit / 3));
+    return [...songs.slice(0, songSlots), ...extra].slice(0, limit);
   }
 
   async fetchPublicPlaylistByUrl(rawUrl: string): Promise<ShiftSourcePreview> {

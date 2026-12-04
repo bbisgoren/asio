@@ -1,6 +1,6 @@
 import { t } from '../../electron/i18n';
 import { thumbUrl } from '../lib/artwork';
-import { Fragment, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { Fragment, useEffect, useRef, useState, type CSSProperties, useCallback } from 'react';
 import {
   ArrowsInSimple,
   ArrowsOutSimple,
@@ -25,6 +25,8 @@ import { DeviceControlPopover } from './DeviceControlPopover';
 import { useMenuKeyboard } from '../hooks/useMenuKeyboard';
 import { LikeHeart } from './MicroAnimations';
 import { SourceMenu } from './SourceMenu';
+import { AddToPlaylistButton } from './AddToPlaylistButton';
+import { PlayerTrackMenu } from './PlayerTrackMenu';
 
 const REPEAT_LABEL = {
   off: t('Repeat off'),
@@ -69,7 +71,8 @@ export function PlayerBar({ compact = false }: PlayerBarProps) {
   const toggleFavorite = useAppStore((s) => s.toggleFavorite);
   const openArtist = useAppStore((s) => s.openArtist);
   const openAlbum = useAppStore((s) => s.openAlbum);
-  const openTrackInfo = useAppStore((s) => s.openTrackInfo);
+  const [trackMenu, setTrackMenu] = useState<{ x: number; y: number } | null>(null);
+  const closeTrackMenu = useCallback(() => setTrackMenu(null), []);
   const sleepTimerEndsAt = useAppStore((s) => s.sleepTimerEndsAt);
   const sleepTimerEndOfTrack = useAppStore((s) => s.sleepTimerEndOfTrack);
   const setSleepTimerMinutes = useAppStore((s) => s.setSleepTimerMinutes);
@@ -142,7 +145,7 @@ export function PlayerBar({ compact = false }: PlayerBarProps) {
 
   return (
     <footer
-      className={`mx-3 mt-2.5 grid h-[76px] shrink-0 items-center rounded-[14px] bg-asio-surface px-4 select-none ${
+      className={`asio-player mx-3 mt-2.5 grid h-[76px] shrink-0 items-center rounded-[14px] bg-asio-surface px-4 select-none ${
         compact ? 'grid-cols-[minmax(0,1fr)_minmax(210px,1.1fr)_auto] gap-3' : 'grid-cols-[1fr_minmax(0,1.3fr)_1fr] gap-4'
       }`}
     >
@@ -151,20 +154,28 @@ export function PlayerBar({ compact = false }: PlayerBarProps) {
         onContextMenu={(e) => {
           if (currentTrack) {
             e.preventDefault();
-            openTrackInfo(currentTrack);
+            setTrackMenu({ x: e.clientX, y: e.clientY });
           }
         }}
         className="flex min-w-0 items-center gap-3"
       >
         {currentTrack ? (
           <div key={currentTrack.canonicalId} className="asio-artwork-enter flex min-w-0 flex-1 items-center gap-3">
-            {currentTrack.artworkUrl ? (
-              <img src={thumbUrl(currentTrack.artworkUrl, 300)} alt="" className="asio-cover-enter h-12 w-12 shrink-0 rounded-lg object-cover" />
-            ) : (
-              <div className="asio-cover-enter flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-asio-elevated text-asio-faint">
-                <MusicNote size={20} />
-              </div>
-            )}
+            <button
+              type="button"
+              onClick={() => toggleQueue('now')}
+              title={t('Now playing')}
+              aria-label={t('Now playing')}
+              className="asio-press shrink-0 rounded-lg"
+            >
+              {currentTrack.artworkUrl ? (
+                <img src={thumbUrl(currentTrack.artworkUrl, 300)} alt="" className="asio-cover-enter h-12 w-12 rounded-lg object-cover" />
+              ) : (
+                <div className="asio-cover-enter flex h-12 w-12 items-center justify-center rounded-lg bg-asio-elevated text-asio-faint">
+                  <MusicNote size={20} />
+                </div>
+              )}
+            </button>
             <div className="min-w-0">
               {/* Like Spotify: title opens the album, artist name opens the artist page */}
               <button
@@ -190,18 +201,23 @@ export function PlayerBar({ compact = false }: PlayerBarProps) {
             <button
               type="button"
               onClick={() => void toggleFavorite(currentTrack)}
-              className={`asio-press ml-1 shrink-0 p-1.5 ${isFav ? 'text-asio-accent' : 'text-asio-muted hover:text-white'}`}
+              className={`asio-press ml-1 flex shrink-0 p-1.5 ${isFav ? 'text-asio-accent' : 'text-asio-muted hover:text-white'}`}
               title={isFav ? t('Remove from Liked Songs') : t('Like')}
               aria-label={isFav ? t('Remove from Liked Songs') : t('Like')}
               aria-pressed={isFav}
             >
               <LikeHeart trackId={currentTrack.canonicalId} isFavorite={isFav} size={18} />
             </button>
+            <AddToPlaylistButton key={currentTrack.canonicalId} track={currentTrack} />
           </div>
         ) : (
           <div className="text-xs text-asio-faint">{t('Choose a song to play')}</div>
         )}
       </div>
+
+      {trackMenu && currentTrack && (
+        <PlayerTrackMenu key={currentTrack.canonicalId} track={currentTrack} x={trackMenu.x} y={trackMenu.y} onClose={closeTrackMenu} />
+      )}
 
       {/* Controls */}
       <div className="group flex flex-col items-center gap-1.5">

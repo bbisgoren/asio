@@ -1,6 +1,7 @@
+import { mixRecommendations } from '../lib/recommendations';
 import { t } from '../../electron/i18n';
 import { thumbUrl } from '../lib/artwork';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowRight, Compass, Link as LinkIcon, MusicNote, Play, Shuffle, WarningCircle } from '@phosphor-icons/react';
 import {
   AppleMusicBadge,
@@ -47,9 +48,19 @@ export function HomePage() {
   const firstName = spotifyAuth.displayName?.split(/[\s(]/)[0]?.trim();
   const heroList = sortPlaylists(library.playlists).find((p) => p.tracks.length > 0);
   const hero = heroList && { ...heroList, artworkUrl: playlistArtwork(heroList) };
-  const fallbackPool = [...library.favorites, ...library.localTracks];
-  const forYou = (library.recentTracks.length > 0 ? library.recentTracks : fallbackPool).slice(0, 7);
+  const discoverFeed = useAppStore((s) => s.discoverFeed);
+  const refreshDiscover = useAppStore((s) => s.refreshDiscover);
+  const spotifyConnected = useAppStore((s) => s.spotifyAuth.isConnected);
+  const ytConnected = useAppStore((s) => s.ytMusicAuth.isConnected);
+  const demoMode = useAppStore((s) => s.settings.demoMode);
+  const forYou = mixRecommendations(discoverFeed, library.recentTracks.slice(0, 6), {
+    SPOTIFY: spotifyConnected || demoMode,
+    YOUTUBE_MUSIC: ytConnected || demoMode
+  });
   const recent = library.recentTracks.slice(0, 6);
+  useEffect(() => {
+    if (isBootstrapped) void refreshDiscover(false);
+  }, [isBootstrapped, spotifyConnected, ytConnected, demoMode, refreshDiscover]);
   const isLibraryEmpty =
     !hero && recent.length === 0 && library.localTracks.length === 0 && library.favorites.length === 0;
 
