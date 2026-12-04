@@ -11,11 +11,13 @@ release/
 test-results/
 playwright-report/
 
-# Android port build & local outputs
-android/.gradle/
-android/.kotlin/
-android/build/
-android/**/build/
-android/local.properties
-backup-pre-android/
+# Castlabs EVS imzalama aracı (yerel)
+.venv-evs/
 
+# Eski paket çıktısı
+release-new/
+
+# Video üretim ara dosyaları
+*.aep
+*.mov
+*.jsx
