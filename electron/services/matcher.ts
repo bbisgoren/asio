@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import type { Track, TrackMapping } from '../types';
 import type { LocalDataStore } from './store';
 import type { YouTubeMusicService } from './ytmusic';
@@ -233,7 +234,7 @@ export class MetadataMatchingEngine {
     const candidates = await this.ytMusic.searchSongs(query, 10);
     const best = this.pickBest(track, candidates);
     if (!best || !best.track.ytVideoId || best.score < 0.65) {
-      throw new Error(`No reliable YouTube Music match found for "${track.title}".`);
+      throw new Error(t('No reliable YouTube Music match found for "{0}".', track.title));
     }
 
     const mapping: TrackMapping = {

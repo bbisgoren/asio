@@ -1,3 +1,4 @@
+import { t } from '../../electron/i18n';
 import { useEffect, useState } from 'react';
 import { CaretDown, FolderOpen, MusicNote, X } from '@phosphor-icons/react';
 import { getAsioBridge } from '../data/demoData';
@@ -61,13 +62,13 @@ export function TrackInfoModal() {
       ? `Spotify Premium (${streamInfo.deviceName})`
       : 'Spotify Premium'
     : isLocal
-      ? 'My Computer'
+      ? t('My Computer')
       : streamInfo?.activeSource === 'demo'
-        ? 'Demo (Sample Library)'
+        ? t('Demo (Sample Library)')
         : 'YouTube Music';
 
   const catalogs: string[] = [];
-  if (localRef?.localPath) catalogs.push('My Computer');
+  if (localRef?.localPath) catalogs.push(t('My Computer'));
   if (track.spotifyId) catalogs.push('Spotify');
   if (track.appleId) catalogs.push('Apple Music');
   if (track.ytVideoId) catalogs.push('YouTube Music');
@@ -80,7 +81,7 @@ export function TrackInfoModal() {
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Song info"
+      aria-label={t('Song info')}
       onClick={() => openTrackInfo(null)}
       className="asio-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm"
     >
@@ -109,7 +110,7 @@ export function TrackInfoModal() {
           <button
             type="button"
             onClick={() => openTrackInfo(null)}
-            aria-label="Close"
+            aria-label={t('Close')}
             className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-asio-faint transition-colors hover:bg-white/10 hover:text-white"
           >
             <X size={16} />
@@ -117,10 +118,10 @@ export function TrackInfoModal() {
         </div>
 
         <dl className="mt-5 divide-y divide-white/[0.06] rounded-xl bg-asio-surface px-4 py-1 text-[13px]">
-          <InfoRow label="Album" value={track.albumTitle || '–'} />
-          <InfoRow label="Duration" value={track.durationMs > 0 ? formatDuration(track.durationMs) : '–'} />
+          <InfoRow label={t('Album')} value={track.albumTitle || '–'} />
+          <InfoRow label={t('Duration')} value={track.durationMs > 0 ? formatDuration(track.durationMs) : '–'} />
           <div className="flex items-center justify-between gap-4 py-2.5">
-            <dt className="shrink-0 text-asio-faint">Playing from</dt>
+            <dt className="shrink-0 text-asio-faint">{t('Playing from')}</dt>
             <dd className="flex items-center gap-1.5 truncate text-right text-asio-text">
               {isSpotify ? (
                 <SpotifyGlyph size={14} className="text-[#1DB954]" />
@@ -132,7 +133,7 @@ export function TrackInfoModal() {
               <span>{sourceLabel}</span>
             </dd>
           </div>
-          {catalogs.length > 0 && <InfoRow label="Available on" value={catalogs.join(' · ')} />}
+          {catalogs.length > 0 && <InfoRow label={t('Available on')} value={catalogs.join(' · ')} />}
         </dl>
 
         {isElectron && localRef?.localPath && (
@@ -142,7 +143,7 @@ export function TrackInfoModal() {
             className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-white/[0.07] py-2.5 text-[12.5px] font-medium text-asio-text transition-colors hover:bg-white/[0.12]"
           >
             <FolderOpen size={15} />
-            Show in folder
+            {t('Show in folder')}
           </button>
         )}
 
@@ -154,7 +155,7 @@ export function TrackInfoModal() {
               aria-expanded={detailsOpen}
               className="flex w-full items-center justify-between px-4 py-2.5 text-left text-[12.5px] font-medium text-asio-muted transition-colors hover:text-asio-text"
             >
-              <span>Details</span>
+              <span>{t('Details')}</span>
               <CaretDown
                 size={14}
                 className={`text-asio-faint transition-transform ${detailsOpen ? 'rotate-180' : ''}`}
@@ -164,17 +165,17 @@ export function TrackInfoModal() {
             {detailsOpen && (
               <dl className="divide-y divide-white/[0.06] border-t border-white/[0.06] px-4 py-1 text-[12.5px]">
                 <InfoRow
-                  label="Audio quality"
-                  value={streamInfo?.formatLabel || localRef?.localFormat || 'Auto'}
+                  label={t('Audio quality')}
+                  value={streamInfo?.formatLabel || localRef?.localFormat || t('Auto')}
                 />
-                {sampleRateLabel && <InfoRow label="Sample rate" value={sampleRateLabel} />}
+                {sampleRateLabel && <InfoRow label={t('Sample rate')} value={sampleRateLabel} />}
                 {localRef?.localFileSize && (
-                  <InfoRow label="File size" value={formatFileSize(localRef.localFileSize)} />
+                  <InfoRow label={t('File size')} value={formatFileSize(localRef.localFileSize)} />
                 )}
                 {track.isrc && <InfoRow label="ISRC" value={track.isrc} mono />}
                 {localRef?.localPath && (
                   <div className="py-2.5">
-                    <dt className="text-asio-faint">Location</dt>
+                    <dt className="text-asio-faint">{t('Location')}</dt>
                     <dd className="mt-1 break-all font-mono text-[11.5px] text-asio-muted">
                       {localRef.localPath}
                     </dd>

@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { app } from 'electron';
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
@@ -183,12 +184,12 @@ function defaultLaunchBrowser(
       const targetsResp = await fetch(`http://127.0.0.1:${port}/json/list`, {
         signal: AbortSignal.timeout(5000)
       });
-      if (!targetsResp.ok) throw new Error(`CDP target list HTTP ${targetsResp.status}`);
+      if (!targetsResp.ok) throw new Error(t('CDP target list HTTP {0}', targetsResp.status));
       const targets = (await targetsResp.json()) as CdpTarget[];
       const pageTarget =
         targets.find((t) => t.type === 'page' && t.webSocketDebuggerUrl) ??
         targets.find((t) => Boolean(t.webSocketDebuggerUrl));
-      if (!pageTarget?.webSocketDebuggerUrl) throw new Error('CDP page target not found.');
+      if (!pageTarget?.webSocketDebuggerUrl) throw new Error(t('CDP page target not found.'));
       return connectCdpSocket(pageTarget.webSocketDebuggerUrl);
     }
   };
@@ -205,7 +206,7 @@ function consoleText(params: Record<string, unknown>): string {
 
 class SdkStartError extends Error {
   constructor(reason: SdkPageError | 'ready_timeout') {
-    super(`Could not start Spotify Web Playback SDK (${reason}).`);
+    super(t('Could not start Spotify Web Playback SDK ({0}).', reason));
   }
 }
 
@@ -392,12 +393,12 @@ export class SpotifyWebEngine {
   ): Promise<SpotifyWebEngineStartResult> {
     const browserPath = this.resolveBrowser();
     if (!browserPath) {
-      this.lastError = 'Could not find Microsoft Edge or Google Chrome with Widevine support.';
+      this.lastError = t('Could not find Microsoft Edge or Google Chrome with Widevine support.');
       return { ok: false, reason: 'BINARY_MISSING', detail: this.lastError };
     }
 
     if (auth.mode === 'web' && !auth.spDc) {
-      this.lastError = 'Spotify web session cookie (sp_dc) not found.';
+      this.lastError = t('Spotify web session cookie (sp_dc) not found.');
       return { ok: false, reason: 'AUTH_MISSING', detail: this.lastError };
     }
 
@@ -408,7 +409,7 @@ export class SpotifyWebEngine {
     const cancelled: SpotifyWebEngineStartResult = {
       ok: false,
       reason: 'CANCELLED',
-      detail: 'Startup canceled.'
+      detail: t('Startup canceled.')
     };
     if (this.profileWipePending && !this.browserExit) this.queueProfileWipe();
     if (this.browserExit) {
@@ -416,7 +417,7 @@ export class SpotifyWebEngine {
       if (gen !== this.generation) return cancelled;
     }
     if (this.profileWipePending) {
-      this.lastError = 'Could not delete the previous Spotify session profile.';
+      this.lastError = t('Could not delete the previous Spotify session profile.');
       return { ok: false, reason: 'START_FAILED', detail: this.lastError };
     }
     fs.mkdirSync(this.profileDir, { recursive: true });
@@ -462,7 +463,7 @@ export class SpotifyWebEngine {
     }
 
     const { child } = launch;
-    const exitedError = 'Spotify browser process exited unexpectedly.';
+    const exitedError = t('Spotify browser process exited unexpectedly.');
     const assertOwned = () => {
       if (this.proc !== child) throw new Error(exitedError);
     };
@@ -514,8 +515,8 @@ export class SpotifyWebEngine {
 
   getPathDiagnostic(): string {
     if (!this.deviceId) return '';
-    const host = this.internalPlayer ? 'Built-in' : 'Edge/Chrome';
-    return `${this.activePath === 'sdk-pkce' ? 'Web Playback SDK (PKCE)' : 'Full web player'} · ${host}`;
+    const host = this.internalPlayer ? t('Built-in') : 'Edge/Chrome';
+    return `${this.activePath === 'sdk-pkce' ? 'Web Playback SDK (PKCE)' : t('Full web player')} · ${host}`;
   }
 
   /** Time-bounded wait that can be canceled immediately by stop(). */
@@ -534,7 +535,7 @@ export class SpotifyWebEngine {
         if (err) reject(err);
         else resolve(value as T);
       };
-      const abort = () => done(new Error('Canceled.'));
+      const abort = () => done(new Error(t('Canceled.')));
       this.pendingWaits.add(abort);
       const timer = setTimeout(() => done(timeoutError()), timeoutMs);
       setup(done);
@@ -549,9 +550,9 @@ export class SpotifyWebEngine {
     let cancel = () => {};
     const promise = this.cancellableWait<void>(
       timeoutMs,
-      () => new Error('Spotify page navigation timed out.'),
+      () => new Error(t('Spotify page navigation timed out.')),
       (done) => {
-        cancel = () => done(new Error('Canceled.'));
+        cancel = () => done(new Error(t('Canceled.')));
         cdp.send('Page.navigate', { url }).then(
           () => done(null),
           (err: Error) => done(err)
@@ -562,12 +563,12 @@ export class SpotifyWebEngine {
   }
 
   private async startWebPlayer(cdp: CdpSession, spDc: string, gen: number): Promise<string> {
-    if (gen !== this.generation) throw new Error('Canceled.');
+    if (gen !== this.generation) throw new Error(t('Canceled.'));
     await cdp.send('Network.setBlockedURLs', { urls: BLOCKED_NON_AUDIO_URLS }).catch(() => {});
     await cdp
       .send('Page.addScriptToEvaluateOnNewDocument', { source: AUDIO_ONLY_DOM_SCRIPT })
       .catch(() => {});
-    if (gen !== this.generation) throw new Error('Canceled.');
+    if (gen !== this.generation) throw new Error(t('Canceled.'));
     await cdp.send('Network.setCookie', {
       name: 'sp_dc',
       value: spDc,
@@ -578,7 +579,7 @@ export class SpotifyWebEngine {
       sameSite: 'None'
     });
 
-    if (gen !== this.generation) throw new Error('Canceled.');
+    if (gen !== this.generation) throw new Error(t('Canceled.'));
     let cancelDeviceWait = () => {};
     const deviceIdPromise = new Promise<string>((resolve, reject) => {
       let settled = false;
@@ -593,18 +594,18 @@ export class SpotifyWebEngine {
         if (err) reject(err);
         else resolve(id!);
       };
-      const abort = () => done(new Error('Canceled.'));
+      const abort = () => done(new Error(t('Canceled.')));
       cancelDeviceWait = abort;
       this.pendingWaits.add(abort);
 
       const timer = setTimeout(
-        () => done(new Error('Spotify Web Player device registration timed out.')),
+        () => done(new Error(t('Spotify Web Player device registration timed out.'))),
         STARTUP_TIMEOUT_MS
       );
 
       const unsub = cdp.onEvent((method, params) => {
         if (gen !== this.generation) {
-          done(new Error('Canceled.'));
+          done(new Error(t('Canceled.')));
           return;
         }
         if (method === 'Network.requestWillBeSent') {
@@ -650,7 +651,7 @@ export class SpotifyWebEngine {
     const server = await startSdkPlayerServer(getAccessToken);
     if (gen !== this.generation) {
       server.close();
-      throw new Error('Canceled.');
+      throw new Error(t('Canceled.'));
     }
     this.sdkServer = server;
 
@@ -660,7 +661,7 @@ export class SpotifyWebEngine {
       STARTUP_TIMEOUT_MS,
       () => new SdkStartError('ready_timeout'),
       (done) => {
-        cancelReady = () => done(new Error('Canceled.'));
+        cancelReady = () => done(new Error(t('Canceled.')));
         unsubscribe = cdp.onEvent((method, params) => {
           if (gen !== this.generation) return;
           if (method !== 'Runtime.consoleAPICalled') return;
@@ -735,7 +736,7 @@ export class SpotifyWebEngine {
   /** Our own shutdowns clear `proc` first; an old process exiting will not affect a new one. */
   private handleUnexpectedExit(child: ChildProcess): void {
     if (this.proc !== child) return;
-    this.lastError = 'Spotify browser process exited unexpectedly.';
+    this.lastError = t('Spotify browser process exited unexpectedly.');
     for (const abort of [...this.pendingWaits]) abort();
     this.cleanupHandles();
   }

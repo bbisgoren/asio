@@ -1,3 +1,4 @@
+import { t } from '../../electron/i18n';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useMenuKeyboard } from '../hooks/useMenuKeyboard';
 import {
@@ -92,7 +93,7 @@ export function LocalFilesPage() {
         await importLocalPaths(paths);
       }
     } catch {
-      showToast('Could not add music. Try again.');
+      showToast(t('Could not add music. Try again.'));
     } finally {
       setBusy(false);
     }
@@ -104,7 +105,7 @@ export function LocalFilesPage() {
     try {
       await fn();
     } catch {
-      showToast('Could not add music. Try again.');
+      showToast(t('Could not add music. Try again.'));
     } finally {
       setBusy(false);
     }
@@ -125,8 +126,8 @@ export function LocalFilesPage() {
       {isDragging && (
         <div className="pointer-events-none absolute inset-3 z-30 flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-asio-accent bg-asio-bg/85 backdrop-blur-sm">
           <UploadSimple size={40} className="text-asio-accent" />
-          <div className="mt-2 text-base font-semibold text-white">Drop music files or folders here</div>
-          <div className="mt-1 text-xs text-asio-muted">MP3, FLAC, M4A, WAV, OGG, OPUS · Your files stay where they are</div>
+          <div className="mt-2 text-base font-semibold text-white">{t('Drop music files or folders here')}</div>
+          <div className="mt-1 text-xs text-asio-muted">{t('MP3, FLAC, M4A, WAV, OGG, OPUS · Your files stay where they are')}</div>
         </div>
       )}
 
@@ -136,18 +137,18 @@ export function LocalFilesPage() {
         </div>
 
         <div className="min-w-0 flex-1">
-          <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-asio-muted">Local library</div>
+          <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-asio-muted">{t('Local library')}</div>
           <h1 className="mt-2 truncate text-[28px] font-bold tracking-[-0.035em] text-asio-text sm:text-[34px]">
-            My Computer
+            {t('My Computer')}
           </h1>
           <p className="mt-1.5 max-w-[68ch] text-[13px] text-asio-muted">
-            Audio files on your computer play directly from their original location.
+            {t('Audio files on your computer play directly from their original location.')}
           </p>
           <p className="mt-1.5 text-[13px] tabular-nums text-asio-muted">
-            {localTracks.length} {localTracks.length === 1 ? 'song' : 'songs'}
-            {minutes > 0 ? ` · ${minutes} min` : ''}
+            {localTracks.length} {localTracks.length === 1 ? t('song') : t('songs')}
+            {minutes > 0 ? t(' · {0} min', minutes) : ''}
             {localFolders.length > 0
-              ? ` · ${localFolders.length} ${localFolders.length === 1 ? 'folder' : 'folders'}`
+              ? t(' · {0} {1}', localFolders.length, localFolders.length === 1 ? 'folder' : 'folders')
               : ''}
           </p>
 
@@ -159,18 +160,18 @@ export function LocalFilesPage() {
               className="flex h-10 items-center gap-2 rounded-full bg-asio-accent pl-4 pr-5 text-[13.5px] font-semibold text-asio-accent-ink transition hover:brightness-110 disabled:opacity-35"
             >
               <Play size={16} weight="fill" />
-              Play
+              {t('Play')}
             </button>
             <button
               type="button"
               disabled={filteredTracks.length === 0}
               onClick={playShuffled}
-              aria-label="Shuffle"
-              title="Shuffle"
+              aria-label={t('Shuffle')}
+              title={t('Shuffle')}
               className="flex h-10 items-center gap-2 rounded-full bg-white/[0.08] px-4 text-[13.5px] font-medium text-asio-text transition-colors hover:bg-white/[0.13] disabled:opacity-35"
             >
               <Shuffle size={16} />
-              <span className="hidden sm:inline">Shuffle</span>
+              <span className="hidden sm:inline">{t('Shuffle')}</span>
             </button>
 
             <div ref={menuRef} className="relative">
@@ -183,7 +184,7 @@ export function LocalFilesPage() {
                 className="flex h-10 items-center gap-1.5 rounded-full bg-white/[0.08] pl-4 pr-3.5 text-[13.5px] font-medium text-asio-text transition-colors hover:bg-white/[0.13] disabled:opacity-40"
               >
                 <FolderPlus size={16} />
-                <span>{busy ? 'Scanning…' : 'Add music'}</span>
+                <span>{busy ? t('Scanning…') : t('Add music')}</span>
                 <CaretDown size={13} className="text-asio-faint" />
               </button>
 
@@ -202,8 +203,8 @@ export function LocalFilesPage() {
                   >
                     <FolderOpen size={16} className="text-asio-muted" />
                     <div>
-                      <div className="font-medium">Add folder…</div>
-                      <div className="text-[11px] text-asio-faint">Scans subfolders as well</div>
+                      <div className="font-medium">{t('Add folder…')}</div>
+                      <div className="text-[11px] text-asio-faint">{t('Scans subfolders as well')}</div>
                     </div>
                   </button>
                   <button
@@ -214,7 +215,7 @@ export function LocalFilesPage() {
                   >
                     <FileAudio size={16} className="text-asio-muted" />
                     <div>
-                      <div className="font-medium">Choose files…</div>
+                      <div className="font-medium">{t('Choose files…')}</div>
                       <div className="text-[11px] text-asio-faint">MP3, FLAC, M4A, WAV, OGG</div>
                     </div>
                   </button>
@@ -226,7 +227,7 @@ export function LocalFilesPage() {
                       className="mt-1 flex w-full items-center gap-2.5 border-t border-white/[0.06] px-3 py-2 text-left text-[13px] text-asio-muted hover:bg-white/[0.07] hover:text-white"
                     >
                       <ArrowsClockwise size={15} />
-                      Rescan folders
+                      {t('Rescan folders')}
                     </button>
                   )}
                 </div>
@@ -252,8 +253,8 @@ export function LocalFilesPage() {
                 <button
                   type="button"
                   onClick={() => void removeLocalFolder(folder.path)}
-                  aria-label={`Remove folder ${folder.path}`}
-                  title="Remove folder from list"
+                  aria-label={t('Remove folder {0}', folder.path)}
+                  title={t('Remove folder from list')}
                   className="ml-0.5 flex h-4 w-4 items-center justify-center rounded-full text-asio-faint hover:bg-white/15 hover:text-white"
                 >
                   <X size={11} />
@@ -269,7 +270,7 @@ export function LocalFilesPage() {
                 type="search"
                 value={filterQuery}
                 onChange={(e) => setFilterQuery(e.target.value)}
-                placeholder="Filter in My Computer"
+                placeholder={t('Filter in My Computer')}
                 className="h-8 w-full rounded-lg bg-asio-elevated pl-8 pr-3 text-xs text-asio-text placeholder-asio-faint outline-none focus:ring-1 focus:ring-white/40"
               />
             </label>
@@ -281,9 +282,9 @@ export function LocalFilesPage() {
         {localTracks.length === 0 ? (
           <div className="mx-2 flex flex-col items-center justify-center rounded-2xl border border-dashed border-white/[0.1] bg-white/[0.02] px-6 py-14 text-center">
             <FileAudio size={36} className="text-asio-faint" />
-            <div className="mt-3 text-base font-semibold text-asio-text">Add music from your computer</div>
+            <div className="mt-3 text-base font-semibold text-asio-text">{t('Add music from your computer')}</div>
             <p className="mt-1 max-w-md text-[13px] text-asio-muted">
-              Choose a music folder or drag and drop audio files (FLAC, MP3, M4A, WAV, OGG) right here.
+              {t('Choose a music folder or drag and drop audio files (FLAC, MP3, M4A, WAV, OGG) right here.')}
             </p>
             <div className="mt-5 flex flex-wrap justify-center gap-2.5">
               <button
@@ -292,7 +293,7 @@ export function LocalFilesPage() {
                 className="flex h-9 items-center gap-2 rounded-full bg-asio-accent px-4 text-[13px] font-semibold text-asio-accent-ink hover:brightness-110"
               >
                 <FolderOpen size={15} />
-                Choose folder
+                {t('Choose folder')}
               </button>
               <button
                 type="button"
@@ -300,13 +301,13 @@ export function LocalFilesPage() {
                 className="flex h-9 items-center gap-2 rounded-full bg-white/[0.08] px-4 text-[13px] font-medium text-asio-text hover:bg-white/[0.14]"
               >
                 <FileAudio size={15} />
-                Add files
+                {t('Add files')}
               </button>
             </div>
           </div>
         ) : filteredTracks.length === 0 ? (
           <div className="mx-2 rounded-xl bg-white/[0.03] py-12 text-center text-sm text-asio-muted">
-            No songs matching &ldquo;{filterQuery}&rdquo;.
+            {t('No songs matching &ldquo;')}{filterQuery}&rdquo;.
           </div>
         ) : (
           <TrackList tracks={filteredTracks} isLocalLibrary />

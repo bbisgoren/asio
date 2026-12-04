@@ -1,3 +1,4 @@
+import { t } from '../../electron/i18n';
 import type { AsioBridge } from '../../electron/preload';
 export type {
   PlaylistPatch,
@@ -88,7 +89,7 @@ export function formatDuration(ms: number): string {
 }
 
 export function formatArtists(artists: Array<{ name: string }>): string {
-  return artists.map((a) => a.name).join(', ') || 'Unknown artist';
+  return artists.map((a) => a.name).join(', ') || t('Unknown artist');
 }
 
 export function formatFileSize(bytes?: number): string {

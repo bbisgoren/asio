@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import crypto from 'node:crypto';
 import http from 'node:http';
 
@@ -129,7 +130,7 @@ export async function startSdkPlayerServer(
   const address = server.address();
   if (!address || typeof address === 'string') {
     server.close();
-    throw new Error('Could not start the Spotify player server.');
+    throw new Error(t('Could not start the Spotify player server.'));
   }
   host = `127.0.0.1:${address.port}`;
 

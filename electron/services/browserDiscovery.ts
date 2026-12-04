@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { execFile, execFileSync, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -159,7 +160,7 @@ export function waitForDevToolsEndpoint(
     };
 
     const timer = setTimeout(
-      () => done(new Error(`Browser DevTools timed out (${stderrTail.slice(-240)})`)),
+      () => done(new Error(t('Browser DevTools timed out ({0})', stderrTail.slice(-240)))),
       timeoutMs
     );
 
@@ -178,7 +179,7 @@ export function waitForDevToolsEndpoint(
     };
     const onErr = (err: Error) => done(err);
     const onExit = (code: number | null) => {
-      done(new Error(`Browser exited early (code ${code ?? 'null'}): ${stderrTail.slice(-240)}`));
+      done(new Error(t('Browser exited early (code {0}): {1}', code ?? 'null', stderrTail.slice(-240))));
     };
 
     const portPoller = setInterval(() => {
@@ -210,7 +211,7 @@ export async function connectCdpSocket(wsUrl: string, timeoutMs = 10_000): Promi
       } catch {
         // ignore
       }
-      reject(new Error('CDP WebSocket connection timed out.'));
+      reject(new Error(t('CDP WebSocket connection timed out.')));
     }, timeoutMs);
     socket.once('open', () => {
       clearTimeout(timer);
@@ -259,7 +260,7 @@ export class CdpClient {
 
     ws.on('close', () => {
       for (const entry of this.pending.values()) {
-        entry.reject(new Error('CDP connection closed.'));
+        entry.reject(new Error(t('CDP connection closed.')));
       }
       this.pending.clear();
     });
@@ -272,7 +273,7 @@ export class CdpClient {
 
   send(method: string, params: Record<string, unknown> = {}): Promise<unknown> {
     if (this.ws.readyState !== NodeWebSocket.OPEN) {
-      return Promise.reject(new Error('CDP socket is not open.'));
+      return Promise.reject(new Error(t('CDP socket is not open.')));
     }
     const id = this.nextId++;
     return new Promise((resolve, reject) => {

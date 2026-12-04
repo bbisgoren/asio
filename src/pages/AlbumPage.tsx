@@ -1,3 +1,4 @@
+import { t } from '../../electron/i18n';
 import { Fragment, useCallback, useEffect, useState } from 'react';
 import { Heart, MusicNote, Play, Shuffle } from '@phosphor-icons/react';
 import { CatalogError, CatalogSkeleton, releaseTypeLabel } from '../components/CatalogShelf';
@@ -27,7 +28,7 @@ export function AlbumPage({ albumId }: { albumId: string }) {
       .catch((err: unknown) => {
         if (cancelled) return;
         logDev(`Failed to load album page: ${err instanceof Error ? err.message : String(err)}`, 'warn');
-        setError('Could not load album details. Check your Spotify connection and try again.');
+        setError(t('Could not load album details. Check your Spotify connection and try again.'));
       });
     return () => {
       cancelled = true;
@@ -41,11 +42,11 @@ export function AlbumPage({ albumId }: { albumId: string }) {
     setData({ ...data, isSaved: next });
     try {
       await getAsioBridge().catalog.setAlbumSaved(data.id, next);
-      showToast(next ? 'Album saved to library' : 'Album removed from library');
+      showToast(next ? t('Album saved to library') : t('Album removed from library'));
     } catch (err) {
       setData((cur) => (cur ? { ...cur, isSaved: !next } : cur));
       logDev(`Failed to update saved album: ${err instanceof Error ? err.message : String(err)}`, 'warn');
-      showToast('Could not update saved album.');
+      showToast(t('Could not update saved album.'));
     } finally {
       setSaveBusy(false);
     }
@@ -57,8 +58,8 @@ export function AlbumPage({ albumId }: { albumId: string }) {
   const minutes = Math.round(data.tracks.reduce((sum, t) => sum + t.durationMs, 0) / 60000);
   const meta = [
     data.year,
-    `${data.tracks.length} ${data.tracks.length === 1 ? 'song' : 'songs'}`,
-    minutes > 0 ? `${minutes} min` : null
+    `${data.tracks.length} ${data.tracks.length === 1 ? t('song') : t('songs')}`,
+    minutes > 0 ? t('{0} min', minutes) : null
   ]
     .filter(Boolean)
     .join(' · ');
@@ -105,24 +106,24 @@ export function AlbumPage({ albumId }: { albumId: string }) {
               className="flex h-10 items-center gap-2 rounded-full bg-asio-accent pl-4 pr-5 text-[13.5px] font-semibold text-asio-accent-ink transition hover:brightness-110 disabled:opacity-35"
             >
               <Play size={16} weight="fill" />
-              Play
+              {t('Play')}
             </button>
             <button
               type="button"
               disabled={data.tracks.length === 0}
               onClick={() => void playQueue([...data.tracks].sort(() => Math.random() - 0.5), 0)}
-              aria-label="Shuffle"
+              aria-label={t('Shuffle')}
               className="flex h-10 items-center gap-2 rounded-full bg-white/[0.08] px-4 text-[13.5px] font-medium text-asio-text transition-colors hover:bg-white/[0.13] disabled:opacity-35"
             >
               <Shuffle size={16} />
-              <span className="hidden sm:inline">Shuffle</span>
+              <span className="hidden sm:inline">{t('Shuffle')}</span>
             </button>
             <button
               type="button"
               disabled={saveBusy}
               aria-pressed={data.isSaved}
-              aria-label={data.isSaved ? 'Remove from library' : 'Save to library'}
-              title={data.isSaved ? 'Remove from library' : 'Save to library'}
+              aria-label={data.isSaved ? t('Remove from library') : t('Save to library')}
+              title={data.isSaved ? t('Remove from library') : t('Save to library')}
               onClick={() => void toggleSaved()}
               className="flex h-10 w-10 items-center justify-center rounded-full bg-white/[0.07] transition-colors hover:bg-white/[0.13] disabled:opacity-50"
             >

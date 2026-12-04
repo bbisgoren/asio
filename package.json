@@ -1,6 +1,6 @@
 {
   "name": "asio-desktop",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "ASIO (All Songs In One): Spotify, YouTube Music, Apple Music and local files in one Windows desktop client",
   "license": "MIT",
   "author": "ASIO Contributors",
@@ -12,7 +12,7 @@
     "build": "vite build && npm run build:electron",
     "start": "npm run build && electron .",
     "pack": "npm run build && electron-builder --dir",
-    "dist:win": "npm run build && electron-builder --win nsis portable",
+    "dist:win": "npm run build && electron-builder --win nsis portable --publish never",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test tests/matcher.test.ts tests/shift.test.ts tests/audioQuality.test.ts tests/audioProxy.test.ts tests/localMusic.test.ts tests/store.test.ts tests/spotify.test.ts tests/youtubeAccount.test.ts tests/ytMusicWebEngine.test.ts tests/playbackRules.test.ts tests/spotifyEngine.test.ts tests/deviceControl.test.ts tests/lyricsSync.test.ts tests/security.test.ts tests/spotifyCatalog.test.ts",
     "test:e2e": "playwright test"
@@ -35,6 +35,7 @@
     "concurrently": "^9.1.2",
     "electron": "github:castlabs/electron-releases#v34.5.8+wvcus",
     "electron-builder": "^26.18.0",
+    "electron-updater": "^6.8.11",
     "esbuild": "^0.25.0",
     "googlevideo": "^5.0.1",
     "tailwindcss": "^4.0.9",
@@ -87,13 +88,20 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "ASIO"
+      "shortcutName": "ASIO",
+      "artifactName": "${productName}-${version}-Setup-${arch}.${ext}"
     },
     "portable": {
       "artifactName": "${productName}-${version}-Portable.${ext}"
     },
     "electronDist": "node_modules/electron/dist",
     "electronVersion": "34.5.8",
-    "afterSign": "scripts/evs-sign.cjs"
+    "afterSign": "scripts/evs-sign.cjs",
+    "publish": {
+      "provider": "github",
+      "owner": "bbisgoren",
+      "repo": "asio",
+      "releaseType": "release"
+    }
   }
 }

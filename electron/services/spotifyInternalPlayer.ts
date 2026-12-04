@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import * as electron from 'electron';
 import { EventEmitter } from 'node:events';
 import type { ChildProcess } from 'node:child_process';
@@ -60,7 +61,7 @@ export function launchInternalPlayer(): BrowserLaunch {
     child: child as unknown as ChildProcess,
     connect: async (): Promise<CdpSession> => {
       const components = widevineComponents();
-      if (!components) throw new Error('This Electron build does not include Widevine.');
+      if (!components) throw new Error(t('This Electron build does not include Widevine.'));
       await components.whenReady();
 
       win = new electron.BrowserWindow({
@@ -92,7 +93,7 @@ export function launchInternalPlayer(): BrowserLaunch {
 
       return {
         send: (method: string, params: Record<string, unknown> = {}) => {
-          if (current.isDestroyed()) return Promise.reject(new Error('Spotify window is closed'));
+          if (current.isDestroyed()) return Promise.reject(new Error(t('Spotify window is closed')));
           // Since this window is ASIO itself, a request to close the browser closes the window
           if (method === 'Browser.close') {
             current.destroy();

@@ -1,3 +1,4 @@
+import { t } from '../../electron/i18n';
 import { useEffect, useState } from 'react';
 import { useAppStore } from '../store/useAppStore';
 
@@ -23,15 +24,15 @@ export function SpotifyFallbackModal() {
   const options = [
     {
       value: 'ytmusic' as const,
-      title: 'Play on YouTube Music',
+      title: t('Play on YouTube Music'),
       detail:
-        'No Spotify required; plays directly via YouTube Music inside ASIO (listening does not count toward Spotify).'
+        t('No Spotify required; plays directly via YouTube Music inside ASIO (listening does not count toward Spotify).')
     },
     {
       value: 'app' as const,
-      title: 'Play in the Spotify app',
+      title: t('Play in the Spotify app'),
       detail:
-        'Plays the same song and counts toward Spotify. Keeps Spotify open and uses more memory.'
+        t('Plays the same song and counts toward Spotify. Keeps Spotify open and uses more memory.')
     }
   ];
 
@@ -51,10 +52,10 @@ export function SpotifyFallbackModal() {
           id="spotify-fallback-title"
           className="text-base font-semibold tracking-tight text-asio-text"
         >
-          Where should “{prompt.title}” play?
+          {t('Where should “')}{prompt.title}{t('” play?')}
         </h3>
         <p className="mt-1.5 text-[13px] text-asio-muted">
-          {prompt.reason ?? 'Spotify does not allow playing this song inside ASIO.'}
+          {prompt.reason ?? t('Spotify does not allow playing this song inside ASIO.')}
         </p>
 
         <div className="mt-4 space-y-2">
@@ -80,19 +81,18 @@ export function SpotifyFallbackModal() {
               checked={remember}
               onChange={(e) => setRemember(e.target.checked)}
             />
-            Always use this
+            {t('Always use this')}
           </label>
           <button
             type="button"
             onClick={dismiss}
             className="rounded-lg px-3 py-1.5 text-[12.5px] text-asio-muted hover:text-asio-text"
           >
-            Cancel
+            {t('Cancel')}
           </button>
         </div>
         <p className="mt-2 text-[11.5px] text-asio-faint">
-          If left unchecked, your choice applies until ASIO closes. You can change this in Settings ›
-          Playback.
+          {t('If left unchecked, your choice applies until ASIO closes. You can change this in Settings › Playback.')}
         </p>
       </div>
     </div>

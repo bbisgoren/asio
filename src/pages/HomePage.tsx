@@ -1,3 +1,4 @@
+import { t } from '../../electron/i18n';
 import { thumbUrl } from '../lib/artwork';
 import { useState } from 'react';
 import { ArrowRight, Compass, Link as LinkIcon, MusicNote, Play, Shuffle, WarningCircle } from '@phosphor-icons/react';
@@ -15,10 +16,10 @@ import { formatArtists, formatDuration, type Track } from '../types/asio';
 
 function greeting(date = new Date()): string {
   const h = date.getHours();
-  if (h < 6) return 'Good night';
-  if (h < 12) return 'Good morning';
-  if (h < 18) return 'Good afternoon';
-  return 'Good evening';
+  if (h < 6) return t('Good night');
+  if (h < 12) return t('Good morning');
+  if (h < 18) return t('Good afternoon');
+  return t('Good evening');
 }
 
 function totalMinutes(tracks: Track[]): number {
@@ -59,7 +60,7 @@ export function HomePage() {
       else if (which === 'apple') await connectAppleMusicWeb(appleAuth.storefront || 'tr');
       else await connectYouTubeMusicWeb();
     } catch {
-      showToast('Sign-in window was closed or could not be completed.');
+      showToast(t('Sign-in window was closed or could not be completed.'));
     } finally {
       setConnecting(null);
     }
@@ -74,7 +75,7 @@ export function HomePage() {
       await importPlaylistUrl(trimmed);
       setQuickUrl('');
     } catch (err) {
-      setUrlError(err instanceof Error ? err.message : 'Could not read playlist link.');
+      setUrlError(err instanceof Error ? err.message : t('Could not read playlist link.'));
     } finally {
       setImportingUrl(false);
     }
@@ -91,7 +92,7 @@ export function HomePage() {
             {firstName ? `, ${firstName}` : ''}
           </h1>
           <p className="mt-1.5 hidden text-sm text-asio-muted sm:block">
-            Pick up where you left off or discover something new.
+            {t('Pick up where you left off or discover something new.')}
           </p>
         </>
       )}
@@ -111,7 +112,7 @@ export function HomePage() {
             type="button"
             onClick={() => setView({ type: 'playlist', playlistId: hero.id })}
             className="relative h-[72px] w-[72px] shrink-0 overflow-hidden rounded-xl shadow-[0_20px_50px_rgba(0,0,0,0.5)] sm:h-[164px] sm:w-[164px]"
-            aria-label={`Open ${hero.title} playlist`}
+            aria-label={t('Open {0} playlist', hero.title)}
           >
             {hero.artworkUrl ? (
               <img src={hero.artworkUrl} alt="" className="h-full w-full object-cover" />
@@ -123,15 +124,15 @@ export function HomePage() {
           </button>
           <div className="relative min-w-0 flex-1">
             <div className="hidden text-[11px] font-semibold uppercase tracking-[0.08em] text-asio-muted sm:block">
-              Jump back in
+              {t('Jump back in')}
             </div>
             <h2 className="truncate text-base font-semibold text-asio-text sm:mt-2 sm:text-[40px] sm:font-bold sm:leading-[1.05] sm:tracking-[-0.035em]">
               {hero.title}
             </h2>
             <p className="mt-0.5 text-[12.5px] text-asio-muted sm:mt-2 sm:text-sm">
-              <span className="sm:hidden">Jump back in</span>
+              <span className="sm:hidden">{t('Jump back in')}</span>
               <span className="hidden sm:inline">
-                {hero.trackCount} {hero.trackCount === 1 ? 'song' : 'songs'} · {totalMinutes(hero.tracks)} min
+                {hero.trackCount} {hero.trackCount === 1 ? t('song') : t('songs')} · {totalMinutes(hero.tracks)}{' '}{t('min')}
               </span>
             </p>
             <div className="mt-5 hidden items-center gap-2.5 sm:flex">
@@ -141,7 +142,7 @@ export function HomePage() {
                 className="flex h-10 items-center gap-2 rounded-full bg-asio-accent pl-4 pr-5 text-[13.5px] font-semibold text-asio-accent-ink transition hover:brightness-110"
               >
                 <Play size={16} weight="fill" />
-                Continue
+                {t('Continue')}
               </button>
               <button
                 type="button"
@@ -149,14 +150,14 @@ export function HomePage() {
                 className="flex h-10 items-center gap-2 rounded-full bg-white/[0.08] px-4 text-[13.5px] font-medium text-asio-text transition-colors hover:bg-white/[0.13]"
               >
                 <Shuffle size={16} />
-                Shuffle
+                {t('Shuffle')}
               </button>
             </div>
           </div>
           <button
             type="button"
             onClick={() => void playQueue(hero.tracks, 0)}
-            aria-label="Continue"
+            aria-label={t('Continue')}
             className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-asio-accent text-asio-accent-ink sm:hidden"
           >
             <Play size={16} weight="fill" />
@@ -166,7 +167,7 @@ export function HomePage() {
 
       {forYou.length > 0 && (
         <section>
-          <SectionHeader title="For you" />
+          <SectionHeader title={t('For you')} />
           <div className="-mr-4 flex gap-3 overflow-x-auto pb-2 sm:mr-0 sm:grid sm:grid-cols-[repeat(auto-fill,minmax(140px,1fr))] sm:gap-[18px] sm:overflow-visible">
             {forYou.map((track, idx) => (
               <button
@@ -197,7 +198,7 @@ export function HomePage() {
 
       {recent.length > 0 && (
         <section>
-          <SectionHeader title="Recently played" />
+          <SectionHeader title={t('Recently played')} />
           <div className="grid grid-cols-1 gap-x-8 gap-y-1 lg:grid-cols-2">
             {recent.map((track, idx) => (
               <button
@@ -238,10 +239,10 @@ export function HomePage() {
             <AsioLogo size={48} />
             <div>
               <h1 className="text-[26px] font-bold tracking-[-0.03em] text-asio-text sm:text-[32px]">
-                Welcome to ASIO
+                {t('Welcome to ASIO')}
               </h1>
               <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-asio-muted">
-                Bring your Spotify, YouTube Music, and Apple Music playlists together, add music from your computer, and play any song instantly.
+                {t('Bring your Spotify, YouTube Music, and Apple Music playlists together, add music from your computer, and play any song instantly.')}
               </p>
             </div>
             <button
@@ -250,7 +251,7 @@ export function HomePage() {
               className="flex h-10 items-center gap-2 rounded-full bg-asio-accent px-5 text-[13.5px] font-semibold text-asio-accent-ink transition hover:brightness-110"
             >
               <Compass size={16} weight="bold" />
-              Start discovering
+              {t('Start discovering')}
             </button>
           </div>
 
@@ -258,10 +259,10 @@ export function HomePage() {
           <div className="rounded-2xl bg-asio-elevated p-5 ring-1 ring-white/[0.06]">
             <div className="flex items-center gap-2 text-sm font-semibold text-asio-text">
               <LinkIcon size={16} className="text-asio-accent" />
-              <span>Add a playlist link without signing in</span>
+              <span>{t('Add a playlist link without signing in')}</span>
             </div>
             <p className="mt-1 text-xs text-asio-faint">
-              Paste a Spotify, YouTube Music, or Apple Music playlist link to add it to your library right away.
+              {t('Paste a Spotify, YouTube Music, or Apple Music playlist link to add it to your library right away.')}
             </p>
             <div className="mt-3 flex flex-col gap-2 sm:flex-row">
               <input
@@ -271,7 +272,7 @@ export function HomePage() {
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && quickUrl.trim()) void handleImportUrl();
                 }}
-                placeholder="https://open.spotify.com/playlist/... or https://music.youtube.com/playlist?list=..."
+                placeholder={t('https://open.spotify.com/playlist/... or https://music.youtube.com/playlist?list=...')}
                 className="h-10 flex-1 rounded-xl bg-asio-surface px-3.5 text-sm text-white placeholder-asio-faint outline-none focus:ring-1 focus:ring-white/50"
               />
               <button
@@ -280,7 +281,7 @@ export function HomePage() {
                 onClick={() => void handleImportUrl()}
                 className="flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-asio-text px-5 text-xs font-semibold text-asio-bg transition hover:brightness-95 disabled:opacity-40"
               >
-                <span>{importingUrl ? 'Adding…' : 'Add to library'}</span>
+                <span>{importingUrl ? t('Adding…') : t('Add to library')}</span>
                 <ArrowRight size={14} weight="bold" />
               </button>
             </div>
@@ -301,11 +302,11 @@ export function HomePage() {
             >
               <SpotifyBadge size={40} />
               <div className="mt-4 text-[15px] font-semibold text-asio-text">
-                {connecting === 'spotify' ? 'Waiting for sign-in…' : 'Connect Spotify'}
+                {connecting === 'spotify' ? t('Waiting for sign-in…') : t('Connect Spotify')}
               </div>
-              <p className="mt-1 text-xs text-asio-faint">Your playlists and liked songs sync automatically.</p>
+              <p className="mt-1 text-xs text-asio-faint">{t('Your playlists and liked songs sync automatically.')}</p>
               <span className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-[#1ed760] transition-transform group-hover:translate-x-0.5">
-                Connect <ArrowRight size={13} />
+                {t('Connect')}{' '}<ArrowRight size={13} />
               </span>
             </button>
 
@@ -317,11 +318,11 @@ export function HomePage() {
             >
               <YouTubeMusicBadge size={40} />
               <div className="mt-4 text-[15px] font-semibold text-asio-text">
-                {connecting === 'ytmusic' ? 'Waiting for sign-in…' : 'Connect YouTube Music'}
+                {connecting === 'ytmusic' ? t('Waiting for sign-in…') : t('Connect YouTube Music')}
               </div>
-              <p className="mt-1 text-xs text-asio-faint">Import your YouTube playlists in one click.</p>
+              <p className="mt-1 text-xs text-asio-faint">{t('Import your YouTube playlists in one click.')}</p>
               <span className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-[#ff4e6a] transition-transform group-hover:translate-x-0.5">
-                Connect <ArrowRight size={13} />
+                {t('Connect')}{' '}<ArrowRight size={13} />
               </span>
             </button>
 
@@ -333,11 +334,11 @@ export function HomePage() {
             >
               <AppleMusicBadge size={40} />
               <div className="mt-4 text-[15px] font-semibold text-asio-text">
-                {connecting === 'apple' ? 'Waiting for sign-in…' : 'Connect Apple Music'}
+                {connecting === 'apple' ? t('Waiting for sign-in…') : t('Connect Apple Music')}
               </div>
-              <p className="mt-1 text-xs text-asio-faint">Sign in with your Apple account in one click.</p>
+              <p className="mt-1 text-xs text-asio-faint">{t('Sign in with your Apple account in one click.')}</p>
               <span className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-[#ff4f64] transition-transform group-hover:translate-x-0.5">
-                Connect <ArrowRight size={13} />
+                {t('Connect')}{' '}<ArrowRight size={13} />
               </span>
             </button>
 
@@ -347,10 +348,10 @@ export function HomePage() {
               className="group flex flex-col items-start rounded-2xl bg-asio-elevated p-5 text-left ring-1 ring-white/[0.06] transition hover:bg-white/[0.08]"
             >
               <LocalMusicBadge size={40} />
-              <div className="mt-4 text-[15px] font-semibold text-asio-text">Add from My Computer</div>
-              <p className="mt-1 text-xs text-asio-faint">Pick MP3, FLAC, WAV files or folders.</p>
+              <div className="mt-4 text-[15px] font-semibold text-asio-text">{t('Add from My Computer')}</div>
+              <p className="mt-1 text-xs text-asio-faint">{t('Pick MP3, FLAC, WAV files or folders.')}</p>
               <span className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-emerald-400 transition-transform group-hover:translate-x-0.5">
-                Choose folder <ArrowRight size={13} />
+                {t('Choose folder')}{' '}<ArrowRight size={13} />
               </span>
             </button>
           </div>

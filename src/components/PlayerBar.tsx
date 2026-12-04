@@ -1,3 +1,4 @@
+import { t } from '../../electron/i18n';
 import { thumbUrl } from '../lib/artwork';
 import { Fragment, useEffect, useRef, useState, type CSSProperties } from 'react';
 import {
@@ -26,9 +27,9 @@ import { LikeHeart } from './MicroAnimations';
 import { SourceMenu } from './SourceMenu';
 
 const REPEAT_LABEL = {
-  off: 'Repeat off',
-  all: 'Repeat playlist',
-  one: 'Repeat song'
+  off: t('Repeat off'),
+  all: t('Repeat playlist'),
+  one: t('Repeat song')
 } as const;
 
 interface PlayerBarProps {
@@ -190,15 +191,15 @@ export function PlayerBar({ compact = false }: PlayerBarProps) {
               type="button"
               onClick={() => void toggleFavorite(currentTrack)}
               className={`asio-press ml-1 shrink-0 p-1.5 ${isFav ? 'text-asio-accent' : 'text-asio-muted hover:text-white'}`}
-              title={isFav ? 'Remove from Liked Songs' : 'Like'}
-              aria-label={isFav ? 'Remove from Liked Songs' : 'Like'}
+              title={isFav ? t('Remove from Liked Songs') : t('Like')}
+              aria-label={isFav ? t('Remove from Liked Songs') : t('Like')}
               aria-pressed={isFav}
             >
               <LikeHeart trackId={currentTrack.canonicalId} isFavorite={isFav} size={18} />
             </button>
           </div>
         ) : (
-          <div className="text-xs text-asio-faint">Choose a song to play</div>
+          <div className="text-xs text-asio-faint">{t('Choose a song to play')}</div>
         )}
       </div>
 
@@ -209,13 +210,13 @@ export function PlayerBar({ compact = false }: PlayerBarProps) {
             type="button"
             onClick={toggleShuffle}
             className={`asio-press ${iconBtn(isShuffled)}`}
-            aria-label="Shuffle"
+            aria-label={t('Shuffle')}
             aria-pressed={isShuffled}
-            title={isShuffled ? 'Shuffle on' : 'Shuffle'}
+            title={isShuffled ? t('Shuffle on') : t('Shuffle')}
           >
             <Shuffle size={17} weight={isShuffled ? 'bold' : 'regular'} />
           </button>
-          <button type="button" onClick={skipPrevious} className={`asio-press ${iconBtn(false)}`} aria-label="Previous" title="Previous">
+          <button type="button" onClick={skipPrevious} className={`asio-press ${iconBtn(false)}`} aria-label={t('Previous')} title={t('Previous')}>
             <SkipBack size={18} weight="fill" />
           </button>
           <button
@@ -223,8 +224,8 @@ export function PlayerBar({ compact = false }: PlayerBarProps) {
             onClick={togglePlayPause}
             disabled={!currentTrack}
             className="asio-press flex h-9 w-9 items-center justify-center rounded-full bg-asio-text text-asio-bg enabled:hover:scale-105 disabled:opacity-35"
-            aria-label={isPlaying ? 'Pause' : 'Play'}
-            title={isPlaying ? 'Pause (Space)' : 'Play (Space)'}
+            aria-label={isPlaying ? t('Pause') : t('Play')}
+            title={isPlaying ? t('Pause (Space)') : t('Play (Space)')}
           >
             {isBuffering ? (
               <span className="h-3 w-3 animate-pulse rounded-full bg-asio-bg" />
@@ -234,7 +235,7 @@ export function PlayerBar({ compact = false }: PlayerBarProps) {
               <Play size={16} weight="fill" className="ml-0.5" />
             )}
           </button>
-          <button type="button" onClick={skipNext} className={`asio-press ${iconBtn(false)}`} aria-label="Next" title="Next">
+          <button type="button" onClick={skipNext} className={`asio-press ${iconBtn(false)}`} aria-label={t('Next')} title={t('Next')}>
             <SkipForward size={18} weight="fill" />
           </button>
           <button
@@ -268,7 +269,7 @@ export function PlayerBar({ compact = false }: PlayerBarProps) {
             />
             <input
               type="range"
-              aria-label="Seek position"
+              aria-label={t('Seek position')}
               min={0}
               max={maxDurationMs}
               value={clampedTimeMs}
@@ -303,13 +304,13 @@ export function PlayerBar({ compact = false }: PlayerBarProps) {
           onClick={onLyrics}
           disabled={!currentTrack}
           className={iconBtn(lyricsActive)}
-          aria-label="Lyrics"
+          aria-label={t('Lyrics')}
           aria-pressed={lyricsActive}
-          title="Lyrics"
+          title={t('Lyrics')}
         >
           <MicrophoneStage size={18} weight={lyricsActive ? 'fill' : 'regular'} />
         </button>
-        <button type="button" onClick={onQueue} className={iconBtn(queueActive)} aria-label="Up next" aria-pressed={queueActive} title="Up next">
+        <button type="button" onClick={onQueue} className={iconBtn(queueActive)} aria-label={t('Up next')} aria-pressed={queueActive} title={t('Up next')}>
           <Queue size={18} weight={queueActive ? 'fill' : 'regular'} />
         </button>
         <div ref={sleepRef} className="relative">
@@ -317,9 +318,9 @@ export function PlayerBar({ compact = false }: PlayerBarProps) {
             type="button"
             onClick={() => setSleepOpen((v) => !v)}
             className={iconBtn(sleepActive)}
-            aria-label="Sleep timer"
+            aria-label={t('Sleep timer')}
             aria-expanded={sleepOpen}
-            title="Sleep timer"
+            title={t('Sleep timer')}
           >
             <Moon size={18} weight={sleepActive ? 'fill' : 'regular'} />
           </button>
@@ -327,11 +328,11 @@ export function PlayerBar({ compact = false }: PlayerBarProps) {
             <div
               role="menu"
               onKeyDown={onSleepMenuKeyDown}
-              aria-label="Sleep timer"
+              aria-label={t('Sleep timer')}
               className="asio-popover-enter absolute bottom-full right-0 z-40 mb-3 w-48 rounded-[12px] bg-asio-popover p-1.5 shadow-2xl ring-1 ring-white/[0.08]"
             >
               <div className="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-asio-faint">
-                Sleep timer
+                {t('Sleep timer')}
               </div>
               {[15, 30, 45, 60].map((min) => (
                 <button
@@ -344,7 +345,7 @@ export function PlayerBar({ compact = false }: PlayerBarProps) {
                   }}
                   className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-[12.5px] text-asio-text hover:bg-white/[0.08]"
                 >
-                  <span>{min} minutes</span>
+                  <span>{min}{' '}{t('minutes')}</span>
                 </button>
               ))}
               <button
@@ -358,7 +359,7 @@ export function PlayerBar({ compact = false }: PlayerBarProps) {
                   sleepTimerEndOfTrack ? 'text-asio-accent' : 'text-asio-text'
                 }`}
               >
-                <span>End of this song</span>
+                <span>{t('End of this song')}</span>
               </button>
               {sleepActive && (
                 <button
@@ -370,7 +371,7 @@ export function PlayerBar({ compact = false }: PlayerBarProps) {
                   }}
                   className="mt-1 flex w-full items-center rounded-lg border-t border-white/[0.06] px-2.5 pt-2 pb-1.5 text-left text-[12.5px] text-amber-300 hover:bg-white/[0.08]"
                 >
-                  Turn off timer
+                  {t('Turn off timer')}
                 </button>
               )}
             </div>
@@ -380,14 +381,14 @@ export function PlayerBar({ compact = false }: PlayerBarProps) {
           type="button"
           onClick={toggleMute}
           className={iconBtn(false)}
-          aria-label={isMuted || volume === 0 ? 'Unmute' : 'Mute'}
-          title={isMuted || volume === 0 ? 'Unmute' : 'Mute'}
+          aria-label={isMuted || volume === 0 ? t('Unmute') : t('Mute')}
+          title={isMuted || volume === 0 ? t('Unmute') : t('Mute')}
         >
           {isMuted || volume === 0 ? <SpeakerSlash size={18} /> : <SpeakerHigh size={18} />}
         </button>
         <input
           type="range"
-          aria-label="Volume"
+          aria-label={t('Volume')}
           min={0}
           max={1}
           step={0.01}
@@ -401,8 +402,8 @@ export function PlayerBar({ compact = false }: PlayerBarProps) {
           onClick={() => (isFullscreenOpen ? closeFullscreen() : openFullscreen('artwork'))}
           disabled={!currentTrack}
           className={iconBtn(isFullscreenOpen)}
-          aria-label={isFullscreenOpen ? 'Exit fullscreen' : 'Fullscreen'}
-          title={isFullscreenOpen ? 'Exit fullscreen (Esc)' : 'Fullscreen'}
+          aria-label={isFullscreenOpen ? t('Exit fullscreen') : t('Fullscreen')}
+          title={isFullscreenOpen ? t('Exit fullscreen (Esc)') : t('Fullscreen')}
         >
           {isFullscreenOpen ? <ArrowsInSimple size={18} /> : <ArrowsOutSimple size={18} />}
         </button>

@@ -1,3 +1,4 @@
+import { t } from '../../electron/i18n';
 import { thumbUrl } from '../lib/artwork';
 import { useEffect, useRef } from 'react';
 import { ArrowsInSimple, Disc, MicrophoneStage, MusicNote, UserCircle } from '@phosphor-icons/react';
@@ -8,9 +9,9 @@ import { useAppStore, type FullscreenTab } from '../store/useAppStore';
 import { formatArtists } from '../types/asio';
 
 const MODES: Array<{ id: FullscreenTab; label: string; icon: typeof Disc }> = [
-  { id: 'artwork', label: 'Cover', icon: Disc },
-  { id: 'artist', label: 'Artist', icon: UserCircle },
-  { id: 'lyrics', label: 'Lyrics', icon: MicrophoneStage }
+  { id: 'artwork', label: t('Cover'), icon: Disc },
+  { id: 'artist', label: t('Artist'), icon: UserCircle },
+  { id: 'lyrics', label: t('Lyrics'), icon: MicrophoneStage }
 ];
 
 /** Immersive fullscreen player: Cover / Artist / Lyrics. Press Esc to exit. */
@@ -59,7 +60,7 @@ export function FullscreenPlayer() {
 
   return (
     <section
-      aria-label="Fullscreen player"
+      aria-label={t('Fullscreen player')}
       className="theme-dark asio-fullscreen-enter relative mx-3 mt-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-[14px] bg-[#0d0d10] select-none"
     >
       {/* Thin strip for dragging the frameless window */}
@@ -67,7 +68,7 @@ export function FullscreenPlayer() {
 
       <div
         role="tablist"
-        aria-label="Fullscreen view"
+        aria-label={t('Fullscreen view')}
         className="app-no-drag absolute right-4 top-4 z-20 flex items-center gap-0.5 rounded-xl bg-black/50 p-1 ring-1 ring-inset ring-white/[0.08] backdrop-blur-xl"
       >
         {MODES.map((mode) => {
@@ -93,8 +94,8 @@ export function FullscreenPlayer() {
         <button
           type="button"
           onClick={closeFullscreen}
-          aria-label="Exit fullscreen"
-          title="Exit fullscreen (Esc)"
+          aria-label={t('Exit fullscreen')}
+          title={t('Exit fullscreen (Esc)')}
           className="flex h-8 w-8 items-center justify-center rounded-[9px] text-white/60 transition-colors hover:text-white"
         >
           <ArrowsInSimple size={16} />
@@ -136,7 +137,7 @@ export function FullscreenPlayer() {
 
       {activeTab === 'artist' && (
         <div key="artist" className="asio-page-enter absolute inset-0">
-          <img src={visualMeta.artistBannerUrl} alt={artists || 'Artist'} className="h-full w-full object-cover" />
+          <img src={visualMeta.artistBannerUrl} alt={artists || t('Artist')} className="h-full w-full object-cover" />
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#08080a]/90 via-[#08080a]/20 to-transparent" />
           {currentTrack && (
             <div className="pointer-events-none absolute bottom-11 left-12 right-12">
@@ -171,7 +172,7 @@ export function FullscreenPlayer() {
             className="min-h-0 flex-1 overflow-y-auto px-10 pb-32 pt-10 md:pl-[16%] md:pr-[12%]"
           >
             {!currentTrack ? (
-              <div className="pt-10 text-2xl font-bold text-white/50">Play a song to see lyrics.</div>
+              <div className="pt-10 text-2xl font-bold text-white/50">{t('Play a song to see lyrics.')}</div>
             ) : isLoading ? (
               <div className="space-y-6">
                 {[0, 1, 2, 3].map((i) => (
@@ -179,7 +180,7 @@ export function FullscreenPlayer() {
                 ))}
               </div>
             ) : lines.length === 0 ? (
-              <div className="pt-10 text-2xl font-bold text-white/60">No lyrics found for this song.</div>
+              <div className="pt-10 text-2xl font-bold text-white/60">{t('No lyrics found for this song.')}</div>
             ) : isSynced ? (
               <div className="space-y-6">
                 {lines.map((line, idx) => {

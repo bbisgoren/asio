@@ -1,5 +1,6 @@
+import { t } from '../../electron/i18n';
 import { thumbUrl } from '../lib/artwork';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { useMenuKeyboard } from '../hooks/useMenuKeyboard';
 import {
   ArrowsMerge,
@@ -14,6 +15,7 @@ import {
   X
 } from '@phosphor-icons/react';
 import { playlistArtwork, sortPlaylists } from '../lib/playlist';
+import { PlaylistContextMenu } from './PlaylistContextMenu';
 import { useAppStore } from '../store/useAppStore';
 import type { AppView, Playlist } from '../types/asio';
 import { AppleMusicGlyph, SpotifyGlyph, YouTubeMusicGlyph } from './PlatformIcons';
@@ -49,6 +51,9 @@ export function Sidebar({ compact = false }: SidebarProps) {
   const mergePlaylists = useAppStore((s) => s.mergePlaylists);
 
   const [isMergeOpen, setIsMergeOpen] = useState(false);
+  const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
+  const closeMenu = useCallback(() => setMenu(null), []);
+  const menuPlaylist = menu ? library.playlists.find((p) => p.id === menu.id) : undefined;
   const [compactActionsOpen, setCompactActionsOpen] = useState(false);
   const compactActions = useRef<HTMLDivElement>(null);
   const compactTrigger = useRef<HTMLButtonElement>(null);
@@ -83,20 +88,20 @@ export function Sidebar({ compact = false }: SidebarProps) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [isMergeOpen]);
-  const [mergeTitle, setMergeTitle] = useState('New playlist');
+  const [mergeTitle, setMergeTitle] = useState(t('New playlist'));
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
   const handleMergeConfirm = async () => {
     if (selectedIds.length < 2) return;
-    await mergePlaylists(mergeTitle.trim() || 'New playlist', selectedIds);
+    await mergePlaylists(mergeTitle.trim() || t('New playlist'), selectedIds);
     setSelectedIds([]);
     setIsMergeOpen(false);
   };
 
   const navItems: Array<{ view: AppView; label: string; icon: typeof House; active: boolean; isConnections?: boolean }> = [
-    { view: { type: 'home' }, label: 'Home', icon: House, active: view.type === 'home' },
-    { view: { type: 'search' }, label: 'Discover', icon: Compass, active: view.type === 'search' },
-    { view: { type: 'accounts' }, label: 'Settings', icon: GearSix, active: view.type === 'accounts', isConnections: true }
+    { view: { type: 'home' }, label: t('Home'), icon: House, active: view.type === 'home' },
+    { view: { type: 'search' }, label: t('Discover'), icon: Compass, active: view.type === 'search' },
+    { view: { type: 'accounts' }, label: t('Settings'), icon: GearSix, active: view.type === 'accounts', isConnections: true }
   ];
 
   const openMerge = () => {
@@ -145,8 +150,8 @@ export function Sidebar({ compact = false }: SidebarProps) {
             <button
               ref={compactTrigger}
               type="button"
-              aria-label="Playlist actions"
-              title="Playlist actions"
+              aria-label={t('Playlist actions')}
+              title={t('Playlist actions')}
               aria-haspopup="menu"
               aria-expanded={compactActionsOpen}
               onClick={() => {
@@ -158,7 +163,7 @@ export function Sidebar({ compact = false }: SidebarProps) {
             </button>
             {compactActionsOpen && (
               <div className="absolute left-full top-0 z-50 ml-2 w-56 rounded-xl bg-asio-popover p-1.5 shadow-2xl ring-1 ring-white/[0.1]">
-                  <div role="menu" aria-label="Playlist actions" onKeyDown={onCompactActionsKeyDown}>
+                  <div role="menu" aria-label={t('Playlist actions')} onKeyDown={onCompactActionsKeyDown}>
                     <button
                       type="button"
                       role="menuitem"
@@ -169,7 +174,7 @@ export function Sidebar({ compact = false }: SidebarProps) {
                       className="flex min-h-10 w-full items-center gap-2 rounded-lg px-2.5 text-left text-sm text-asio-text hover:bg-white/[0.07]"
                     >
                       <Plus size={15} aria-hidden="true" />
-                      Create new playlist
+                      {t('Create new playlist')}
                     </button>
                     {library.playlists.length >= 2 && (
                       <button
@@ -182,7 +187,7 @@ export function Sidebar({ compact = false }: SidebarProps) {
                         className="flex min-h-10 w-full items-center gap-2 rounded-lg px-2.5 text-left text-sm text-asio-text hover:bg-white/[0.07]"
                       >
                         <ArrowsMerge size={15} aria-hidden="true" />
-                        Merge playlists
+                        {t('Merge playlists')}
                       </button>
                     )}
                   </div>
@@ -192,7 +197,7 @@ export function Sidebar({ compact = false }: SidebarProps) {
         ) : (
           <div className="mb-1.5 mt-5 flex items-center justify-between px-2.5">
             <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-asio-faint">
-              Library
+              {t('Library')}
             </span>
             <div className="flex items-center gap-0.5">
               {library.playlists.length >= 2 && (
@@ -200,8 +205,8 @@ export function Sidebar({ compact = false }: SidebarProps) {
                   type="button"
                   onClick={openMerge}
                   className="flex h-7 w-7 items-center justify-center rounded-full text-asio-faint transition-colors hover:bg-white/[0.07] hover:text-white"
-                  aria-label="Merge playlists"
-                  title="Merge playlists"
+                  aria-label={t('Merge playlists')}
+                  title={t('Merge playlists')}
                 >
                   <ArrowsMerge size={15} />
                 </button>
@@ -210,8 +215,8 @@ export function Sidebar({ compact = false }: SidebarProps) {
                 type="button"
                 onClick={() => openPlaylistDialog({ mode: 'create' })}
                 className="flex h-7 w-7 items-center justify-center rounded-full text-asio-faint transition-colors hover:bg-white/[0.07] hover:text-white"
-                aria-label="Create new playlist"
-                title="Create new playlist"
+                aria-label={t('Create new playlist')}
+                title={t('Create new playlist')}
               >
                 <Plus size={15} />
               </button>
@@ -223,8 +228,8 @@ export function Sidebar({ compact = false }: SidebarProps) {
           <LibraryItem
             compact={compact}
             active={isLiked}
-            title="Liked Songs"
-            subtitle={`${library.favorites.length} ${library.favorites.length === 1 ? 'song' : 'songs'}`}
+            title={t('Liked Songs')}
+            subtitle={`${library.favorites.length} ${library.favorites.length === 1 ? t('song') : t('songs')}`}
             onClick={() => setView({ type: 'liked' })}
             cover={
               <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-asio-accent to-rose-800">
@@ -235,8 +240,8 @@ export function Sidebar({ compact = false }: SidebarProps) {
           <LibraryItem
             compact={compact}
             active={view.type === 'library'}
-            title="Albums and artists"
-            subtitle="Saved"
+            title={t('Albums and artists')}
+            subtitle={t('Saved')}
             onClick={() => setView({ type: 'library' })}
             cover={
               <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-indigo-500 to-violet-800">
@@ -248,8 +253,8 @@ export function Sidebar({ compact = false }: SidebarProps) {
             <LibraryItem
               compact={compact}
               active={view.type === 'local'}
-              title="My Computer"
-              subtitle={`${library.localTracks.length} ${library.localTracks.length === 1 ? 'song' : 'songs'}`}
+              title={t('My Computer')}
+              subtitle={`${library.localTracks.length} ${library.localTracks.length === 1 ? t('song') : t('songs')}`}
               onClick={() => setView({ type: 'local' })}
               cover={
                 <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-emerald-500 to-teal-800">
@@ -264,9 +269,13 @@ export function Sidebar({ compact = false }: SidebarProps) {
               compact={compact}
               active={view.type === 'playlist' && view.playlistId === pl.id}
               title={pl.title}
-              subtitle={`${pl.trackCount} ${pl.trackCount === 1 ? 'song' : 'songs'}`}
+              subtitle={`${pl.trackCount} ${pl.trackCount === 1 ? t('song') : t('songs')}`}
               badge={<PlaylistSourceIcons pl={pl} />}
               onClick={() => setView({ type: 'playlist', playlistId: pl.id })}
+              onContextMenu={(e) => {
+                e.preventDefault();
+                setMenu({ id: pl.id, x: e.clientX, y: e.clientY });
+              }}
               cover={
                 playlistArtwork(pl) ? (
                   <img src={thumbUrl(playlistArtwork(pl)!, 64)} loading="lazy" decoding="async" alt="" className="h-full w-full object-cover" />
@@ -284,11 +293,15 @@ export function Sidebar({ compact = false }: SidebarProps) {
         </div>
       </aside>
 
+      {menu && menuPlaylist && (
+        <PlaylistContextMenu key={menu.id} playlist={menuPlaylist} x={menu.x} y={menu.y} onClose={closeMenu} />
+      )}
+
       {isMergeOpen && (
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Merge playlists"
+          aria-label={t('Merge playlists')}
           onClick={() => setIsMergeOpen(false)}
           className="asio-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
         >
@@ -297,18 +310,18 @@ export function Sidebar({ compact = false }: SidebarProps) {
             className="asio-modal-enter max-h-[calc(100dvh-32px)] w-full max-w-md overflow-y-auto rounded-2xl bg-asio-popover p-5 shadow-2xl ring-1 ring-white/[0.08]"
           >
             <div className="mb-4 flex items-center justify-between">
-              <h3 className="text-base font-semibold text-white">Merge playlists</h3>
+              <h3 className="text-base font-semibold text-white">{t('Merge playlists')}</h3>
               <button
                 type="button"
                 onClick={() => setIsMergeOpen(false)}
-                aria-label="Close"
+                aria-label={t('Close')}
                 className="flex h-7 w-7 items-center justify-center rounded-full text-asio-faint hover:bg-white/10 hover:text-white"
               >
                 <X size={16} />
               </button>
             </div>
             <label htmlFor="merge-title" className="text-xs font-medium text-asio-muted">
-              New playlist name
+              {t('New playlist name')}
             </label>
             <input
               id="merge-title"
@@ -316,7 +329,7 @@ export function Sidebar({ compact = false }: SidebarProps) {
               onChange={(e) => setMergeTitle(e.target.value)}
               className="mb-4 mt-1.5 w-full rounded-lg bg-asio-surface px-3 py-2 text-sm text-white outline-none focus:ring-1 focus:ring-white/50"
             />
-            <div className="mb-1.5 text-xs text-asio-muted">Playlists to merge (at least 2)</div>
+            <div className="mb-1.5 text-xs text-asio-muted">{t('Playlists to merge (at least 2)')}</div>
             <div className="mb-4 max-h-56 space-y-1 overflow-y-auto">
               {library.playlists.map((pl) => {
                 const checked = selectedIds.includes(pl.id);
@@ -336,7 +349,7 @@ export function Sidebar({ compact = false }: SidebarProps) {
                   >
                     <span className="truncate">{pl.title}</span>
                     <span className="text-xs tabular-nums text-asio-faint">
-                      {pl.trackCount} {pl.trackCount === 1 ? 'song' : 'songs'}
+                      {pl.trackCount} {pl.trackCount === 1 ? t('song') : t('songs')}
                     </span>
                   </button>
                 );
@@ -348,7 +361,7 @@ export function Sidebar({ compact = false }: SidebarProps) {
                 onClick={() => setIsMergeOpen(false)}
                 className="rounded-full bg-white/[0.08] px-4 py-2 text-xs font-medium text-white hover:bg-white/[0.14]"
               >
-                Cancel
+                {t('Cancel')}
               </button>
               <button
                 type="button"
@@ -356,7 +369,7 @@ export function Sidebar({ compact = false }: SidebarProps) {
                 onClick={() => void handleMergeConfirm()}
                 className="rounded-full bg-asio-accent px-5 py-2 text-xs font-semibold text-asio-accent-ink hover:brightness-110 disabled:opacity-40"
               >
-                Merge
+                {t('Merge')}
               </button>
             </div>
           </div>
@@ -373,7 +386,8 @@ function LibraryItem({
   subtitle,
   badge,
   cover,
-  onClick
+  onClick,
+  onContextMenu
 }: {
   compact: boolean;
   active: boolean;
@@ -382,11 +396,13 @@ function LibraryItem({
   badge?: ReactNode;
   cover: ReactNode;
   onClick: () => void;
+  onContextMenu?: (event: MouseEvent) => void;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
+      onContextMenu={onContextMenu}
       title={title}
       aria-current={active ? 'page' : undefined}
       className={`flex items-center gap-3 rounded-[9px] text-left transition-colors ${

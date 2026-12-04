@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import type { PlaylistPatch } from './types';
 import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, shell, Tray } from 'electron';
 import fs from 'node:fs';
@@ -27,6 +28,8 @@ import { SpotifyService } from './services/spotify';
 import type { SpotifyEngineMemory } from './services/spotifyWebEngine';
 import { LocalDataStore } from './services/store';
 import { SyncEngine } from './services/syncEngine';
+import { setLanguage } from './i18n';
+import { startAutoUpdate } from './services/updater';
 import { parseYouTubePlaylistUrl, parseYouTubeVideoUrl } from './services/urlParsers';
 import { YouTubeMusicService } from './services/ytmusic';
 import { YouTubeMusicWebEngine } from './services/ytMusicWebEngine';
@@ -167,13 +170,13 @@ function setupTray(): void {
     };
     tray.setContextMenu(
       Menu.buildFromTemplate([
-        { label: 'Show ASIO', click: showMainWindow },
+        { label: t('Show ASIO'), click: showMainWindow },
         { type: 'separator' },
-        { label: 'Play / Pause', click: () => sendMedia('toggle') },
-        { label: 'Next song', click: () => sendMedia('next') },
-        { label: 'Previous song', click: () => sendMedia('prev') },
+        { label: t('Play / Pause'), click: () => sendMedia('toggle') },
+        { label: t('Next song'), click: () => sendMedia('next') },
+        { label: t('Previous song'), click: () => sendMedia('prev') },
         { type: 'separator' },
-        { label: 'Quit', click: () => app.quit() }
+        { label: t('Quit'), click: () => app.quit() }
       ])
     );
     tray.on('click', showMainWindow);
@@ -610,9 +613,9 @@ function registerIpcHandlers(): void {
   ipcMain.handle('local:pickFiles', async () => {
     const extensions = Array.from(SUPPORTED_AUDIO_EXTENSIONS).map((ext) => ext.slice(1));
     const res = await dialog.showOpenDialog(mainWindow ?? undefined!, {
-      title: 'Select music files',
+      title: t('Select music files'),
       properties: ['openFile', 'multiSelections'],
-      filters: [{ name: 'Audio files', extensions }]
+      filters: [{ name: t('Audio files'), extensions }]
     });
     if (res.canceled || res.filePaths.length === 0) {
       return { addedCount: 0, snapshot: getSnapshot() };
@@ -626,7 +629,7 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle('local:pickFolder', async () => {
     const res = await dialog.showOpenDialog(mainWindow ?? undefined!, {
-      title: 'Select a music folder',
+      title: t('Select a music folder'),
       properties: ['openDirectory']
     });
     if (res.canceled || res.filePaths.length === 0) {
@@ -728,16 +731,16 @@ function registerIpcHandlers(): void {
   ipcMain.handle('playback:bindLocalFile', async (_e, track: Track) => {
     const extensions = Array.from(SUPPORTED_AUDIO_EXTENSIONS).map((ext) => ext.slice(1));
     const res = await dialog.showOpenDialog(mainWindow ?? undefined!, {
-      title: `Select an audio file for "${track.title}"`,
+      title: t('Select an audio file for "{0}"', track.title),
       properties: ['openFile'],
-      filters: [{ name: 'Audio files', extensions }]
+      filters: [{ name: t('Audio files'), extensions }]
     });
     if (res.canceled || res.filePaths.length === 0) {
       return { track: undefined, snapshot: getSnapshot() };
     }
     const scanned = scanAudioFile(res.filePaths[0]);
     if (!scanned) {
-      throw new Error('The selected audio file could not be read.');
+      throw new Error(t('The selected audio file could not be read.'));
     }
     const merged: Track = {
       ...track,
@@ -826,7 +829,7 @@ function registerIpcHandlers(): void {
         return {
           ok: false,
           errorCode: 'TRACK_NOT_FOUND',
-          message: 'This song could not be found in the YouTube Music catalog.'
+          message: t('This song could not be found in the YouTube Music catalog.')
         };
       }
       const result = await ytMusicWeb.play(videoId, positionMs, volumePercent, playbackRate);
@@ -881,6 +884,12 @@ function registerIpcHandlers(): void {
       prev.launchAtLogin !== next.launchAtLogin
     ) {
       applySystemSettings();
+    }
+    if (prev.language !== next.language) {
+      setLanguage(next.language);
+      tray?.destroy();
+      tray = null;
+      setupTray();
     }
     if (prev.lanControl !== next.lanControl) toggleLanControl(next.lanControl);
     // Cancel pending consent when leaving the Spotify source (or real mode).
@@ -937,6 +946,7 @@ let toggleLanControl: (enabled: boolean) => void = () => {};
 app.whenReady().then(async () => {
   if (!gotSingleInstanceLock) return;
   store = new LocalDataStore();
+  setLanguage(store.getSettings().language);
   spotify = new SpotifyService(store);
   spotify.onAuthChanged = () => {
     if (mainWindow && !mainWindow.isDestroyed()) {
@@ -1016,6 +1026,9 @@ app.whenReady().then(async () => {
     }
   });
   setTimeout(() => syncEngine.triggerSmartSyncIfStale(10_000), 2500);
+  startAutoUpdate(() => {
+    isQuitting = true;
+  });
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

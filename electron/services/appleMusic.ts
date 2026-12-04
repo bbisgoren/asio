@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { BrowserWindow, session } from 'electron';
 import type {
   AppleMusicAuthState,
@@ -65,7 +66,7 @@ export class AppleMusicService {
 
   connect(developerToken: string, musicUserToken: string, storefront = 'tr'): AppleMusicAuthState {
     if (!developerToken.trim() || !musicUserToken.trim()) {
-      throw new Error('Developer Token and Music User Token are required.');
+      throw new Error(t('Developer Token and Music User Token are required.'));
     }
     this.store.updateSecrets({
       appleDeveloperToken: developerToken.trim(),
@@ -96,7 +97,7 @@ export class AppleMusicService {
       headers: { 'User-Agent': WEB_UA, 'Accept-Language': 'tr-TR,tr;q=0.9,en-US;q=0.8' }
     });
     if (!htmlResp.ok) {
-      throw new Error(`Could not access the Apple Music webpage (HTTP ${htmlResp.status}).`);
+      throw new Error(t('Could not access the Apple Music webpage (HTTP {0}).', htmlResp.status));
     }
     const html = await htmlResp.text();
 
@@ -133,7 +134,7 @@ export class AppleMusicService {
       }
     }
 
-    throw new Error('Could not retrieve the Apple Music public web token.');
+    throw new Error(t('Could not retrieve the Apple Music public web token.'));
   }
 
   /**
@@ -151,7 +152,7 @@ export class AppleMusicService {
       const loginWin = new BrowserWindow({
         width: 520,
         height: 700,
-        title: 'Sign in to Apple Music — ASIO',
+        title: t('Sign in to Apple Music — ASIO'),
         backgroundColor: '#121212',
         autoHideMenuBar: true,
         webPreferences: {
@@ -207,7 +208,7 @@ export class AppleMusicService {
 
       loginWin.on('closed', () => {
         if (!settled) {
-          finish(new Error('The Apple Music sign-in window was closed.'));
+          finish(new Error(t('The Apple Music sign-in window was closed.')));
         }
       });
 
@@ -230,10 +231,10 @@ export class AppleMusicService {
     }
 
     if (!devToken) {
-      throw new Error('Apple Music developer token not found.');
+      throw new Error(t('Apple Music developer token not found.'));
     }
     if (!options?.allowPublicToken && !userToken) {
-      throw new Error('Apple Music account is not connected.');
+      throw new Error(t('Apple Music account is not connected.'));
     }
 
     const headers: Record<string, string> = {
@@ -273,7 +274,7 @@ export class AppleMusicService {
     }
 
     if (!resp.ok) {
-      throw new Error(`Apple Music API error: HTTP ${resp.status}`);
+      throw new Error(t('Apple Music API error: HTTP {0}', resp.status));
     }
 
     const text = await resp.text();
@@ -288,7 +289,7 @@ export class AppleMusicService {
     const parsed = parseAppleMusicUrl(rawUrl);
     if (!parsed) {
       throw new Error(
-        'Enter a valid Apple Music playlist or album link (for example, https://music.apple.com/tr/playlist/...)'
+        t('Enter a valid Apple Music playlist or album link (for example, https://music.apple.com/tr/playlist/...)')
       );
     }
 
@@ -330,7 +331,7 @@ export class AppleMusicService {
         if (tracks.length > 0) {
           return {
             sourcePlatform: 'APPLE_MUSIC',
-            title: item.attributes?.name ?? 'Apple Music Playlist',
+            title: item.attributes?.name ?? t('Apple Music Playlist'),
             description:
               item.attributes?.description?.standard ?? item.attributes?.description?.short,
             artworkUrl: formatAppleArtwork(item.attributes?.artwork?.url),
@@ -352,7 +353,7 @@ export class AppleMusicService {
       headers: { 'User-Agent': WEB_UA, 'Accept-Language': 'tr-TR,tr;q=0.9,en;q=0.8' }
     });
     if (!resp.ok) {
-      throw new Error(`Could not open the Apple Music page (HTTP ${resp.status}).`);
+      throw new Error(t('Could not open the Apple Music page (HTTP {0}).', resp.status));
     }
     const html = await resp.text();
 
@@ -375,22 +376,22 @@ export class AppleMusicService {
           }>;
         };
         if (Array.isArray(data.track) && data.track.length > 0) {
-          const tracks: Track[] = data.track.map((t, idx) => {
-            const artistName = Array.isArray(t.byArtist)
-              ? t.byArtist[0]?.name ?? 'Unknown artist'
-              : t.byArtist?.name ?? 'Unknown artist';
+          const tracks: Track[] = data.track.map((raw, idx) => {
+            const artistName = Array.isArray(raw.byArtist)
+              ? raw.byArtist[0]?.name ?? t('Unknown artist')
+              : raw.byArtist?.name ?? t('Unknown artist');
             return {
               canonicalId: `am:url-${Date.now()}-${idx}`,
-              title: t.name ?? 'Unknown track',
+              title: raw.name ?? t('Unknown track'),
               artists: [{ id: `am:${artistName}`, name: artistName }],
-              albumTitle: t.inAlbum?.name,
-              durationMs: parseIso8601Duration(t.duration),
+              albumTitle: raw.inAlbum?.name,
+              durationMs: parseIso8601Duration(raw.duration),
               artworkUrl: data.image
             };
           });
           return {
             sourcePlatform: 'APPLE_MUSIC',
-            title: data.name ?? 'Apple Music Playlist',
+            title: data.name ?? t('Apple Music Playlist'),
             description: data.description,
             artworkUrl: data.image,
             sourceUrl: url,
@@ -403,7 +404,7 @@ export class AppleMusicService {
     }
 
     throw new Error(
-      'Could not read the track list from this Apple Music link. Make sure the playlist is public.'
+      t('Could not read the track list from this Apple Music link. Make sure the playlist is public.')
     );
   }
 
@@ -460,7 +461,7 @@ export class AppleMusicService {
       const tracks = (tracksResp?.data ?? []).map(mapAppleSong);
       playlists.push({
         id: `am:${item.id}`,
-        title: item.attributes?.name ?? 'Apple Music Playlist',
+        title: item.attributes?.name ?? t('Apple Music Playlist'),
         description: item.attributes?.description?.standard,
         artworkUrl: formatAppleArtwork(item.attributes?.artwork?.url),
         source: 'APPLE_MUSIC',
@@ -483,8 +484,8 @@ export class AppleMusicService {
   ): Promise<{ id: string; title: string }> {
     const payload: Record<string, unknown> = {
       attributes: {
-        name: title.trim() || 'ASIO Shift Playlist',
-        description: description ?? 'Transferred with ASIO Shift'
+        name: title.trim() || t('ASIO Shift Playlist'),
+        description: description ?? t('Transferred with ASIO Shift')
       }
     };
     if (catalogSongIds.length > 0) {
@@ -501,7 +502,7 @@ export class AppleMusicService {
     });
     const newId = resp?.data?.[0]?.id;
     if (!newId) {
-      throw new Error('Could not create the Apple Music playlist.');
+      throw new Error(t('Could not create the Apple Music playlist.'));
     }
 
     // Add remaining tracks in chunks of 100 if more than 100
@@ -603,9 +604,9 @@ function mapAppleSong(raw: AppleSongRaw): Track {
   const catalogId = attr.playParams?.catalogId ?? raw.id;
   return {
     canonicalId: isrc ? `isrc:${isrc}` : `am:${catalogId}`,
-    title: attr.name ?? 'Unknown track',
+    title: attr.name ?? t('Unknown track'),
     artists: [
-      { id: `am:${attr.artistName ?? 'unknown'}`, name: attr.artistName ?? 'Unknown artist' }
+      { id: `am:${attr.artistName ?? 'unknown'}`, name: attr.artistName ?? t('Unknown artist') }
     ],
     albumTitle: attr.albumName,
     durationMs: attr.durationInMillis ?? 0,

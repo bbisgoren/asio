@@ -1,3 +1,4 @@
+import { t } from '../../electron/i18n';
 import { thumbUrl } from '../lib/artwork';
 import { useEffect, useRef } from 'react';
 import { ArrowsOutSimple, MusicNote, Play, X } from '@phosphor-icons/react';
@@ -58,13 +59,13 @@ export function QueueDrawer({ overlay = false }: QueueDrawerProps) {
 
   const upcoming = currentIndex >= 0 ? queue.slice(currentIndex + 1) : [];
   const tabs: Array<{ id: RightPanelTab; label: string }> = [
-    { id: 'upnext', label: 'Up next' },
-    { id: 'lyrics', label: 'Lyrics' }
+    { id: 'upnext', label: t('Up next') },
+    { id: 'lyrics', label: t('Lyrics') }
   ];
 
   const panel = (
     <aside
-      aria-label="Side panel"
+      aria-label={t('Side panel')}
       className={`asio-drawer-enter flex min-h-0 flex-col rounded-[14px] p-4 select-none ${
         overlay
           ? 'absolute bottom-2 right-2 top-2 z-30 w-[320px] max-w-[calc(100%-16px)] bg-asio-elevated shadow-[-20px_0_60px_rgba(0,0,0,0.5)]'
@@ -72,7 +73,7 @@ export function QueueDrawer({ overlay = false }: QueueDrawerProps) {
       }`}
     >
       <div className="flex items-center justify-between">
-        <div className="flex gap-0.5 rounded-[9px] bg-white/[0.05] p-[3px]" role="tablist" aria-label="Side panel">
+        <div className="flex gap-0.5 rounded-[9px] bg-white/[0.05] p-[3px]" role="tablist" aria-label={t('Side panel')}>
           {tabs.map((tab) => {
             const active = activeTab === tab.id;
             return (
@@ -94,8 +95,8 @@ export function QueueDrawer({ overlay = false }: QueueDrawerProps) {
         <button
           type="button"
           onClick={() => toggleQueue()}
-          aria-label="Close panel"
-          title="Close"
+          aria-label={t('Close panel')}
+          title={t('Close')}
           className="flex h-7 w-7 items-center justify-center rounded-full text-asio-faint transition-colors hover:bg-white/10 hover:text-white"
         >
           <X size={16} />
@@ -106,20 +107,20 @@ export function QueueDrawer({ overlay = false }: QueueDrawerProps) {
         <div key="upnext" className="asio-page-enter mt-4 min-h-0 flex-1 overflow-y-auto">
           {currentTrack && (
             <>
-              <div className="mb-1.5 px-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-asio-faint">Now playing</div>
+              <div className="mb-1.5 px-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-asio-faint">{t('Now playing')}</div>
               <TrackRow track={currentTrack} highlighted />
             </>
           )}
           <div className="mb-1.5 mt-4 flex items-center justify-between px-1.5">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-asio-faint">Up next</span>
+            <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-asio-faint">{t('Up next')}</span>
             {upcoming.length > 0 && (
               <button type="button" onClick={clearUpcoming} className="text-[11.5px] text-asio-muted hover:text-white">
-                Clear
+                {t('Clear')}
               </button>
             )}
           </div>
           {upcoming.length === 0 ? (
-            <div className="px-1.5 py-4 text-xs text-asio-faint">No more songs in queue.</div>
+            <div className="px-1.5 py-4 text-xs text-asio-faint">{t('No more songs in queue.')}</div>
           ) : (
             upcoming.map((track, idx) => (
               <div
@@ -150,7 +151,7 @@ export function QueueDrawer({ overlay = false }: QueueDrawerProps) {
             ))
           )}
           <label className="mt-4 flex items-center justify-between gap-3 border-t border-white/[0.06] px-1.5 pt-3 text-xs text-asio-muted">
-            Play similar songs when queue ends
+            {t('Play similar songs when queue ends')}
             <input type="checkbox" checked={autoplay} onChange={() => void updateSettings({ autoplay: !autoplay })} />
           </label>
         </div>
@@ -176,7 +177,7 @@ export function QueueDrawer({ overlay = false }: QueueDrawerProps) {
             className="mt-5 min-h-0 flex-1 overflow-y-auto pr-1"
           >
             {!currentTrack ? (
-              <div className="py-6 text-sm text-asio-faint">Play a song to see lyrics.</div>
+              <div className="py-6 text-sm text-asio-faint">{t('Play a song to see lyrics.')}</div>
             ) : isLyricsLoading ? (
               <div className="space-y-3">
                 {[0, 1, 2, 3].map((i) => (
@@ -214,7 +215,7 @@ export function QueueDrawer({ overlay = false }: QueueDrawerProps) {
                 </div>
               )
             ) : (
-              <div className="py-6 text-sm text-asio-faint">No lyrics found for this song.</div>
+              <div className="py-6 text-sm text-asio-faint">{t('No lyrics found for this song.')}</div>
             )}
           </div>
           {currentTrack && (
@@ -225,7 +226,7 @@ export function QueueDrawer({ overlay = false }: QueueDrawerProps) {
                 className="flex items-center gap-1.5 text-xs font-medium text-asio-muted transition-colors hover:text-white"
               >
                 <ArrowsOutSimple size={14} />
-                Fullscreen
+                {t('Fullscreen')}
               </button>
             </div>
           )}
@@ -306,8 +307,8 @@ function TrackRow({
         <button
           type="button"
           onClick={onRemove}
-          aria-label="Remove from queue"
-          title="Remove from queue"
+          aria-label={t('Remove from queue')}
+          title={t('Remove from queue')}
           className="hidden h-6 w-6 shrink-0 items-center justify-center rounded-full text-asio-faint hover:bg-white/10 hover:text-white group-hover:flex"
         >
           <X size={13} />

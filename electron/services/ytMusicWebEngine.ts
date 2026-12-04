@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { app, BrowserWindow, session } from 'electron';
 import type { YouTubeWebPlaybackState, YouTubeWebPlayResult } from '../types';
 
@@ -207,7 +208,7 @@ export class YouTubeMusicWebEngine {
   ): Promise<YouTubeWebPlayResult> {
     const cleanId = videoId.trim();
     if (!cleanId) {
-      return { ok: false, errorCode: 'TRACK_NOT_FOUND', message: 'YouTube video ID not found.' };
+      return { ok: false, errorCode: 'TRACK_NOT_FOUND', message: t('YouTube video ID not found.') };
     }
 
     const seq = ++this.playSeq;

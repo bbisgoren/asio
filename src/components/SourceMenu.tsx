@@ -1,3 +1,4 @@
+import { t } from '../../electron/i18n';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowsClockwise, CaretDown, Desktop, FolderOpen, Sparkle } from '@phosphor-icons/react';
 import { useFitPopover } from '../hooks/useFitPopover';
@@ -14,7 +15,7 @@ const QUALITY_KBPS: Record<string, string> = {
   low: '64 kbps',
   medium: '128 kbps',
   high: '160 kbps',
-  best: 'highest quality'
+  best: t('highest quality')
 };
 
 interface SourceMenuProps {
@@ -111,9 +112,9 @@ export function SourceMenu({ hideCodec = false, placement = 'up' }: SourceMenuPr
   const buttonLabel = buttonIsSpotify
     ? 'Spotify'
     : buttonIsLocal
-      ? 'My Computer'
+      ? t('My Computer')
       : buttonIsAuto
-        ? 'Auto'
+        ? t('Auto')
         : isDemo
           ? 'Demo'
           : 'YT Music';
@@ -135,12 +136,12 @@ export function SourceMenu({ hideCodec = false, placement = 'up' }: SourceMenuPr
       if (!spotifyAuth.isConnected) {
         setOpen(false);
         setView({ type: 'accounts' });
-        showToast('Connect your Spotify Premium account to listen on Spotify.');
+        showToast(t('Connect your Spotify Premium account to listen on Spotify.'));
         return;
       }
       const ok = await ensureSpotifyPremiumReady();
       if (!ok) {
-        showToast('Spotify Premium is required to listen on Spotify.');
+        showToast(t('Spotify Premium is required to listen on Spotify.'));
         return;
       }
     }
@@ -169,7 +170,7 @@ export function SourceMenu({ hideCodec = false, placement = 'up' }: SourceMenuPr
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="listbox"
         aria-expanded={open}
-        title="Choose audio source"
+        title={t('Choose audio source')}
         className={`flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg pl-2 pr-1.5 text-xs font-medium text-asio-text ring-1 ring-inset ring-white/[0.08] transition-colors ${
           open ? 'bg-white/[0.13]' : 'bg-white/[0.07] hover:bg-white/[0.11]'
         }`}
@@ -187,13 +188,13 @@ export function SourceMenu({ hideCodec = false, placement = 'up' }: SourceMenuPr
           ref={popoverRef}
           role="listbox"
           onKeyDown={onMenuKeyDown}
-          aria-label="Audio source"
+          aria-label={t('Audio source')}
           className={`asio-popover-enter absolute right-0 z-40 w-[340px] max-w-[calc(100vw-24px)] overflow-y-auto overscroll-contain rounded-[14px] bg-asio-popover p-2 shadow-2xl ring-1 ring-white/[0.08] ${
             placement === 'up' ? 'bottom-full mb-3' : 'top-full mt-3'
           }`}
         >
           <div className="flex items-baseline justify-between px-2.5 pb-2 pt-1.5">
-            <b className="text-[13px] font-semibold text-asio-text">Choose audio source</b>
+            <b className="text-[13px] font-semibold text-asio-text">{t('Choose audio source')}</b>
             {currentTrack && (
               <span className="truncate pl-3 text-[11.5px] text-asio-faint">{currentTrack.title}</span>
             )}
@@ -201,8 +202,8 @@ export function SourceMenu({ hideCodec = false, placement = 'up' }: SourceMenuPr
 
           <ProviderRow
             icon={<Sparkle size={18} weight="fill" className="text-asio-accent" />}
-            title="Auto"
-            subtitle="My Computer if available, otherwise YouTube Music"
+            title={t('Auto')}
+            subtitle={t('My Computer if available, otherwise YouTube Music')}
             selected={activeChoice === 'auto'}
             onClick={() => void chooseAuto()}
           />
@@ -212,12 +213,12 @@ export function SourceMenu({ hideCodec = false, placement = 'up' }: SourceMenuPr
             title="Spotify"
             subtitle={
               !isDemo && !spotifyAuth.isConnected
-                ? 'Spotify Premium required · Click to connect'
+                ? t('Spotify Premium required · Click to connect')
                 : !isDemo && spotifyAuth.isPremium === false
-                  ? 'Spotify Premium required · Your account is on the Free plan'
+                  ? t('Spotify Premium required · Your account is on the Free plan')
                   : spotifyDeviceName
-                    ? `Listening counts toward Spotify · ${spotifyDeviceName}`
-                    : 'Listening counts toward Spotify (Premium)'
+                    ? t('Listening counts toward Spotify · {0}', spotifyDeviceName)
+                    : t('Listening counts toward Spotify (Premium)')
             }
             badge="Premium"
             selected={activeChoice === 'spotify'}
@@ -231,7 +232,7 @@ export function SourceMenu({ hideCodec = false, placement = 'up' }: SourceMenuPr
               <div className="mx-1.5 my-1 rounded-lg bg-white/[0.04] px-2.5 py-2 text-[11.5px]">
                 {spotifyDevices.length > 0 ? (
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-asio-faint">Device:</span>
+                    <span className="text-asio-faint">{t('Device:')}</span>
                     {spotifyDevices.map((dev) => {
                       const isSel =
                         selectedSpotifyDeviceId === dev.id ||
@@ -257,8 +258,8 @@ export function SourceMenu({ hideCodec = false, placement = 'up' }: SourceMenuPr
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-asio-faint">
                       {spotifyNeedsDevice
-                        ? 'No device found. Microsoft Edge or Google Chrome is required to play inside ASIO.'
-                        : 'Checking devices…'}
+                        ? t('No device found. Microsoft Edge or Google Chrome is required to play inside ASIO.')
+                        : t('Checking devices…')}
                     </span>
                   </div>
                 )}
@@ -270,9 +271,9 @@ export function SourceMenu({ hideCodec = false, placement = 'up' }: SourceMenuPr
             title={isDemo ? 'Demo / YouTube Music' : 'YouTube Music'}
             subtitle={
               isDemo
-                ? 'Sample audio · you can pick a version or link'
+                ? t('Sample audio · you can pick a version or link')
                 : !isAdvanced
-                  ? 'Stream free online'
+                  ? t('Stream free online')
                   : !isLocalActive && currentStreamInfo?.formatLabel
                     ? currentStreamInfo.formatLabel
                     : `${codec} · ${QUALITY_KBPS[settings.audioQuality] ?? ''}`
@@ -283,17 +284,17 @@ export function SourceMenu({ hideCodec = false, placement = 'up' }: SourceMenuPr
 
           <ProviderRow
             icon={<LocalMusicGlyph size={18} className="text-emerald-400" />}
-            title="My Computer"
+            title={t('My Computer')}
             subtitle={
               localCandidate
                 ? !isAdvanced
-                  ? 'Play from an audio file on your computer'
-                  : `${localFmt}${localCandidate.localBitrateKbps ? ` · ${localCandidate.localBitrateKbps} kbps` : ''} · Local file`
+                  ? t('Play from an audio file on your computer')
+                  : t('{0}{1} · Local file', localFmt, localCandidate.localBitrateKbps ? ` · ${localCandidate.localBitrateKbps} kbps` : '')
                 : currentTrack
-                  ? 'Choose a file from your computer for this song…'
-                  : 'Prioritize local files on your computer'
+                  ? t('Choose a file from your computer for this song…')
+                  : t('Prioritize local files on your computer')
             }
-            badge={isAdvanced && localCandidate && isLossless ? 'Lossless' : undefined}
+            badge={isAdvanced && localCandidate && isLossless ? t('Lossless') : undefined}
             selected={activeChoice === 'local'}
             onClick={() => void chooseLocal()}
           />
@@ -309,7 +310,7 @@ export function SourceMenu({ hideCodec = false, placement = 'up' }: SourceMenuPr
                 className="flex w-full items-center gap-2 rounded-[10px] px-2.5 py-2 text-left text-[12.5px] text-asio-muted transition-colors hover:bg-white/[0.06] hover:text-white"
               >
                 <ArrowsClockwise size={14} className="shrink-0" />
-                <span>Choose another version / link on YouTube…</span>
+                <span>{t('Choose another version / link on YouTube…')}</span>
               </button>
               <button
                 type="button"
@@ -320,7 +321,7 @@ export function SourceMenu({ hideCodec = false, placement = 'up' }: SourceMenuPr
                 className="flex w-full items-center gap-2 rounded-[10px] px-2.5 py-2 text-left text-[12.5px] text-asio-muted transition-colors hover:bg-white/[0.06] hover:text-white"
               >
                 <FolderOpen size={14} className="shrink-0" />
-                <span>Choose a file from your computer for this song…</span>
+                <span>{t('Choose a file from your computer for this song…')}</span>
               </button>
             </div>
           )}

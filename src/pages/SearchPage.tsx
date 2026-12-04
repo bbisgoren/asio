@@ -1,3 +1,4 @@
+import { t } from '../../electron/i18n';
 import { useEffect, useState } from 'react';
 import { ArrowsClockwise, MusicNote, Play } from '@phosphor-icons/react';
 import { AlbumCard, ArtistCard, PlaylistCard, Shelf } from '../components/CatalogShelf';
@@ -12,12 +13,12 @@ const EMPTY_CATALOG: CatalogSearchResult = { albums: [], artists: [], playlists:
 const SHELF_LIMIT = 6;
 
 const QUICK_SUGGESTIONS = [
-  'Indie Rock',
-  'Night Drive',
-  'Acoustic',
+  t('Indie Rock'),
+  t('Night Drive'),
+  t('Acoustic'),
   'Lo-Fi',
   'Synthwave',
-  'Classical'
+  t('Classical')
 ];
 
 export function SearchPage() {
@@ -80,7 +81,7 @@ export function SearchPage() {
       } catch (err) {
         if (!cancelled) {
           logDev(`Search error: ${err instanceof Error ? err.message : String(err)}`, 'error');
-          setError('Could not complete search right now. Check your internet connection and try again.');
+          setError(t('Could not complete search right now. Check your internet connection and try again.'));
           setResults([]);
         }
       } finally {
@@ -97,7 +98,7 @@ export function SearchPage() {
   }, [query, filter, spotifyConnected, demoMode, logDev]);
 
   const filters: Array<{ id: SearchFilter; label: string }> = [
-    { id: 'ALL', label: 'All' },
+    { id: 'ALL', label: t('All') },
     { id: 'SPOTIFY', label: 'Spotify' },
     { id: 'YOUTUBE_MUSIC', label: 'YouTube Music' }
   ];
@@ -120,7 +121,7 @@ export function SearchPage() {
     }
     void importPlaylistUrl(`https://open.spotify.com/playlist/${playlist.id}`).catch((err: unknown) => {
       logDev(`Could not open playlist: ${err instanceof Error ? err.message : String(err)}`, 'warn');
-      showToast(`Could not open "${playlist.title}".`);
+      showToast(t('Could not open "{0}".', playlist.title));
     });
   };
   const needsSpotifyConnection = filter === 'SPOTIFY' && !spotifyConnected && !demoMode;
@@ -133,7 +134,7 @@ export function SearchPage() {
         onClick={() => setView({ type: 'accounts' })}
         className="font-medium text-asio-text underline underline-offset-2 hover:text-white"
       >
-        Go to Settings
+        {t('Go to Settings')}
       </button>
     </div>
   );
@@ -146,8 +147,8 @@ export function SearchPage() {
           type="search"
           value={query}
           onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Search songs, artists, albums, or paste a YouTube link"
-          aria-label="Search songs, artists, albums, or paste a YouTube link"
+          placeholder={t('Search songs, artists, albums, or paste a YouTube link')}
+          aria-label={t('Search songs, artists, albums, or paste a YouTube link')}
           className="h-10 w-full rounded-xl bg-asio-elevated px-4 text-sm text-asio-text placeholder-asio-faint outline-none focus:ring-2 focus:ring-white/50"
         />
       </div>
@@ -155,9 +156,9 @@ export function SearchPage() {
       {!query.trim() && (
         <div className="flex flex-wrap items-start justify-between gap-3 px-4 pt-5 sm:px-9">
           <div>
-            <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-asio-text">Discover</h1>
+            <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-asio-text">{t('Discover')}</h1>
             <p className="mt-1 text-sm text-asio-muted">
-              Recommendations automatically refreshed from your connected accounts, or quick search.
+              {t('Recommendations automatically refreshed from your connected accounts, or quick search.')}
             </p>
           </div>
           <button
@@ -167,14 +168,14 @@ export function SearchPage() {
             className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-white/[0.08] px-3 text-[12.5px] font-medium text-asio-text transition-colors hover:bg-white/[0.14] disabled:opacity-40"
           >
             <ArrowsClockwise size={14} className={isLoadingDiscover ? 'animate-spin' : ''} />
-            {isLoadingDiscover ? 'Refreshing…' : 'Refresh'}
+            {isLoadingDiscover ? t('Refreshing…') : t('Refresh')}
           </button>
         </div>
       )}
 
       <div
         role="group"
-        aria-label="Search source"
+        aria-label={t('Search source')}
         className="frosted-bar sticky top-0 z-20 flex items-center gap-2.5 overflow-x-auto px-4 py-3.5 sm:px-9"
       >
         {filters.map((f) => {
@@ -205,7 +206,7 @@ export function SearchPage() {
 
       <div className="px-4 pt-2 sm:px-9">
         {query.trim() && needsSpotifyConnection ? (
-          connectPrompt('Connect your Spotify account first to search on Spotify.')
+          connectPrompt(t('Connect your Spotify account first to search on Spotify.'))
         ) : isLoading ? (
           <div className="space-y-2 pt-2">
             {[0, 1, 2, 3, 4].map((i) => (
@@ -227,13 +228,13 @@ export function SearchPage() {
             {results.length > 0 && (
               <>
                 <h1 className="mb-3 text-[20px] font-bold tracking-[-0.02em] text-white">
-                  Songs
+                  {t('Songs')}
                 </h1>
                 <TrackList tracks={results} stickyTopClass="top-[60px]" />
               </>
             )}
             {catalog.artists.length > 0 && (
-              <Shelf title="Artists">
+              <Shelf title={t('Artists')}>
                 {catalog.artists.slice(0, SHELF_LIMIT).map((artist) => (
                   <ArtistCard
                     key={artist.id}
@@ -244,7 +245,7 @@ export function SearchPage() {
               </Shelf>
             )}
             {catalog.albums.length > 0 && (
-              <Shelf title="Albums">
+              <Shelf title={t('Albums')}>
                 {catalog.albums.slice(0, SHELF_LIMIT).map((album) => (
                   <AlbumCard
                     key={album.id}
@@ -256,7 +257,7 @@ export function SearchPage() {
               </Shelf>
             )}
             {catalog.playlists.length > 0 && (
-              <Shelf title="Playlists">
+              <Shelf title={t('Playlists')}>
                 {catalog.playlists.slice(0, SHELF_LIMIT).map((playlist) => (
                   <PlaylistCard key={playlist.id} playlist={playlist} onOpen={openCatalogPlaylist} />
                 ))}
@@ -265,7 +266,7 @@ export function SearchPage() {
           </>
         ) : query.trim() ? (
           <div className="py-16 text-sm text-[#a7a7a7]">
-            No results for &ldquo;{query}&rdquo;.
+            {t('No results for &ldquo;')}{query}&rdquo;.
           </div>
         ) : (
           <div className="space-y-7 pb-6 pt-3">
@@ -283,7 +284,7 @@ export function SearchPage() {
             </div>
 
             {needsSpotifyConnection ? (
-              connectPrompt('Connect your Spotify account first to see Spotify recommendations.')
+              connectPrompt(t('Connect your Spotify account first to see Spotify recommendations.'))
             ) : isLoadingDiscover && discoverSections.length === 0 ? (
               <div className="grid grid-cols-[repeat(auto-fill,minmax(145px,1fr))] gap-[18px]">
                 {[0, 1, 2, 3, 4].map((i) => (
@@ -351,10 +352,10 @@ export function SearchPage() {
               ))
             ) : !hasConnectedDiscoverSource ? (
               connectPrompt(
-                'Connect Spotify or YouTube Music to see personalized Discover playlists updated here automatically.'
+                t('Connect Spotify or YouTube Music to see personalized Discover playlists updated here automatically.')
               )
             ) : filter !== 'ALL' ? (
-              <div className="text-[13px] text-asio-muted">No recommendations for this source right now.</div>
+              <div className="text-[13px] text-asio-muted">{t('No recommendations for this source right now.')}</div>
             ) : null}
           </div>
         )}

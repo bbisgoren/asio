@@ -1,4 +1,8 @@
 <p align="center">
+  <b>English</b> · <a href="README.tr.md">Türkçe</a>
+</p>
+
+<p align="center">
   <img src="assets/banner.png" alt="ASIO showing a playlist" width="100%">
 </p>
 
@@ -9,7 +13,7 @@
 <p align="center">
   <a href="https://github.com/bbisgoren/asio/actions/workflows/ci.yml"><img src="https://github.com/bbisgoren/asio/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT">
-  <img src="https://img.shields.io/badge/version-0.1-informational" alt="Version 0.1">
+  <img src="https://img.shields.io/badge/version-0.1.1-informational" alt="Version 0.1.1">
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D4" alt="Windows 10 and 11">
   <img src="https://img.shields.io/badge/Electron-34-47848F?logo=electron&logoColor=white" alt="Electron 34">
   <img src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black" alt="React 19">
@@ -75,7 +79,11 @@ There are artist and album pages, saved albums and followed artists. You can cre
 
 ### Desktop
 
-Keep playing in the tray after closing the window, use a mini player and global media keys, start with Windows (packaged builds) and control other devices on your network. Dark and light themes are included. The layout switches between full, compact and mobile as the window narrows. The interface is in English.
+Keep playing in the tray after closing the window, use a mini player and global media keys, start with Windows (packaged builds) and control other devices on your network. Dark and light themes are included. The layout switches between full, compact and mobile as the window narrows. The interface is available in English and Turkish (Settings > Appearance > Language). Right-clicking a playlist in the sidebar opens its actions.
+
+### Updates
+
+The installed version downloads new GitHub releases by itself and installs them on restart. The portable version does not update itself.
 
 ## Memory use
 
@@ -156,6 +164,8 @@ npm run dist:win
 
 The NSIS installer and the portable `.exe` are written to `release/`. Packaging applies the VMP signature (`scripts/evs-sign.cjs`) and stops if it cannot be verified.
 
+For auto update to work, the GitHub release tag must match the `package.json` version (for example `v0.2.0`) and the release must include the installer, its `.blockmap` and `latest.yml`.
+
 ## Usage
 
 Connect accounts under Settings > Connections. Add music folders on the My Computer page. To use your own Spotify developer app, enter its Client ID under Settings > Advanced (Redirect URI: `http://127.0.0.1:43821/callback`).
@@ -178,7 +188,7 @@ Connect accounts under Settings > Connections. Add music folders on the My Compu
 - [ ] Volume normalization
 - [ ] Search, sorting and folders in the library
 - [ ] Local listening statistics
-- [ ] Turkish as a selectable language
+- [x] Turkish as a selectable language
 - [ ] Memory measurements during playback
 - [ ] Upgrade to a supported Electron release (34 no longer gets updates)
 - [ ] Encryption for LAN control

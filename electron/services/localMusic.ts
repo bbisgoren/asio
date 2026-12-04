@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -82,7 +83,7 @@ export function parseFilenameMetadata(filePath: string): { title: string; artist
     const title = dashParts.slice(1).join(' - ').trim();
     if (artist && title) return { artist, title };
   }
-  return { title: withoutTrackNo || base || 'Unknown song' };
+  return { title: withoutTrackNo || base || t('Unknown song') };
 }
 
 export function scanAudioFile(filePath: string): Track | null {
@@ -98,7 +99,7 @@ export function scanAudioFile(filePath: string): Track | null {
     const parsed = readAudioMetadataSafe(resolved, ext, stat.size);
 
     const title = (parsed.title?.trim() || fallback.title).trim();
-    const artistName = (parsed.artist?.trim() || fallback.artist || 'Unknown artist').trim();
+    const artistName = (parsed.artist?.trim() || fallback.artist || t('Unknown artist')).trim();
     const artists = artistName
       .split(/\s*(?:;|\/|, feat\.?|\bfeat\.?|\bft\.?)\s*/i)
       .map((s) => s.trim())
@@ -116,7 +117,7 @@ export function scanAudioFile(filePath: string): Track | null {
     return {
       canonicalId: canonicalIdForLocalPath(resolved),
       title,
-      artists: artists.length > 0 ? artists : [{ id: 'local_artist:unknown', name: 'Unknown artist' }],
+      artists: artists.length > 0 ? artists : [{ id: 'local_artist:unknown', name: t('Unknown artist') }],
       albumTitle: parsed.album?.trim() || path.basename(path.dirname(resolved)),
       durationMs,
       isrc: parsed.isrc?.trim() || undefined,

@@ -1,3 +1,4 @@
+import { t } from '../../electron/i18n';
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowsClockwise,
@@ -71,7 +72,7 @@ export function DeviceControlPopover({ placement = 'up', inline = false }: Devic
   const handlePair = async (deviceId: string, host: string, port: number) => {
     const pin = (pinForDevice[deviceId] ?? '').trim();
     if (!/^\d{6}$/.test(pin)) {
-      showToast('Enter the 6-digit pairing code.');
+      showToast(t('Enter the 6-digit pairing code.'));
       return;
     }
     setBusyId(deviceId);
@@ -79,7 +80,7 @@ export function DeviceControlPopover({ placement = 'up', inline = false }: Devic
       await pairDevice(host, port, pin);
       setPinForDevice((prev) => ({ ...prev, [deviceId]: '' }));
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Pairing failed.');
+      showToast(err instanceof Error ? err.message : t('Pairing failed.'));
     } finally {
       setBusyId(null);
     }
@@ -90,7 +91,7 @@ export function DeviceControlPopover({ placement = 'up', inline = false }: Devic
     const [host, portStr] = raw.split(':');
     const port = Number(portStr) || 43825;
     if (!host || !/^\d{6}$/.test(manualPin.trim())) {
-      showToast('Enter an IP address (e.g., 192.168.1.104) and a 6-digit code.');
+      showToast(t('Enter an IP address (e.g., 192.168.1.104) and a 6-digit code.'));
       return;
     }
     setBusyId('manual');
@@ -100,7 +101,7 @@ export function DeviceControlPopover({ placement = 'up', inline = false }: Devic
       setManualPin('');
       setManualOpen(false);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Could not connect to device.');
+      showToast(err instanceof Error ? err.message : t('Could not connect to device.'));
     } finally {
       setBusyId(null);
     }
@@ -114,8 +115,8 @@ export function DeviceControlPopover({ placement = 'up', inline = false }: Devic
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="dialog"
         aria-expanded={open}
-        title="Device control"
-        aria-label="Device control"
+        title={t('Device control')}
+        aria-label={t('Device control')}
         className={`flex h-7 shrink-0 items-center gap-1.5 rounded-lg px-2 text-xs font-medium transition-colors ${
           activeDevice
             ? 'bg-asio-accent/20 text-asio-accent ring-1 ring-inset ring-asio-accent/40'
@@ -138,7 +139,7 @@ export function DeviceControlPopover({ placement = 'up', inline = false }: Devic
       {open && (
         <div
           role="dialog"
-          aria-label="Device control"
+          aria-label={t('Device control')}
           className={
             inline
               ? 'w-full rounded-[14px] bg-white/[0.03] p-3 ring-1 ring-white/[0.06]'
@@ -149,14 +150,14 @@ export function DeviceControlPopover({ placement = 'up', inline = false }: Devic
         >
           <div className="flex items-center justify-between px-1 pb-2.5">
             <div>
-              <div className="text-[13.5px] font-semibold text-asio-text">Device control</div>
-              <div className="text-[11px] text-asio-faint">ASIO devices on the same Wi-Fi</div>
+              <div className="text-[13.5px] font-semibold text-asio-text">{t('Device control')}</div>
+              <div className="text-[11px] text-asio-faint">{t('ASIO devices on the same Wi-Fi')}</div>
             </div>
             <button
               type="button"
               onClick={() => void refreshDevices()}
-              title="Scan for devices"
-              aria-label="Scan for devices"
+              title={t('Scan for devices')}
+              aria-label={t('Scan for devices')}
               className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/[0.06] text-asio-muted hover:bg-white/[0.12] hover:text-white"
             >
               <ArrowsClockwise size={14} />
@@ -179,10 +180,10 @@ export function DeviceControlPopover({ placement = 'up', inline = false }: Devic
                 </div>
                 <div className="min-w-0">
                   <div className="truncate text-[13px] font-medium text-asio-text">
-                    {localDeviceInfo?.deviceName ?? 'This computer'}
+                    {localDeviceInfo?.deviceName ?? t('This computer')}
                   </div>
                   <div className="text-[11px] text-asio-faint">
-                    {!activeRemoteDeviceId ? 'Currently playing on this device' : 'Switch back to this computer'}
+                    {!activeRemoteDeviceId ? t('Currently playing on this device') : t('Switch back to this computer')}
                   </div>
                 </div>
               </div>
@@ -196,7 +197,7 @@ export function DeviceControlPopover({ placement = 'up', inline = false }: Devic
                       e.stopPropagation();
                       void regenerateDevicePin();
                     }}
-                    title="Generate new code"
+                    title={t('Generate new code')}
                     className="ml-1 text-asio-faint hover:text-white"
                   >
                     <ArrowsClockwise size={11} />
@@ -206,7 +207,7 @@ export function DeviceControlPopover({ placement = 'up', inline = false }: Devic
             </div>
             {localDeviceInfo && localDeviceInfo.addresses.length > 0 && (
               <div className="mt-1.5 text-[10.5px] text-asio-faint">
-                Address: {localDeviceInfo.addresses[0]}:{localDeviceInfo.port}
+                {t('Address:')}{' '}{localDeviceInfo.addresses[0]}:{localDeviceInfo.port}
               </div>
             )}
           </div>
@@ -215,7 +216,7 @@ export function DeviceControlPopover({ placement = 'up', inline = false }: Devic
           <div className="mt-2.5 max-h-[260px] space-y-2 overflow-y-auto">
             {remoteDevices.length === 0 ? (
               <div className="rounded-xl bg-white/[0.03] px-3 py-4 text-center text-xs text-asio-faint">
-                No other ASIO devices found on the network. Open the Android or PC app on the same Wi-Fi network.
+                {t('No other ASIO devices found on the network. Open the Android or PC app on the same Wi-Fi network.')}
               </div>
             ) : (
               remoteDevices.map((dev) => {
@@ -224,8 +225,8 @@ export function DeviceControlPopover({ placement = 'up', inline = false }: Devic
                 const playingLabel = dev.playbackState?.currentTrack
                   ? `${dev.playbackState.isPlaying ? '▶ ' : ''}${dev.playbackState.currentTrack.title}`
                   : dev.isOnline
-                    ? 'Online'
-                    : 'Offline';
+                    ? t('Online')
+                    : t('Offline');
 
                 return (
                   <div
@@ -253,8 +254,8 @@ export function DeviceControlPopover({ placement = 'up', inline = false }: Devic
                         <button
                           type="button"
                           onClick={() => void unpairDevice(dev.deviceId)}
-                          title="Unpair"
-                          aria-label="Unpair"
+                          title={t('Unpair')}
+                          aria-label={t('Unpair')}
                           className="p-1 text-asio-faint hover:text-rose-300"
                         >
                           <LinkBreak size={14} />
@@ -273,7 +274,7 @@ export function DeviceControlPopover({ placement = 'up', inline = false }: Devic
                               : 'bg-white/[0.08] text-asio-text hover:bg-white/[0.14]'
                           }`}
                         >
-                          {isActive ? 'Controlling' : 'Control'}
+                          {isActive ? t('Controlling') : t('Control')}
                         </button>
                         {currentTrack && !isActive && (
                           <button
@@ -281,7 +282,7 @@ export function DeviceControlPopover({ placement = 'up', inline = false }: Devic
                             onClick={() => void transferPlaybackToDevice(dev.deviceId)}
                             className="rounded-lg bg-white/[0.08] px-2.5 py-1 text-[11px] font-medium text-asio-text hover:bg-white/[0.14]"
                           >
-                            Transfer playback
+                            {t('Transfer playback')}
                           </button>
                         )}
                         {dev.playbackState?.currentTrack && (
@@ -290,7 +291,7 @@ export function DeviceControlPopover({ placement = 'up', inline = false }: Devic
                             onClick={() => void pullPlaybackFromDevice(dev.deviceId)}
                             className="rounded-lg bg-white/[0.08] px-2.5 py-1 text-[11px] font-medium text-asio-text hover:bg-white/[0.14]"
                           >
-                            Pull here
+                            {t('Pull here')}
                           </button>
                         )}
                         <button
@@ -299,7 +300,7 @@ export function DeviceControlPopover({ placement = 'up', inline = false }: Devic
                           className="inline-flex items-center gap-1 rounded-lg bg-white/[0.06] px-2 py-1 text-[11px] text-asio-muted hover:bg-white/[0.12] hover:text-white"
                         >
                           <ArrowsLeftRight size={11} />
-                          Sync library
+                          {t('Sync library')}
                         </button>
                       </div>
                     ) : (
@@ -312,7 +313,7 @@ export function DeviceControlPopover({ placement = 'up', inline = false }: Devic
                           onChange={(e) =>
                             setPinForDevice((prev) => ({ ...prev, [dev.deviceId]: e.target.value }))
                           }
-                          placeholder="6-digit code"
+                          placeholder={t('6-digit code')}
                           className="h-7 flex-1 rounded-lg bg-asio-surface px-2.5 text-xs text-white placeholder-asio-faint outline-none focus:ring-1 focus:ring-white/40"
                         />
                         <button
@@ -321,7 +322,7 @@ export function DeviceControlPopover({ placement = 'up', inline = false }: Devic
                           onClick={() => void handlePair(dev.deviceId, dev.host, dev.port)}
                           className="h-7 rounded-lg bg-asio-accent px-3 text-[11.5px] font-semibold text-asio-accent-ink hover:brightness-110 disabled:opacity-40"
                         >
-                          {busyId === dev.deviceId ? '…' : 'Pair'}
+                          {busyId === dev.deviceId ? '…' : t('Pair')}
                         </button>
                       </div>
                     )}
@@ -339,7 +340,7 @@ export function DeviceControlPopover({ placement = 'up', inline = false }: Devic
               className="flex w-full items-center gap-1.5 text-[11.5px] font-medium text-asio-muted hover:text-white"
             >
               <PlugsConnected size={13} />
-              <span>{manualOpen ? 'Hide manual connection' : 'Connect manually with IP address'}</span>
+              <span>{manualOpen ? t('Hide manual connection') : t('Connect manually with IP address')}</span>
             </button>
             {manualOpen && (
               <div className="mt-2 flex gap-1.5">
@@ -352,7 +353,7 @@ export function DeviceControlPopover({ placement = 'up', inline = false }: Devic
                 <input
                   value={manualPin}
                   onChange={(e) => setManualPin(e.target.value)}
-                  placeholder="Code"
+                  placeholder={t('Code')}
                   maxLength={6}
                   className="h-8 w-20 rounded-lg bg-asio-surface px-2 text-xs text-white placeholder-asio-faint outline-none focus:ring-1 focus:ring-white/40"
                 />
@@ -362,7 +363,7 @@ export function DeviceControlPopover({ placement = 'up', inline = false }: Devic
                   onClick={() => void handleManualPair()}
                   className="h-8 rounded-lg bg-asio-text px-3 text-xs font-semibold text-asio-bg disabled:opacity-40"
                 >
-                  Connect
+                  {t('Connect')}
                 </button>
               </div>
             )}

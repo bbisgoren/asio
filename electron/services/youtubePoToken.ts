@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { app, BrowserWindow, net } from 'electron';
 import type { Innertube } from 'youtubei.js';
 import { loadYtSabrRuntime } from './ytSabrLoader';
@@ -155,7 +156,7 @@ export class YouTubePoTokenProvider {
     const visitorData = innertube.session.context.client.visitorData ?? '';
     const challengeRes = await innertube.getAttestationChallenge('ENGAGEMENT_TYPE_UNBOUND');
     const bg = challengeRes.bg_challenge;
-    if (!bg) throw new Error('Could not retrieve the BotGuard challenge.');
+    if (!bg) throw new Error(t('Could not retrieve the BotGuard challenge.'));
 
     const bgAny = bg as {
       interpreter_javascript?: { private_do_not_access_or_else_safe_script_wrapped_value?: string };
@@ -165,7 +166,7 @@ export class YouTubePoTokenProvider {
     if (!interpreterJs) {
       const rawUrl =
         bg.interpreter_url?.private_do_not_access_or_else_trusted_resource_url_wrapped_value;
-      if (!rawUrl) throw new Error('BotGuard interpreter URL not found.');
+      if (!rawUrl) throw new Error(t('BotGuard interpreter URL not found.'));
       const fullUrl = rawUrl.startsWith('//') ? `https:${rawUrl}` : rawUrl;
       const resp = await electronFetch(fullUrl, { headers: { 'User-Agent': DEFAULT_WEB_UA } });
       if (!resp.ok) throw new Error(`BotGuard script HTTP ${resp.status}`);
@@ -184,7 +185,7 @@ export class YouTubePoTokenProvider {
     this.minterWin = win;
 
     await win.loadURL('https://www.youtube.com/robots.txt', { userAgent: DEFAULT_WEB_UA });
-    if (win.isDestroyed()) throw new Error('The BotGuard window was closed.');
+    if (win.isDestroyed()) throw new Error(t('The BotGuard window was closed.'));
 
     const bgResponse = (await win.webContents.executeJavaScript(`(async () => {
       try {
@@ -243,7 +244,7 @@ export class YouTubePoTokenProvider {
     })()`)) as { ok: boolean; botguardResponse?: string; error?: string };
 
     if (!bgResponse?.ok || !bgResponse.botguardResponse) {
-      throw new Error(`Could not retrieve the BotGuard response: ${bgResponse?.error ?? 'unknown error'}`);
+      throw new Error(t('Could not retrieve the BotGuard response: {0}', bgResponse?.error ?? t('unknown error')));
     }
 
     const itResp = await electronFetch(WAA_GENERATE_IT_URL, {
@@ -262,7 +263,7 @@ export class YouTubePoTokenProvider {
     const integrityToken = itJson?.[0];
     const ttlSecs = Number(itJson?.[1] || 10800);
     if (!integrityToken) {
-      throw new Error('WAA did not return an integrityToken.');
+      throw new Error(t('WAA did not return an integrityToken.'));
     }
 
     const setupResult = (await win.webContents.executeJavaScript(`(async () => {
@@ -297,7 +298,7 @@ export class YouTubePoTokenProvider {
     })()`)) as { ok: boolean; error?: string };
 
     if (!setupResult?.ok) {
-      throw new Error(`Could not set up the BotGuard minter: ${setupResult?.error ?? 'unknown error'}`);
+      throw new Error(t('Could not set up the BotGuard minter: {0}', setupResult?.error ?? t('unknown error')));
     }
 
     this.visitorData = visitorData;

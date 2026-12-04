@@ -1,3 +1,4 @@
+import { t } from '../../electron/i18n';
 import { useEffect, useRef } from 'react';
 import { CaretLeft, CaretRight, PictureInPicture, Code, MagnifyingGlass, Minus, SpeakerSlash, Square, X } from '@phosphor-icons/react';
 import { getAsioBridge } from '../data/demoData';
@@ -53,28 +54,28 @@ export function TitleBar({ compact = false }: TitleBarProps) {
           type="button"
           onClick={() => setView({ type: 'home' })}
           className="app-no-drag flex w-fit items-center gap-2 text-[17px] font-bold tracking-[-0.04em] text-asio-text"
-          title="Home"
+          title={t('Home')}
         >
           <AsioLogo size={24} />
           <span>ASIO</span>
         </button>
         <div className="app-no-drag flex gap-1">
           {isElectron && (
-            <button type="button" onClick={() => void getAsioBridge().window.toggleMini()} aria-label="Mini player" title="Mini player" className="flex h-7 w-7 items-center justify-center rounded-full bg-white/[0.06] text-asio-text hover:bg-white/[0.12]">
+            <button type="button" onClick={() => void getAsioBridge().window.toggleMini()} aria-label={t('Mini player')} title={t('Mini player')} className="flex h-7 w-7 items-center justify-center rounded-full bg-white/[0.06] text-asio-text hover:bg-white/[0.12]">
               <PictureInPicture size={14} />
             </button>
           )}
-          <button type="button" onClick={goBack} disabled={!canBack} aria-label="Back" title="Back (Alt+←)" className="flex h-7 w-7 items-center justify-center rounded-full bg-white/[0.06] text-asio-text hover:bg-white/[0.12] disabled:opacity-30">
+          <button type="button" onClick={goBack} disabled={!canBack} aria-label={t('Back')} title={t('Back (Alt+←)')} className="flex h-7 w-7 items-center justify-center rounded-full bg-white/[0.06] text-asio-text hover:bg-white/[0.12] disabled:opacity-30">
             <CaretLeft size={14} />
           </button>
-          <button type="button" onClick={goForward} disabled={!canForward} aria-label="Forward" title="Forward (Alt+→)" className="flex h-7 w-7 items-center justify-center rounded-full bg-white/[0.06] text-asio-text hover:bg-white/[0.12] disabled:opacity-30">
+          <button type="button" onClick={goForward} disabled={!canForward} aria-label={t('Forward')} title={t('Forward (Alt+→)')} className="flex h-7 w-7 items-center justify-center rounded-full bg-white/[0.06] text-asio-text hover:bg-white/[0.12] disabled:opacity-30">
             <CaretRight size={14} />
           </button>
         </div>
       </div>
 
       {!compact && (
-        <label className="app-no-drag relative flex h-8 items-center" title="Search (Ctrl+K)">
+        <label className="app-no-drag relative flex h-8 items-center" title={t('Search (Ctrl+K)')}>
           <MagnifyingGlass size={16} className="pointer-events-none absolute left-3 text-asio-faint" />
           <input
             ref={searchInputRef}
@@ -87,8 +88,8 @@ export function TitleBar({ compact = false }: TitleBarProps) {
               setSearchQuery(e.target.value);
               if (view.type !== 'search') setView({ type: 'search' });
             }}
-            placeholder="Search songs, artists, albums, or paste a YouTube link"
-            aria-label="Search songs, artists, albums, or paste a YouTube link"
+            placeholder={t('Search songs, artists, albums, or paste a YouTube link')}
+            aria-label={t('Search songs, artists, albums, or paste a YouTube link')}
             className="h-8 w-full rounded-[9px] bg-asio-elevated pl-9 pr-8 text-[13px] text-asio-text placeholder-asio-faint outline-none transition-colors hover:bg-[#1f1f23] focus:ring-2 focus:ring-white/60"
           />
           {searchQuery && (
@@ -98,7 +99,7 @@ export function TitleBar({ compact = false }: TitleBarProps) {
                 setSearchQuery('');
                 searchInputRef.current?.focus();
               }}
-              aria-label="Clear search"
+              aria-label={t('Clear search')}
               className="absolute right-2 flex h-6 w-6 items-center justify-center rounded-full text-asio-faint hover:text-white"
             >
               <X size={13} />
@@ -113,12 +114,12 @@ export function TitleBar({ compact = false }: TitleBarProps) {
           <button
             type="button"
             onClick={() => void toggleDeveloperMode()}
-            title="Developer options enabled — click to disable (Ctrl+Shift+G)"
+            title={t('Developer options enabled — click to disable (Ctrl+Shift+G)')}
             className="flex h-7 items-center gap-1.5 rounded-full bg-sky-400/10 px-2.5 text-[11px] font-semibold text-asio-dev ring-1 ring-inset ring-sky-400/25"
           >
             <Code size={12} weight="bold" />
-            {!compact && <span>Developer</span>}
-            {devSilentLock && <SpeakerSlash size={11} weight="bold" aria-label="Silent lock on" />}
+            {!compact && <span>{t('Developer')}</span>}
+            {devSilentLock && <SpeakerSlash size={11} weight="bold" aria-label={t('Silent lock on')} />}
             {demoMode && (
               <span className="flex items-center gap-1 rounded-full bg-amber-400/15 px-1.5 py-px text-[10px] text-amber-300">
                 <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
@@ -132,8 +133,8 @@ export function TitleBar({ compact = false }: TitleBarProps) {
           <button
             type="button"
             onClick={() => setView({ type: 'accounts' })}
-            title="Settings"
-            aria-label="Settings"
+            title={t('Settings')}
+            aria-label={t('Settings')}
             className={`mx-1.5 flex h-7 w-7 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-pink-400 to-orange-400 text-xs font-semibold text-white transition-shadow ${
               view.type === 'accounts' ? 'ring-2 ring-white/70' : 'hover:ring-2 hover:ring-white/30'
             }`}
@@ -152,8 +153,8 @@ export function TitleBar({ compact = false }: TitleBarProps) {
               type="button"
               onClick={() => void getAsioBridge().window.minimize()}
               className="flex h-8 w-9 items-center justify-center rounded-md text-asio-faint transition-colors hover:bg-white/10 hover:text-white"
-              aria-label="Minimize"
-              title="Minimize"
+              aria-label={t('Minimize')}
+              title={t('Minimize')}
             >
               <Minus size={14} />
             </button>
@@ -161,8 +162,8 @@ export function TitleBar({ compact = false }: TitleBarProps) {
               type="button"
               onClick={() => void getAsioBridge().window.maximize()}
               className="flex h-8 w-9 items-center justify-center rounded-md text-asio-faint transition-colors hover:bg-white/10 hover:text-white"
-              aria-label="Maximize"
-              title="Maximize"
+              aria-label={t('Maximize')}
+              title={t('Maximize')}
             >
               <Square size={12} />
             </button>
@@ -170,8 +171,8 @@ export function TitleBar({ compact = false }: TitleBarProps) {
               type="button"
               onClick={() => void getAsioBridge().window.close()}
               className="flex h-8 w-9 items-center justify-center rounded-md text-asio-faint transition-colors hover:bg-red-500/80 hover:text-white"
-              aria-label="Close"
-              title="Close"
+              aria-label={t('Close')}
+              title={t('Close')}
             >
               <X size={15} />
             </button>

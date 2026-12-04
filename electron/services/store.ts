@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { app, safeStorage } from 'electron';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -259,7 +260,7 @@ export class LocalDataStore {
     }
     return {
       deviceId,
-      deviceName: os.hostname() || 'ASIO desktop',
+      deviceName: os.hostname() || t('ASIO desktop'),
       pin
     };
   }
@@ -683,7 +684,7 @@ export class LocalDataStore {
   createLocalPlaylist(title: string, description?: string): Playlist {
     const playlist: Playlist = {
       id: `local:${Date.now()}`,
-      title: title.trim() || 'New playlist',
+      title: title.trim() || t('New playlist'),
       description: description?.trim(),
       source: 'LOCAL',
       trackCount: 0,
@@ -776,7 +777,7 @@ export class LocalDataStore {
     const unified: Playlist = {
       id: `local:merged-${Date.now()}`,
       title: title.trim() || 'Ortak Liste',
-      description: `Merge of ${selected.map((p) => p.title).join(' + ')}`,
+      description: t('Merge of {0}', selected.map((p) => p.title).join(' + ')),
       artworkUrl: tracks[0]?.artworkUrl ?? selected[0]?.artworkUrl,
       source: 'LOCAL',
       linkedRemoteIds: {

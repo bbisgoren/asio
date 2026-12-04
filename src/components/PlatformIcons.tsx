@@ -1,3 +1,4 @@
+import { t } from '../../electron/i18n';
 interface IconProps {
   className?: string;
   size?: number;
@@ -115,7 +116,7 @@ export function LocalMusicGlyph({ className = 'text-emerald-400', size = 15, dec
       viewBox="0 0 24 24"
       fill="none"
       aria-hidden={decorative ? true : undefined}
-      aria-label={decorative ? undefined : 'My Computer'}
+      aria-label={decorative ? undefined : t('My Computer')}
       className={`shrink-0 ${className}`}
     >
       <rect x="2.5" y="4" width="19" height="13" rx="2.5" stroke="currentColor" strokeWidth="2" />

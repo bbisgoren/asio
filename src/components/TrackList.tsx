@@ -1,3 +1,4 @@
+import { t } from '../../electron/i18n';
 import { thumbUrl } from '../lib/artwork';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -156,7 +157,7 @@ export function TrackList({
 
   const handleCreateAndAdd = async () => {
     if (!menu) return;
-    const title = newPlTitle.trim() || 'New playlist';
+    const title = newPlTitle.trim() || t('New playlist');
     const targetTrack = menu.track;
     closeMenu();
     const created = await createPlaylist(title);
@@ -171,10 +172,10 @@ export function TrackList({
         className={`frosted-bar sticky ${stickyTopClass} z-10 mb-1 grid ${GRID} items-center border-b border-white/[0.06] px-2.5 py-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-asio-faint`}
       >
         <span className="text-right">#</span>
-        <span>Title</span>
-        <span className="hidden lg:block">Album</span>
+        <span>{t('Title')}</span>
+        <span className="hidden lg:block">{t('Album')}</span>
         <span />
-        <span className="flex justify-end pr-1" aria-label="Duration">
+        <span className="flex justify-end pr-1" aria-label={t('Duration')}>
           <Clock size={14} />
         </span>
       </div>
@@ -218,7 +219,7 @@ export function TrackList({
                 <button
                   type="button"
                   onClick={() => (isCurrent ? togglePlayPause() : void playQueue(tracks, idx))}
-                  aria-label={isCurrent && isPlaying ? 'Pause' : `Play ${track.title}`}
+                  aria-label={isCurrent && isPlaying ? t('Pause') : t('Play {0}', track.title)}
                   className="flex h-7 w-7 items-center justify-center text-asio-muted hover:text-white"
                 >
                   {isCurrent ? (
@@ -295,8 +296,8 @@ export function TrackList({
                       ? 'text-asio-accent opacity-100'
                       : 'text-asio-muted opacity-0 hover:text-white group-hover:opacity-100 focus-visible:opacity-100'
                   }`}
-                  aria-label={isFav ? 'Remove from Liked Songs' : 'Like'}
-                  title={isFav ? 'Remove from Liked Songs' : 'Like'}
+                  aria-label={isFav ? t('Remove from Liked Songs') : t('Like')}
+                  title={isFav ? t('Remove from Liked Songs') : t('Like')}
                 >
                   <LikeHeart trackId={track.canonicalId} isFavorite={isFav} size={15} />
                 </button>
@@ -308,8 +309,8 @@ export function TrackList({
                     if (menuActive) closeMenu();
                     else openMenuAt(track, rect.right - MENU_WIDTH, rect.bottom + 6);
                   }}
-                  aria-label="Song options"
-                  title="Options"
+                  aria-label={t('Song options')}
+                  title={t('Options')}
                   className={`flex h-7 w-7 items-center justify-center rounded-full text-asio-muted transition-opacity hover:bg-white/[0.08] hover:text-white ${
                     menuActive ? 'opacity-100 text-white' : 'opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100'
                   }`}
@@ -332,13 +333,13 @@ export function TrackList({
           ref={menuRef}
           role="menu"
           onKeyDown={onMenuKeyDown}
-          aria-label="Song menu"
+          aria-label={t('Song menu')}
           style={{ width: MENU_WIDTH }}
           className="fixed z-50 max-h-[calc(100dvh-16px)] overflow-y-auto overscroll-contain rounded-xl bg-asio-popover p-1.5 shadow-2xl ring-1 ring-white/[0.1]"
         >
           <MenuItem
             icon={<Play size={15} />}
-            label="Play next"
+            label={t('Play next')}
             onClick={() => {
               playNext(menu.track);
               closeMenu();
@@ -346,7 +347,7 @@ export function TrackList({
           />
           <MenuItem
             icon={<Queue size={15} />}
-            label="Add to queue"
+            label={t('Add to queue')}
             onClick={() => {
               addToQueue(menu.track);
               closeMenu();
@@ -354,7 +355,7 @@ export function TrackList({
           />
           <MenuItem
             icon={<Heart size={15} weight={favSet.has(menu.track.canonicalId) ? 'fill' : 'regular'} />}
-            label={favSet.has(menu.track.canonicalId) ? 'Remove from Liked Songs' : 'Add to Liked Songs'}
+            label={favSet.has(menu.track.canonicalId) ? t('Remove from Liked Songs') : t('Add to Liked Songs')}
             onClick={() => {
               void toggleFavorite(menu.track);
               closeMenu();
@@ -374,7 +375,7 @@ export function TrackList({
             className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] text-asio-text transition-colors hover:bg-white/[0.07]"
           >
             <ListPlus size={15} className="shrink-0 text-asio-muted" />
-            <span className="flex-1 truncate">Add to playlist</span>
+            <span className="flex-1 truncate">{t('Add to playlist')}</span>
             <CaretRight
               size={12}
               className={`text-asio-faint transition-transform ${playlistSubOpen ? 'rotate-90' : ''}`}
@@ -396,7 +397,7 @@ export function TrackList({
                         setCreatingNewPl(false);
                       }
                     }}
-                    placeholder="New playlist name"
+                    placeholder={t('New playlist name')}
                     className="h-7 min-w-0 flex-1 rounded-md bg-asio-elevated px-2 text-xs text-white placeholder-asio-faint outline-none focus:ring-1 focus:ring-white/40"
                   />
                   <button
@@ -404,7 +405,7 @@ export function TrackList({
                     onClick={() => void handleCreateAndAdd()}
                     className="rounded-md bg-asio-accent px-2 text-xs font-semibold text-asio-accent-ink"
                   >
-                    Add
+                    {t('Add')}
                   </button>
                 </div>
               ) : (
@@ -415,13 +416,13 @@ export function TrackList({
                   className="flex w-full items-center gap-1.5 rounded-md px-2.5 py-1.5 text-left text-[12.5px] text-asio-muted hover:bg-white/[0.08] hover:text-white"
                 >
                   <Plus size={13} />
-                  Create new playlist…
+                  {t('Create new playlist…')}
                 </button>
               )}
               <input
                 type="search"
-                aria-label="Search playlists"
-                placeholder="Search playlists…"
+                aria-label={t('Search playlists')}
+                placeholder={t('Search playlists…')}
                 value={playlistQuery}
                 onChange={(event) => setPlaylistQuery(event.target.value)}
                 className="my-1 w-full rounded-md bg-asio-elevated px-2.5 py-1.5 text-xs text-asio-text placeholder-asio-muted focus-visible:outline-2 focus-visible:outline-asio-accent"
@@ -429,7 +430,7 @@ export function TrackList({
               <div className="max-h-44 space-y-0.5 overflow-y-auto overscroll-contain">
                 {!writablePlaylists.length && (
                   <p role="status" className="px-2.5 py-1.5 text-xs text-asio-muted">
-                    {query ? 'No matching playlists.' : 'No playlists available.'}
+                    {query ? t('No matching playlists.') : t('No playlists available.')}
                   </p>
                 )}
                 {writablePlaylists.map((pl) => (
@@ -462,7 +463,7 @@ export function TrackList({
               <MenuItem
                 key={artist.id}
                 icon={<MicrophoneStage size={15} />}
-                label={list.length > 1 ? `Go to artist: ${artist.name}` : 'Go to artist'}
+                label={list.length > 1 ? t('Go to artist: {0}', artist.name) : t('Go to artist')}
                 onClick={() => {
                   closeMenu();
                   void openArtist(artist);
@@ -472,7 +473,7 @@ export function TrackList({
           {(menu.track.spotifyAlbumId || menu.track.albumTitle) && (
             <MenuItem
               icon={<Disc size={15} />}
-              label="Go to album"
+              label={t('Go to album')}
               onClick={() => {
                 const track = menu.track;
                 closeMenu();
@@ -483,14 +484,14 @@ export function TrackList({
           {shareUrl(menu.track) && (
             <MenuItem
               icon={<LinkSimple size={15} />}
-              label="Copy link"
+              label={t('Copy link')}
               onClick={() => {
                 const url = shareUrl(menu.track)!;
                 closeMenu();
                 void navigator.clipboard
                   .writeText(url)
-                  .then(() => showToast('Link copied'))
-                  .catch(() => showToast('Could not copy link'));
+                  .then(() => showToast(t('Link copied')))
+                  .catch(() => showToast(t('Could not copy link')));
               }}
             />
           )}
@@ -498,7 +499,7 @@ export function TrackList({
           {!demoMode && !menu.track.localPath && (
             <MenuItem
               icon={<ArrowsClockwise size={15} />}
-              label="Choose another version…"
+              label={t('Choose another version…')}
               onClick={() => {
                 openAltSourceModal(menu.track);
                 closeMenu();
@@ -509,7 +510,7 @@ export function TrackList({
           {isElectron && menu.track.localPath && (
             <MenuItem
               icon={<FolderOpen size={15} />}
-              label="Show in folder"
+              label={t('Show in folder')}
               onClick={() => {
                 void showTrackInFolder(menu.track.localPath!);
                 closeMenu();
@@ -519,7 +520,7 @@ export function TrackList({
 
           <MenuItem
             icon={<Info size={15} />}
-            label="Song info"
+            label={t('Song info')}
             onClick={() => {
               openTrackInfo(menu.track);
               closeMenu();
@@ -530,7 +531,7 @@ export function TrackList({
             <>
               <div className="my-1 h-px bg-white/[0.06]" />
               {onReorder &&
-                ([['Move up', -1], ['Move down', 1]] as const).map(([label, step]) => (
+                ([[t('Move up'), -1], [t('Move down'), 1]] as const).map(([label, step]) => (
                   <MenuItem
                     key={label}
                     icon={step < 0 ? <ArrowUp size={15} /> : <ArrowDown size={15} />}
@@ -545,7 +546,7 @@ export function TrackList({
               {playlistIdForRemoval && (
                 <MenuItem
                   icon={<Trash size={15} />}
-                  label="Remove from playlist"
+                  label={t('Remove from playlist')}
                   danger
                   onClick={() => {
                     void removeFromPlaylist(playlistIdForRemoval, menu.track.canonicalId);
@@ -556,7 +557,7 @@ export function TrackList({
               {isLocalLibrary && (
                 <MenuItem
                   icon={<Trash size={15} />}
-                  label="Remove from My Computer"
+                  label={t('Remove from My Computer')}
                   danger
                   onClick={() => {
                     void removeLocalTrack(menu.track.canonicalId);

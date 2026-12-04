@@ -1,3 +1,4 @@
+import { t } from '../../electron/i18n';
 import { thumbUrl } from '../lib/artwork';
 import { useEffect, useState, type ReactNode } from 'react';
 import { AlbumCard, ArtistCard, Shelf } from '../components/CatalogShelf';
@@ -18,10 +19,10 @@ export function LibraryPage() {
 
   return (
     <div className="px-4 pb-6 pt-4">
-      <h1 className="text-[24px] font-bold tracking-[-0.03em] text-asio-text">Library</h1>
+      <h1 className="text-[24px] font-bold tracking-[-0.03em] text-asio-text">{t('Library')}</h1>
       <div className="mt-3 flex gap-2">
         <span className="flex h-8 items-center rounded-full bg-asio-text px-3.5 text-[13px] font-semibold text-asio-bg">
-          Playlists
+          {t('Playlists')}
         </span>
         {localFilesEnabled && (
           <button
@@ -29,15 +30,15 @@ export function LibraryPage() {
             onClick={() => setView({ type: 'local' })}
             className="flex h-8 items-center gap-1.5 rounded-full bg-white/[0.08] px-3.5 text-[13px] font-medium text-asio-text hover:bg-white/[0.14]"
           >
-            My Computer ({library.localTracks.length})
+            {t('My Computer (')}{library.localTracks.length})
           </button>
         )}
       </div>
 
       <div className="mt-3">
         <Row
-          title="Liked Songs"
-          subtitle={`${library.favorites.length} ${library.favorites.length === 1 ? 'song' : 'songs'}`}
+          title={t('Liked Songs')}
+          subtitle={`${library.favorites.length} ${library.favorites.length === 1 ? t('song') : t('songs')}`}
           onClick={() => setView({ type: 'liked' })}
           cover={
             <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-asio-accent to-rose-800">
@@ -47,8 +48,8 @@ export function LibraryPage() {
         />
         {localFilesEnabled && (
           <Row
-            title="My Computer"
-            subtitle={`${library.localTracks.length} ${library.localTracks.length === 1 ? 'song' : 'songs'}`}
+            title={t('My Computer')}
+            subtitle={`${library.localTracks.length} ${library.localTracks.length === 1 ? t('song') : t('songs')}`}
             onClick={() => setView({ type: 'local' })}
             cover={
               <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-emerald-500 to-teal-800">
@@ -61,7 +62,7 @@ export function LibraryPage() {
           <Row
             key={pl.id}
             title={pl.title}
-            subtitle={`${pl.trackCount} ${pl.trackCount === 1 ? 'song' : 'songs'}`}
+            subtitle={`${pl.trackCount} ${pl.trackCount === 1 ? t('song') : t('songs')}`}
             badge={
               pl.source === 'SPOTIFY' ? (
                 <SpotifyGlyph size={11} />
@@ -88,8 +89,8 @@ export function LibraryPage() {
         ))}
 
         <Row
-          title="New playlist"
-          subtitle="ASIO, Spotify, or Apple Music"
+          title={t('New playlist')}
+          subtitle={t('ASIO, Spotify, or Apple Music')}
           onClick={() => openPlaylistDialog({ mode: 'create' })}
           cover={
             <div className="flex h-full w-full items-center justify-center bg-white/[0.07] text-asio-muted">
@@ -124,28 +125,28 @@ function SavedCatalog() {
     };
   }, [connected]);
 
-  if (!connected) return <p className="mt-8 text-[13px] text-asio-muted">Connect your Spotify account to see your albums and artists.</p>;
-  if (failed) return <p className="mt-8 text-[13px] text-asio-muted">Could not load your saved items. Check your Spotify connection.</p>;
-  if (!saved) return <p className="mt-8 text-[13px] text-asio-faint">Loading…</p>;
+  if (!connected) return <p className="mt-8 text-[13px] text-asio-muted">{t('Connect your Spotify account to see your albums and artists.')}</p>;
+  if (failed) return <p className="mt-8 text-[13px] text-asio-muted">{t('Could not load your saved items. Check your Spotify connection.')}</p>;
+  if (!saved) return <p className="mt-8 text-[13px] text-asio-faint">{t('Loading…')}</p>;
 
   return (
     <>
       {saved.albums.length > 0 && (
-        <Shelf title="Saved albums">
+        <Shelf title={t('Saved albums')}>
           {saved.albums.map((album) => (
             <AlbumCard key={album.id} album={album} showArtist onOpen={(a) => setView({ type: 'album', albumId: a.id })} />
           ))}
         </Shelf>
       )}
       {saved.artists.length > 0 && (
-        <Shelf title="Followed artists">
+        <Shelf title={t('Followed artists')}>
           {saved.artists.map((artist) => (
             <ArtistCard key={artist.id} artist={artist} onOpen={(a) => setView({ type: 'artist', artistId: a.id })} />
           ))}
         </Shelf>
       )}
       {saved.albums.length === 0 && saved.artists.length === 0 && (
-        <p className="mt-8 text-[13px] text-asio-muted">Albums and artists you save will appear here.</p>
+        <p className="mt-8 text-[13px] text-asio-muted">{t('Albums and artists you save will appear here.')}</p>
       )}
     </>
   );

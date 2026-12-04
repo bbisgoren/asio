@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import crypto from 'node:crypto';
 import http from 'node:http';
 import os from 'node:os';
@@ -183,16 +184,16 @@ export function pickThisComputer(
 
 function browserRefusalMessage(refusal: string): string {
   if (refusal === LICENSE_DENIED) {
-    return 'Spotify did not grant an audio license to the browser component on this computer. Microsoft Edge or Google Chrome must be installed to play inside ASIO.';
+    return t('Spotify did not grant an audio license to the browser component on this computer. Microsoft Edge or Google Chrome must be installed to play inside ASIO.');
   }
   if (
     refusal.startsWith('BINARY_MISSING') ||
     refusal.includes('Edge or Google Chrome') ||
     refusal.includes('Edge veya Google Chrome')
   ) {
-    return 'Microsoft Edge or Google Chrome is required to play Spotify inside ASIO.';
+    return t('Microsoft Edge or Google Chrome is required to play Spotify inside ASIO.');
   }
-  return 'Spotify does not allow playing this song inside ASIO.';
+  return t('Spotify does not allow playing this song inside ASIO.');
 }
 
 function supersededPlayResult(): SpotifyPlayResult {
@@ -208,14 +209,14 @@ function embeddedFailureResult(
     return {
       ok: false,
       errorCode: 'ENGINE_AUTH_REQUIRED',
-      message: 'Could not refresh your Spotify session. Sign in again in Settings › Connections.',
+      message: t('Could not refresh your Spotify session. Sign in again in Settings › Connections.'),
       detail
     };
   }
   return {
     ok: false,
     errorCode: 'ENGINE_FAILED',
-    message: `Could not start the built-in Spotify player: ${failure.detail.slice(0, 160)}`,
+    message: t('Could not start the built-in Spotify player: {0}', failure.detail.slice(0, 160)),
     detail
   };
 }
@@ -427,7 +428,7 @@ export class SpotifyService {
       const loginWin = new BrowserWindow({
         width: 520,
         height: 720,
-        title: 'Sign in with Spotify — ASIO',
+        title: t('Sign in with Spotify — ASIO'),
         backgroundColor: '#121212',
         autoHideMenuBar: true,
         webPreferences: {
@@ -551,7 +552,7 @@ export class SpotifyService {
 
       loginWin.on('closed', () => {
         if (!settled) {
-          finish(new Error('Spotify login window was closed.'));
+          finish(new Error(t('Spotify login window was closed.')));
         }
       });
 
@@ -576,7 +577,7 @@ export class SpotifyService {
     }
     const clientId = this.store.getSecrets().spotifyClientId;
     if (!clientId) {
-      throw new Error('Please enter your Spotify Client ID first.');
+      throw new Error(t('Please enter your Spotify Client ID first.'));
     }
 
     const codeVerifier = base64Url(crypto.randomBytes(64));
@@ -604,7 +605,7 @@ export class SpotifyService {
     return new Promise((resolve, reject) => {
       const timeout = setTimeout(() => {
         server.close();
-        reject(new Error('Spotify login timed out.'));
+        reject(new Error(t('Spotify login timed out.')));
       }, 180_000);
 
       const server = http.createServer((req, res) => {
@@ -625,23 +626,16 @@ export class SpotifyService {
         const state = url.searchParams.get('state');
 
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-        res.end(`
-          <html><body style="background:#000;color:#fff;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0">
-            <div style="text-align:center">
-              <h2 style="color:#1DB954">ASIO — Spotify connected</h2>
-              <p style="color:#a1a1aa">You can close this window and return to ASIO.</p>
-            </div>
-          </body></html>
-        `);
+        res.end(t('\n          <html><body style="background:#000;color:#fff;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0">\n            <div style="text-align:center">\n              <h2 style="color:#1DB954">ASIO — Spotify connected</h2>\n              <p style="color:#a1a1aa">You can close this window and return to ASIO.</p>\n            </div>\n          </body></html>\n        '));
 
         clearTimeout(timeout);
         server.close();
         this.callbackServer = null;
 
         if (error) {
-          reject(new Error(`Spotify rejected login: ${error}`));
+          reject(new Error(t('Spotify rejected login: {0}', error)));
         } else if (!code || state !== expectedState) {
-          reject(new Error('Invalid OAuth response or state mismatch.'));
+          reject(new Error(t('Invalid OAuth response or state mismatch.')));
         } else {
           resolve(code);
         }
@@ -674,7 +668,7 @@ export class SpotifyService {
     });
 
     if (!resp.ok) {
-      throw new Error(`Token exchange failed (HTTP ${resp.status})`);
+      throw new Error(t('Token exchange failed (HTTP {0})', resp.status));
     }
     const data = (await resp.json()) as {
       access_token: string;
@@ -896,7 +890,7 @@ export class SpotifyService {
     isCancelled?: () => boolean
   ): Promise<T | null> {
     const token = await this.getValidAccessToken();
-    if (!token) throw new Error('Spotify account is not connected.');
+    if (!token) throw new Error(t('Spotify account is not connected.'));
     // Do not send commands that were superseded while waiting for a token or retry
     if (isCancelled?.()) throw new Error('SUPERSEDED');
 
@@ -932,7 +926,7 @@ export class SpotifyService {
         // ignore body parse errors
       }
       throw new Error(
-        `Spotify API error: HTTP ${resp.status}${reason ? ` (${reason})` : ''}`
+        t('Spotify API error: HTTP {0}{1}', resp.status, reason ? ` (${reason})` : '')
       );
     }
     const text = await resp.text();
@@ -986,7 +980,7 @@ export class SpotifyService {
     attempt = 0
   ): Promise<T> {
     const token = await this.getValidAccessToken();
-    if (!token) throw new Error('Spotify account is not connected.');
+    if (!token) throw new Error(t('Spotify account is not connected.'));
     let clientToken = await this.ensureClientToken();
     const version = this.store.getSecrets().spotifyClientVersion || DEFAULT_WEB_CLIENT_VERSION;
 
@@ -1027,11 +1021,11 @@ export class SpotifyService {
     }
 
     if (!resp.ok) {
-      throw new Error(`Spotify Pathfinder error: HTTP ${resp.status}`);
+      throw new Error(t('Spotify Pathfinder error: HTTP {0}', resp.status));
     }
     const json = (await resp.json()) as T & { errors?: Array<{ message?: string }> };
     if (Array.isArray(json.errors) && json.errors.length > 0 && !('data' in (json as object))) {
-      throw new Error(json.errors[0]?.message || 'Spotify Pathfinder error');
+      throw new Error(json.errors[0]?.message || t('Spotify Pathfinder error'));
     }
     return json;
   }
@@ -1043,7 +1037,7 @@ export class SpotifyService {
     isCancelled?: () => boolean
   ): Promise<T | null> {
     const token = await this.getValidAccessToken();
-    if (!token) throw new Error('Spotify account is not connected.');
+    if (!token) throw new Error(t('Spotify account is not connected.'));
     const clientToken = await this.ensureClientToken();
     if (isCancelled?.()) throw new Error('SUPERSEDED');
     const version = this.store.getSecrets().spotifyClientVersion || DEFAULT_WEB_CLIENT_VERSION;
@@ -1080,7 +1074,7 @@ export class SpotifyService {
 
     if (resp.status === 204) return null;
     if (!resp.ok) {
-      throw new Error(`Spotify spclient error: HTTP ${resp.status}`);
+      throw new Error(t('Spotify spclient error: HTTP {0}', resp.status));
     }
     const text = await resp.text();
     return text ? (JSON.parse(text) as T) : null;
@@ -1105,14 +1099,14 @@ export class SpotifyService {
     const userId = profile.username || profile.uri?.split(':').pop();
     this.store.updateSecrets({
       ...(userId ? { spotifyUserId: userId } : {}),
-      spotifyDisplayName: profile.name || userId || 'Spotify account',
+      spotifyDisplayName: profile.name || userId || t('Spotify account'),
       ...(profile.avatar?.sources?.[0]?.url ? { spotifyAvatarUrl: profile.avatar.sources[0].url } : {})
     });
   }
 
   private async apiGet<T>(endpoint: string): Promise<T> {
     const res = await this.apiRequest<T>(endpoint);
-    if (res === null) throw new Error('Spotify API returned an empty response.');
+    if (res === null) throw new Error(t('Spotify API returned an empty response.'));
     return res;
   }
 
@@ -1268,8 +1262,8 @@ export class SpotifyService {
     title: string,
     description?: string
   ): Promise<{ id: string; title: string }> {
-    const cleanTitle = title.trim() || 'ASIO playlist';
-    const cleanDesc = description ?? 'Created with ASIO';
+    const cleanTitle = title.trim() || t('ASIO playlist');
+    const cleanDesc = description ?? t('Created with ASIO');
 
     if (this.isWebAuth()) {
       const created = await this.spclientRequest<{ uri?: string }>('/playlist/v2/playlist', {
@@ -1298,7 +1292,7 @@ export class SpotifyService {
       const uri = created?.uri;
       const id = uri?.split(':').pop();
       if (!id) {
-        throw new Error('Could not create Spotify playlist.');
+        throw new Error(t('Could not create Spotify playlist.'));
       }
       const userId = this.store.getSecrets().spotifyUserId;
       if (userId) {
@@ -1346,7 +1340,7 @@ export class SpotifyService {
     }
 
     if (!created?.id) {
-      throw new Error('Could not create Spotify playlist.');
+      throw new Error(t('Could not create Spotify playlist.'));
     }
     return { id: created.id, title: created.name || title };
   }
@@ -1399,7 +1393,7 @@ export class SpotifyService {
   async deleteRemotePlaylist(remotePlaylistId: string): Promise<void> {
     if (this.isWebAuth()) {
       const userId = this.store.getSecrets().spotifyUserId;
-      if (!userId) throw new Error('Spotify user ID is missing.');
+      if (!userId) throw new Error(t('Spotify user ID is missing.'));
       // Web player approach: remove the playlist from rootlist. `removeFromLibrary`
       // returned success without actually removing the playlist (2026-12-03).
       await this.spclientRequest(`/playlist/v2/user/${encodeURIComponent(userId)}/rootlist/changes`, {
@@ -1441,7 +1435,7 @@ export class SpotifyService {
     const parsed = parseSpotifyUrl(rawUrl);
     if (!parsed) {
       throw new Error(
-        'Enter a valid Spotify playlist or album link (e.g., https://open.spotify.com/playlist/...)'
+        t('Enter a valid Spotify playlist or album link (e.g., https://open.spotify.com/playlist/...)')
       );
     }
 
@@ -1476,7 +1470,7 @@ export class SpotifyService {
           if (tracks.length > 0) {
             return {
               sourcePlatform: 'SPOTIFY',
-              title: pl.name ?? 'Spotify playlist',
+              title: pl.name ?? t('Spotify playlist'),
               description: pl.description,
               artworkUrl: pl.images?.[0]?.url,
               sourceUrl: rawUrl.trim(),
@@ -1498,7 +1492,7 @@ export class SpotifyService {
           if (tracks.length > 0) {
             return {
               sourcePlatform: 'SPOTIFY',
-              title: alb.name ?? 'Spotify album',
+              title: alb.name ?? t('Spotify album'),
               artworkUrl: alb.images?.[0]?.url,
               sourceUrl: rawUrl.trim(),
               tracks
@@ -1519,14 +1513,14 @@ export class SpotifyService {
       }
     });
     if (!resp.ok) {
-      throw new Error(`Could not reach Spotify page (HTTP ${resp.status}).`);
+      throw new Error(t('Could not reach Spotify page (HTTP {0}).', resp.status));
     }
     const html = await resp.text();
     const nextDataMatch = html.match(
       /<script id="__NEXT_DATA__" type="application\/json">([\s\S]*?)<\/script>/
     );
     if (!nextDataMatch?.[1]) {
-      throw new Error('Could not read public Spotify playlist data.');
+      throw new Error(t('Could not read public Spotify playlist data.'));
     }
 
     const nextData = JSON.parse(nextDataMatch[1]) as {
@@ -1555,30 +1549,30 @@ export class SpotifyService {
     const entity = nextData.props?.pageProps?.state?.data?.entity;
     const rawTracks = entity?.trackList ?? [];
     if (rawTracks.length === 0) {
-      throw new Error('No tracks found in this Spotify link.');
+      throw new Error(t('No tracks found in this Spotify link.'));
     }
 
     const artworkUrl = entity?.coverArt?.sources?.[0]?.url;
-    const tracks: Track[] = rawTracks.map((t, idx) => {
-      const spId = t.uri?.split(':').pop();
-      const artistNames = (t.subtitle ?? 'Unknown artist')
+    const tracks: Track[] = rawTracks.map((raw, idx) => {
+      const spId = raw.uri?.split(':').pop();
+      const artistNames = (raw.subtitle ?? t('Unknown artist'))
         .split(',')
         .map((a) => a.trim())
         .filter(Boolean);
       return {
         canonicalId: spId ? `sp:${spId}` : `sp:embed-${Date.now()}-${idx}`,
-        title: t.title ?? 'Unknown track',
+        title: raw.title ?? t('Unknown track'),
         artists: artistNames.map((name) => ({ id: `sp:${name}`, name })),
-        durationMs: t.duration ?? 0,
+        durationMs: raw.duration ?? 0,
         artworkUrl,
-        isExplicit: Boolean(t.isExplicit),
+        isExplicit: Boolean(raw.isExplicit),
         spotifyId: spId
       };
     });
 
     return {
       sourcePlatform: 'SPOTIFY',
-      title: entity?.name ?? 'Spotify playlist',
+      title: entity?.name ?? t('Spotify playlist'),
       description: entity?.subtitle,
       artworkUrl,
       sourceUrl: rawUrl.trim(),
@@ -1727,7 +1721,7 @@ export class SpotifyService {
     }
 
     const token = await this.getValidAccessToken();
-    if (!token) throw new Error('Spotify account is not connected.');
+    if (!token) throw new Error(t('Spotify account is not connected.'));
 
     this.dealerReadyPromise = new Promise<void>((resolve, reject) => {
       let settled = false;
@@ -1738,7 +1732,7 @@ export class SpotifyService {
         if (err) reject(err);
         else resolve();
       };
-      const timer = setTimeout(() => done(new Error('Spotify Connect timed out')), 10_000);
+      const timer = setTimeout(() => done(new Error(t('Spotify Connect timed out'))), 10_000);
 
       try {
         const ws = new SpotifySocket(`wss://${endpoints.dealer}/?access_token=${encodeURIComponent(token)}`);
@@ -1802,11 +1796,11 @@ export class SpotifyService {
           this.dealerWs = null;
           this.dealerConnectionId = null;
           this.dealerReadyPromise = null;
-          done(new Error('Spotify Connect connection closed'));
+          done(new Error(t('Spotify Connect connection closed')));
         });
 
         ws.addEventListener('error', () => {
-          done(new Error('Spotify Connect connection error'));
+          done(new Error(t('Spotify Connect connection error')));
         });
       } catch (err) {
         done(err instanceof Error ? err : new Error(String(err)));
@@ -1847,7 +1841,7 @@ export class SpotifyService {
         const type = rawType.charAt(0).toUpperCase() + rawType.slice(1);
         return {
           id: d.device_id!,
-          name: d.name ?? 'Spotify device',
+          name: d.name ?? t('Spotify device'),
           type,
           isActive: d.device_id === activeId,
           volumePercent: d.capabilities?.disable_volume
@@ -1892,7 +1886,7 @@ export class SpotifyService {
         )
         .map((d) => ({
           id: d.id,
-          name: d.name ?? 'Spotify device',
+          name: d.name ?? t('Spotify device'),
           type: d.type ?? 'Computer',
           isActive: Boolean(d.is_active),
           volumePercent: d.volume_percent ?? null
@@ -1904,7 +1898,7 @@ export class SpotifyService {
       if (!hasEmbedded) {
         devices.unshift({
           id: 'asio-librespot',
-          name: 'ASIO (Built-in)',
+          name: t('ASIO (Built-in)'),
           type: 'Computer',
           isActive: this.activePlaybackMode === 'embedded' && this.embedded.isRunning(),
           volumePercent: null
@@ -1927,7 +1921,7 @@ export class SpotifyService {
       return {
         ok: false,
         errorCode: 'NOT_CONNECTED',
-        message: 'Spotify account is not connected. Connect in Settings › Connections.'
+        message: t('Spotify account is not connected. Connect in Settings › Connections.')
       };
     }
 
@@ -1936,7 +1930,7 @@ export class SpotifyService {
       return {
         ok: false,
         errorCode: 'PREMIUM_REQUIRED',
-        message: 'A Spotify Premium account is required to listen through Spotify.'
+        message: t('A Spotify Premium account is required to listen through Spotify.')
       };
     }
 
@@ -1948,7 +1942,7 @@ export class SpotifyService {
       return {
         ok: false,
         errorCode: 'PLAYBACK_FAILED',
-        message: 'Spotify search failed. Check your connection and try again.',
+        message: t('Spotify search failed. Check your connection and try again.'),
         detail: err instanceof Error ? err.message : String(err)
       };
     }
@@ -1957,7 +1951,7 @@ export class SpotifyService {
       return {
         ok: false,
         errorCode: 'TRACK_NOT_FOUND',
-        message: 'This song was not found in the Spotify catalog.'
+        message: t('This song was not found in the Spotify catalog.')
       };
     }
 
@@ -2032,10 +2026,10 @@ export class SpotifyService {
         ok: false,
         errorCode: 'NO_ACTIVE_DEVICE',
         message: this.embeddedRefusal
-          ? 'Spotify app was not found on this computer. Open Spotify, sign in, and try again.'
+          ? t('Spotify app was not found on this computer. Open Spotify, sign in, and try again.')
           : this.embedded.isAvailable()
-            ? 'No active Spotify device found. Open Spotify and try again.'
-            : 'Microsoft Edge or Google Chrome is required to play Spotify inside ASIO.',
+            ? t('No active Spotify device found. Open Spotify and try again.')
+            : t('Microsoft Edge or Google Chrome is required to play Spotify inside ASIO.'),
         ...(this.embeddedRefusal ? { detail: this.embeddedRefusal } : {})
       };
     }
@@ -2087,7 +2081,7 @@ export class SpotifyService {
           await sendPlay();
           if (!(await this.waitUntilPlayingOn(chosen.id, seq))) {
             if (seq !== this.playSeq) return supersededPlayResult();
-            throw new Error('Spotify app did not start playing.');
+            throw new Error(t('Spotify app did not start playing.'));
           }
         }
         // Volume sent earlier can be lost when playback transfers from another device
@@ -2118,20 +2112,20 @@ export class SpotifyService {
         return {
           ok: false,
           errorCode: 'PREMIUM_REQUIRED',
-          message: 'A Spotify Premium account is required to listen through Spotify.'
+          message: t('A Spotify Premium account is required to listen through Spotify.')
         };
       }
       if (msg.includes('HTTP 404') || msg.includes('NO_ACTIVE_DEVICE')) {
         return {
           ok: false,
           errorCode: 'NO_ACTIVE_DEVICE',
-          message: 'No active Spotify device found. Open Spotify and try again.'
+          message: t('No active Spotify device found. Open Spotify and try again.')
         };
       }
       return {
         ok: false,
         errorCode: 'PLAYBACK_FAILED',
-        message: 'Could not start Spotify playback. Make sure the Spotify app is open.',
+        message: t('Could not start Spotify playback. Make sure the Spotify app is open.'),
         detail: msg
       };
     }
@@ -2191,7 +2185,7 @@ export class SpotifyService {
         return {
           ok: false,
           errorCode: 'ENGINE_AUTH_REQUIRED',
-          message: 'Spotify session not found. Sign in again in Settings › Connections.',
+          message: t('Spotify session not found. Sign in again in Settings › Connections.'),
           detail: 'AUTH_MISSING: sp_dc cookie missing'
         };
       }
@@ -2283,7 +2277,7 @@ export class SpotifyService {
             await sendPlay();
             if (!(await this.waitUntilPlayingOn(remoteDeviceId, seq))) {
               if (seq !== this.playSeq) return supersededPlayResult();
-              throw new Error(EMBEDDED_NOT_PLAYING);
+              throw new Error(t(EMBEDDED_NOT_PLAYING));
             }
           }
           if (isSuperseded()) return supersededPlayResult();
@@ -2340,14 +2334,14 @@ export class SpotifyService {
         return {
           ok: false,
           errorCode: 'PREMIUM_REQUIRED',
-          message: 'A Spotify Premium account is required to listen through Spotify.',
+          message: t('A Spotify Premium account is required to listen through Spotify.'),
           detail
         };
       }
       return {
         ok: false,
         errorCode: 'PLAYBACK_FAILED',
-        message: 'Built-in Spotify player could not start the song. Try again.',
+        message: t('Built-in Spotify player could not start the song. Try again.'),
         detail
       };
     }
@@ -2361,7 +2355,7 @@ export class SpotifyService {
     return {
       ok: true,
       deviceId: 'asio-librespot',
-      deviceName: 'ASIO (Built-in)',
+      deviceName: t('ASIO (Built-in)'),
       spotifyId
     };
   }
@@ -2608,7 +2602,7 @@ export class SpotifyService {
             durationMs: dur,
             trackId: ps.track?.uri?.split(':').pop(),
             deviceId: 'asio-librespot',
-            deviceName: 'ASIO (Built-in)'
+            deviceName: t('ASIO (Built-in)')
           };
         }
       } else {
@@ -2625,7 +2619,7 @@ export class SpotifyService {
             durationMs: data.item?.duration_ms ?? 0,
             trackId: data.item?.id,
             deviceId: 'asio-librespot',
-            deviceName: 'ASIO (Built-in)'
+            deviceName: t('ASIO (Built-in)')
           };
         }
       }
@@ -2691,12 +2685,12 @@ export class SpotifyService {
   // --- Catalog: artist, album, full search (web login only) ---
 
   private requireWebAuth(): void {
-    if (!this.getAuthState().isConnected) throw new Error('Spotify account is not connected.');
-    if (!this.isWebAuth()) throw new Error(WEB_LOGIN_REQUIRED);
+    if (!this.getAuthState().isConnected) throw new Error(t('Spotify account is not connected.'));
+    if (!this.isWebAuth()) throw new Error(t(WEB_LOGIN_REQUIRED));
   }
 
   async getArtistPage(artistId: string): Promise<ArtistPageData> {
-    if (!isSpotifyId(artistId)) throw new Error('Invalid Spotify artist ID.');
+    if (!isSpotifyId(artistId)) throw new Error(t('Invalid Spotify artist ID.'));
     this.requireWebAuth();
     const res = await this.pathfinderQuery('queryArtistOverview', PF_HASH.queryArtistOverview, {
       uri: `spotify:artist:${artistId}`,
@@ -2704,12 +2698,12 @@ export class SpotifyService {
       includePrerelease: true
     });
     const page = parseArtistOverview(res, artistId);
-    if (!page) throw new Error('Could not load artist information.');
+    if (!page) throw new Error(t('Could not load artist information.'));
     return page;
   }
 
   async getAlbumPage(albumId: string): Promise<AlbumPageData> {
-    if (!isSpotifyId(albumId)) throw new Error('Invalid Spotify album ID.');
+    if (!isSpotifyId(albumId)) throw new Error(t('Invalid Spotify album ID.'));
     this.requireWebAuth();
     const fetchPage = (offset: number) =>
       this.pathfinderQuery<{ data?: { albumUnion?: { tracksV2?: { totalCount?: number } } } }>(
@@ -2719,7 +2713,7 @@ export class SpotifyService {
       );
     const first = await fetchPage(0);
     const page = parseAlbum(first, albumId);
-    if (!page) throw new Error('Could not load album information.');
+    if (!page) throw new Error(t('Could not load album information.'));
     const total = Number(first.data?.albumUnion?.tracksV2?.totalCount ?? page.tracks.length);
     // Long albums (compilations) are paginated
     for (let offset = ALBUM_PAGE_SIZE; offset < total && offset < 1000; offset += ALBUM_PAGE_SIZE) {
@@ -2803,12 +2797,12 @@ export class SpotifyService {
   }
 
   async setArtistFollowed(artistId: string, follow: boolean): Promise<void> {
-    if (!isSpotifyId(artistId)) throw new Error('Invalid Spotify artist ID.');
+    if (!isSpotifyId(artistId)) throw new Error(t('Invalid Spotify artist ID.'));
     await this.setLibraryItem(`spotify:artist:${artistId}`, follow);
   }
 
   async setAlbumSaved(albumId: string, saved: boolean): Promise<void> {
-    if (!isSpotifyId(albumId)) throw new Error('Invalid Spotify album ID.');
+    if (!isSpotifyId(albumId)) throw new Error(t('Invalid Spotify album ID.'));
     await this.setLibraryItem(`spotify:album:${albumId}`, saved);
   }
 
@@ -2896,7 +2890,7 @@ export class SpotifyService {
       .filter((t): t is Track => Boolean(t));
 
     return {
-      title: pl?.name ?? 'Spotify playlist',
+      title: pl?.name ?? t('Spotify playlist'),
       description: pl?.description,
       artworkUrl: pl?.images?.items?.[0]?.sources?.[0]?.url,
       revisionId: pl?.revisionId,
@@ -2921,7 +2915,7 @@ export class SpotifyService {
         if (tracks.length > 0) {
           sections.push({
             id: 'sp-discover-top',
-            title: 'Spotify · Your top tracks',
+            title: t('Spotify · Your top tracks'),
             source: 'SPOTIFY',
             tracks
           });
@@ -2939,7 +2933,7 @@ export class SpotifyService {
         if (tracks.length > 0) {
           sections.push({
             id: 'sp-discover-recent',
-            title: 'Spotify · Recently played',
+            title: t('Spotify · Recently played'),
             source: 'SPOTIFY',
             tracks
           });
@@ -3007,8 +3001,8 @@ export class SpotifyService {
       if (tracks.length > 0) {
         sections.push({
           id: 'sp-discover-personal',
-          title: 'Spotify · Discover for you',
-          subtitle: `Based on ${seedArtists.join(', ')}`,
+          title: t('Spotify · Discover for you'),
+          subtitle: t('Based on {0}', seedArtists.join(', ')),
           source: 'SPOTIFY',
           tracks
         });
@@ -3087,7 +3081,7 @@ export class SpotifyService {
         const tracks = fetched?.tracks ?? existing?.tracks ?? [];
         playlists.push({
           id: `sp:${id}`,
-          title: data.name ?? fetched?.title ?? 'Spotify playlist',
+          title: data.name ?? fetched?.title ?? t('Spotify playlist'),
           description: data.description ?? fetched?.description,
           artworkUrl:
             data.images?.items?.[0]?.sources?.[0]?.url ?? fetched?.artworkUrl ?? existing?.artworkUrl,
@@ -3213,13 +3207,13 @@ function mapPathfinderTrack(rawUri: string | undefined, data: PathfinderTrackDat
   );
   const artists = (data.artists?.items ?? []).map((a) => ({
     id: `sp:${(a.uri || '').split(':').pop() || a.profile?.name || a.name || 'artist'}`,
-    name: a.profile?.name ?? a.name ?? 'Unknown artist'
+    name: a.profile?.name ?? a.name ?? t('Unknown artist')
   }));
 
   return {
     canonicalId: `sp:${id}`,
     title: data.name,
-    artists: artists.length > 0 ? artists : [{ id: 'sp:unknown', name: 'Unknown artist' }],
+    artists: artists.length > 0 ? artists : [{ id: 'sp:unknown', name: t('Unknown artist') }],
     albumTitle: data.albumOfTrack?.name,
     durationMs: data.duration?.totalMilliseconds ?? data.trackDuration?.totalMilliseconds ?? 0,
     artworkUrl: sources[0]?.url,

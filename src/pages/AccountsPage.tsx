@@ -1,3 +1,4 @@
+import { t } from '../../electron/i18n';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import {
   ArrowRight,
@@ -44,14 +45,14 @@ import type {
 const ShiftPage = lazy(() => import('./ShiftPage').then((m) => ({ default: m.ShiftPage })));
 
 const QUALITY_OPTIONS: Array<{ val: AudioQuality; label: string }> = [
-  { val: 'low', label: 'Low' },
+  { val: 'low', label: t('Low') },
   { val: 'medium', label: 'Normal' },
-  { val: 'high', label: 'High' },
-  { val: 'best', label: 'Best' }
+  { val: 'high', label: t('High') },
+  { val: 'best', label: t('Best') }
 ];
 
 const CODEC_OPTIONS: Array<{ val: PreferredAudioCodec; label: string }> = [
-  { val: 'auto', label: 'Auto' },
+  { val: 'auto', label: t('Auto') },
   { val: 'opus', label: 'Opus' },
   { val: 'aac', label: 'AAC' }
 ];
@@ -59,29 +60,29 @@ const CODEC_OPTIONS: Array<{ val: PreferredAudioCodec; label: string }> = [
 const SPEED_OPTIONS: PlaybackRate[] = [0.75, 1, 1.25, 1.5];
 
 const SYNC_OPTIONS = [
-  { val: 0, label: 'Off' },
-  { val: 2, label: '2 min' },
-  { val: 5, label: '5 min' },
-  { val: 15, label: '15 min' },
-  { val: 30, label: '30 min' }
+  { val: 0, label: t('Off') },
+  { val: 2, label: t('2 min') },
+  { val: 5, label: t('5 min') },
+  { val: 15, label: t('15 min') },
+  { val: 30, label: t('30 min') }
 ];
 
 const GOOGLE_SETUP_STEPS = [
-  { text: 'Create a project.', url: 'https://console.cloud.google.com/projectcreate' },
+  { text: t('Create a project.'), url: 'https://console.cloud.google.com/projectcreate' },
   {
-    text: 'Click Enable for “YouTube Data API v3”.',
+    text: t('Click Enable for “YouTube Data API v3”.'),
     url: 'https://console.cloud.google.com/apis/library/youtube.googleapis.com'
   },
   {
-    text: 'Complete the consent screen (Audience: External).',
+    text: t('Complete the consent screen (Audience: External).'),
     url: 'https://console.cloud.google.com/auth/overview'
   },
   {
-    text: 'Click “Publish app”; otherwise sign-in expires every 7 days.',
+    text: t('Click “Publish app”; otherwise sign-in expires every 7 days.'),
     url: 'https://console.cloud.google.com/auth/audience'
   },
   {
-    text: 'Create a client of type “Desktop app” and download the JSON file.',
+    text: t('Create a client of type “Desktop app” and download the JSON file.'),
     url: 'https://console.cloud.google.com/auth/clients/create'
   }
 ];
@@ -97,14 +98,14 @@ function parseGoogleClientFile(content: string): { clientId: string; clientSecre
   const { client_id: clientId, client_secret: clientSecret } = installed ?? {};
   if (typeof clientId !== 'string' || typeof clientSecret !== 'string') {
     throw new Error(
-      'This file is not a “Desktop app” client file. Select the client_secret….json file you downloaded.'
+      t('This file is not a “Desktop app” client file. Select the client_secret….json file you downloaded.')
     );
   }
   return { clientId, clientSecret };
 }
 
 function youTubeErrorMessage(err: Error): string {
-  return `YouTube connection could not be completed: ${err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')}`;
+  return t('YouTube connection could not be completed: {0}', err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ''));
 }
 
 /** Settings: Connections / Transfer playlists / Playback / Library / Advanced */
@@ -116,20 +117,21 @@ export function AccountsPage({ initialTab }: { initialTab?: AccountsTabId }) {
   }, [initialTab]);
 
   const tabs: Array<{ id: AccountsTabId; label: string; icon: typeof PlugsConnected }> = [
-    { id: 'accounts', label: 'Connections', icon: PlugsConnected },
-    { id: 'appearance', label: 'Appearance', icon: Palette },
-    { id: 'shift', label: 'Transfer playlists', icon: ArrowsLeftRight },
-    { id: 'playback', label: 'Playback', icon: Waveform },
-    { id: 'library', label: 'Library', icon: Books },
-    { id: 'app', label: 'App', icon: Desktop },
-    { id: 'advanced', label: 'Advanced', icon: SlidersHorizontal }
+    { id: 'accounts', label: t('Connections'), icon: PlugsConnected },
+    { id: 'appearance', label: t('Appearance'), icon: Palette },
+    { id: 'shift', label: t('Transfer playlists'), icon: ArrowsLeftRight },
+    { id: 'playback', label: t('Playback'), icon: Waveform },
+    { id: 'library', label: t('Library'), icon: Books },
+    { id: 'app', label: t('App'), icon: Desktop },
+    { id: 'advanced', label: t('Advanced'), icon: SlidersHorizontal }
   ];
 
   return (
     <div className="flex min-h-full w-full flex-col sm:grid sm:grid-cols-[220px_minmax(0,1fr)]">
-      <nav aria-label="Settings" className="flex flex-col border-white/[0.06] px-3 pt-5 sm:border-r sm:pb-6 sm:pt-8">
+      <nav aria-label={t('Settings')} className="border-white/[0.06] px-3 pt-5 sm:border-r sm:pb-6 sm:pt-8">
+        <div className="flex flex-col sm:sticky sm:top-8">
         <h1 className="px-2.5 pb-3 text-xl font-semibold tracking-[-0.02em] text-asio-text sm:pb-4">
-          Settings
+          {t('Settings')}
         </h1>
         <div className="flex flex-wrap gap-1 pb-2 sm:flex-col sm:flex-nowrap sm:gap-0.5 sm:pb-0">
           {tabs.map((t) => {
@@ -152,6 +154,7 @@ export function AccountsPage({ initialTab }: { initialTab?: AccountsTabId }) {
               </button>
             );
           })}
+        </div>
         </div>
       </nav>
 
@@ -230,7 +233,7 @@ function AccountsTab({ onOpenShift }: { onOpenShift: () => void }) {
         [which]:
           which === 'ytmusic' && err instanceof Error
             ? youTubeErrorMessage(err)
-            : 'Connection could not be completed. Sign in with your account in the login window and try again.'
+            : t('Connection could not be completed. Sign in with your account in the login window and try again.')
       }));
     } finally {
       setBusy(null);
@@ -253,7 +256,7 @@ function AccountsTab({ onOpenShift }: { onOpenShift: () => void }) {
       setConfirmDisconnect(null);
       setAccountErrors((prev) => ({
         ...prev,
-        [which]: 'Could not disconnect. Try again.'
+        [which]: t('Could not disconnect. Try again.')
       }));
     } finally {
       setBusy(null);
@@ -273,7 +276,7 @@ function AccountsTab({ onOpenShift }: { onOpenShift: () => void }) {
           disabled={busy !== null}
           onClick={() => void runConnect(which, onConnect)}
         >
-          {busy === which && busyAction === 'connect' ? 'Waiting for sign-in…' : 'Connect'}
+          {busy === which && busyAction === 'connect' ? t('Waiting for sign-in…') : t('Connect')}
         </PrimaryButton>
       );
     }
@@ -281,18 +284,18 @@ function AccountsTab({ onOpenShift }: { onOpenShift: () => void }) {
       const disconnecting = busy === which && busyAction === 'disconnect';
       return (
         <>
-          <span className="text-[12.5px] text-asio-muted">Are you sure?</span>
+          <span className="text-[12.5px] text-asio-muted">{t('Are you sure?')}</span>
           <SecondaryButton
             disabled={busy !== null}
             onClick={() => void runDisconnect(which, onDisconnect)}
           >
-            {disconnecting ? 'Disconnecting…' : 'Yes'}
+            {disconnecting ? t('Disconnecting…') : t('Yes')}
           </SecondaryButton>
           <SecondaryButton
             disabled={busy !== null}
             onClick={() => setConfirmDisconnect(null)}
           >
-            Cancel
+            {t('Cancel')}
           </SecondaryButton>
         </>
       );
@@ -305,7 +308,7 @@ function AccountsTab({ onOpenShift }: { onOpenShift: () => void }) {
           setConfirmDisconnect(which);
         }}
       >
-        Disconnect
+        {t('Disconnect')}
       </SecondaryButton>
     );
   };
@@ -338,7 +341,7 @@ function AccountsTab({ onOpenShift }: { onOpenShift: () => void }) {
       await importPlaylistUrl(trimmed);
       setPlaylistUrl('');
     } catch (err) {
-      setImportError(err instanceof Error ? err.message : 'Could not read playlist link.');
+      setImportError(err instanceof Error ? err.message : t('Could not read playlist link.'));
     } finally {
       setImporting(false);
     }
@@ -347,18 +350,18 @@ function AccountsTab({ onOpenShift }: { onOpenShift: () => void }) {
   return (
     <>
       <Header
-        title="Connections"
-        subtitle="Connect your account in one click, or add a playlist link without signing in."
+        title={t('Connections')}
+        subtitle={t('Connect your account in one click, or add a playlist link without signing in.')}
       />
 
-      <Label>Add a playlist without signing in</Label>
+      <Label>{t('Add a playlist without signing in')}</Label>
       <div className="rounded-xl bg-asio-elevated p-4">
         <div className="flex items-center gap-2.5">
           <SpotifyBadge size={28} />
           <YouTubeMusicBadge size={28} />
           <AppleMusicBadge size={28} />
           <div className="text-[13px] font-medium text-asio-text">
-            Paste a Spotify, YouTube Music, or Apple Music link
+            {t('Paste a Spotify, YouTube Music, or Apple Music link')}
           </div>
         </div>
         <div className="mt-3 flex flex-col gap-2 sm:flex-row">
@@ -371,12 +374,12 @@ function AccountsTab({ onOpenShift }: { onOpenShift: () => void }) {
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && playlistUrl.trim()) void handleImportUrl();
               }}
-              placeholder="https://open.spotify.com/playlist/... or https://music.youtube.com/playlist?list=..."
+              placeholder={t('https://open.spotify.com/playlist/... or https://music.youtube.com/playlist?list=...')}
               className="h-9 w-full rounded-lg bg-asio-surface pl-9 pr-3 text-[13px] text-white placeholder-asio-faint outline-none focus:ring-1 focus:ring-white/50"
             />
           </div>
           <PrimaryButton disabled={importing || !playlistUrl.trim()} onClick={() => void handleImportUrl()}>
-            <span>{importing ? 'Adding…' : 'Add to library'}</span>
+            <span>{importing ? t('Adding…') : t('Add to library')}</span>
             <ArrowRight size={13} weight="bold" />
           </PrimaryButton>
         </div>
@@ -388,19 +391,17 @@ function AccountsTab({ onOpenShift }: { onOpenShift: () => void }) {
         )}
       </div>
 
-      <Label>Connect your accounts (one-click sign-in)</Label>
+      <Label>{t('Connect your accounts (one-click sign-in)')}</Label>
       <Group>
         <Row
           icon={<SpotifyBadge size={38} />}
           title="Spotify"
           subtitle={
             spotifyAuth.isConnected
-              ? `Connected · ${spotifyAuth.displayName ?? spotifyAuth.userId ?? ''} · ${
-                  spotifyAuth.isPremium ? 'Premium' : 'Free (Spotify Premium required for playback)'
-                }`
+              ? t('Connected · {0} · {1}', spotifyAuth.displayName ?? spotifyAuth.userId ?? '', spotifyAuth.isPremium ? 'Premium' : t('Free (Spotify Premium required for playback)'))
               : spotifyAuth.needsReconnect
-                ? 'Session expired, sign in again'
-                : 'Your playlists and liked songs sync automatically'
+                ? t('Session expired, sign in again')
+                : t('Your playlists and liked songs sync automatically')
           }
           footer={renderAccountError('spotify')}
         >
@@ -412,8 +413,8 @@ function AccountsTab({ onOpenShift }: { onOpenShift: () => void }) {
           title="YouTube Music"
           subtitle={
             ytMusicAuth.isConnected
-              ? `Connected · ${ytMusicAuth.accountName ?? 'YouTube Music'} · Syncs your playlists, likes, and Discover picks`
-              : 'Sign in with your YouTube Music account in one click · Syncs your playlists, likes, and Discover picks'
+              ? t('Connected · {0} · Syncs your playlists, likes, and Discover picks', ytMusicAuth.accountName ?? 'YouTube Music')
+              : t('Sign in with your YouTube Music account in one click · Syncs your playlists, likes, and Discover picks')
           }
           footer={renderAccountError('ytmusic')}
         >
@@ -429,7 +430,7 @@ function AccountsTab({ onOpenShift }: { onOpenShift: () => void }) {
           icon={<AppleMusicBadge size={38} />}
           title="Apple Music"
           subtitle={
-            appleAuth.isConnected ? 'Connected' : 'Sign in with your Apple account to import your library'
+            appleAuth.isConnected ? t('Connected') : t('Sign in with your Apple account to import your library')
           }
           footer={renderAccountError('apple')}
         >
@@ -442,7 +443,7 @@ function AccountsTab({ onOpenShift }: { onOpenShift: () => void }) {
         </Row>
       </Group>
 
-      <Label>Cross-platform playlist transfer</Label>
+      <Label>{t('Cross-platform playlist transfer')}</Label>
       <Group>
         <Row
           icon={
@@ -450,12 +451,12 @@ function AccountsTab({ onOpenShift }: { onOpenShift: () => void }) {
               <ArrowsLeftRight size={18} weight="bold" />
             </div>
           }
-          title="Transfer playlists between platforms"
-          subtitle="Transfer Spotify, YouTube Music, and Apple Music playlists in one step."
+          title={t('Transfer playlists between platforms')}
+          subtitle={t('Transfer Spotify, YouTube Music, and Apple Music playlists in one step.')}
         >
           <SecondaryButton onClick={onOpenShift}>
             <ArrowsLeftRight size={14} />
-            <span>Open transfer</span>
+            <span>{t('Open transfer')}</span>
           </SecondaryButton>
         </Row>
       </Group>
@@ -492,12 +493,12 @@ function PlaybackTab() {
   const setSourceMode = async (mode: SimpleSourceMode) => {
     if (mode === 'spotify' && !settings.demoMode) {
       if (!spotifyAuth.isConnected) {
-        showToast('Connect your account in the Connections tab first to play via Spotify.');
+        showToast(t('Connect your account in the Connections tab first to play via Spotify.'));
         return;
       }
       const ok = await ensureSpotifyPremiumReady();
       if (!ok) {
-        showToast('A Spotify Premium account is required to play via Spotify.');
+        showToast(t('A Spotify Premium account is required to play via Spotify.'));
         return;
       }
     }
@@ -510,28 +511,28 @@ function PlaybackTab() {
 
   return (
     <>
-      <Header title="Playback" subtitle="Customize your listening experience and default audio source." />
+      <Header title={t('Playback')} subtitle={t('Customize your listening experience and default audio source.')} />
       <Group>
         <Row
-          title="Default audio source"
-          subtitle="Auto is recommended; no setup needed."
+          title={t('Default audio source')}
+          subtitle={t('Auto is recommended; no setup needed.')}
         >
           <Segmented<SimpleSourceMode>
-            ariaLabel="Default audio source"
+            ariaLabel={t('Default audio source')}
             options={[
-              { val: 'auto', label: 'Auto' },
+              { val: 'auto', label: t('Auto') },
               { val: 'spotify', label: 'Spotify (Premium)' },
               { val: 'ytmusic', label: 'YouTube Music' },
-              { val: 'local', label: 'My Computer' }
+              { val: 'local', label: t('My Computer') }
             ]}
             value={sourceMode}
             onChange={(m) => void setSourceMode(m)}
           />
         </Row>
         {spotifyAuth.isConnected && sourceMode === 'spotify' && spotifyDevices.length > 0 && (
-          <Row title="Spotify device" subtitle="ASIO (Built-in) is recommended; choosing another device routes audio there.">
+          <Row title={t('Spotify device')} subtitle={t('ASIO (Built-in) is recommended; choosing another device routes audio there.')}>
             <Segmented<string>
-              ariaLabel="Spotify device"
+              ariaLabel={t('Spotify device')}
               options={spotifyDevices.map((d) => ({ val: d.id, label: d.name }))}
               value={selectedDevice ?? spotifyDevices[0].id}
               onChange={(v) => setSelectedDevice(v)}
@@ -539,50 +540,50 @@ function PlaybackTab() {
           </Row>
         )}
         <Row
-          title="If Spotify cannot play inside ASIO"
-          subtitle="YouTube Music plays inside ASIO. The Spotify app uses more memory, but your listens count toward Spotify."
+          title={t('If Spotify cannot play inside ASIO')}
+          subtitle={t('YouTube Music plays inside ASIO. The Spotify app uses more memory, but your listens count toward Spotify.')}
         >
           <Segmented<SpotifyFallback>
-            ariaLabel="Spotify fallback source"
+            ariaLabel={t('Spotify fallback source')}
             options={[
-              { val: 'ask', label: 'Ask' },
+              { val: 'ask', label: t('Ask') },
               { val: 'ytmusic', label: 'YouTube Music' },
-              { val: 'app', label: 'Spotify app' }
+              { val: 'app', label: t('Spotify app') }
             ]}
             value={settings.spotifyFallback}
             onChange={(v) => void updateSettings({ spotifyFallback: v })}
           />
         </Row>
-        <Row title="Audio quality" subtitle="Higher quality uses more data.">
+        <Row title={t('Audio quality')} subtitle={t('Higher quality uses more data.')}>
           <Segmented
             options={QUALITY_OPTIONS}
             value={settings.audioQuality}
             onChange={(v) => void updateSettings({ audioQuality: v })}
           />
         </Row>
-        <Row title="Autoplay" subtitle="Keeps playing similar songs when the queue ends.">
+        <Row title={t('Autoplay')} subtitle={t('Keeps playing similar songs when the queue ends.')}>
           <Toggle
-            label="Autoplay"
+            label={t('Autoplay')}
             checked={settings.autoplay}
             onChange={() => void updateSettings({ autoplay: !settings.autoplay })}
           />
         </Row>
-        <Row title="Playback speed" subtitle="Does not apply when playing from Spotify.">
+        <Row title={t('Playback speed')} subtitle={t('Does not apply when playing from Spotify.')}>
           <Segmented
-            ariaLabel="Playback speed"
+            ariaLabel={t('Playback speed')}
             options={SPEED_OPTIONS.map((r) => ({ val: r, label: `${r}x` }))}
             value={settings.playbackRate}
             onChange={(v) => void updateSettings({ playbackRate: v })}
           />
         </Row>
-        <Row title="Sleep timer" subtitle="Pauses playback when the timer ends.">
+        <Row title={t('Sleep timer')} subtitle={t('Pauses playback when the timer ends.')}>
           <Segmented<number>
-            ariaLabel="Sleep timer duration"
+            ariaLabel={t('Sleep timer duration')}
             options={[
-              { val: 0, label: 'Off' },
-              { val: 15, label: '15 min' },
-              { val: 30, label: '30 min' },
-              { val: 60, label: '60 min' }
+              { val: 0, label: t('Off') },
+              { val: 15, label: t('15 min') },
+              { val: 30, label: t('30 min') },
+              { val: 60, label: t('60 min') }
             ]}
             value={sleepMinutes}
             onChange={(v) => {
@@ -591,9 +592,9 @@ function PlaybackTab() {
             }}
           />
         </Row>
-        <Row title="Automatically show lyrics" subtitle="Fetches lyrics when available for the current song.">
+        <Row title={t('Automatically show lyrics')} subtitle={t('Fetches lyrics when available for the current song.')}>
           <Toggle
-            label="Automatically show lyrics"
+            label={t('Automatically show lyrics')}
             checked={settings.autoFetchLyrics}
             onChange={() => void updateSettings({ autoFetchLyrics: !settings.autoFetchLyrics })}
           />
@@ -626,13 +627,13 @@ function LibraryTab() {
 
   return (
     <>
-      <Header title="Library" subtitle="Choose which music appears in your library." />
+      <Header title={t('Library')} subtitle={t('Choose which music appears in your library.')} />
 
-      <Label>Connected accounts</Label>
+      <Label>{t('Connected accounts')}</Label>
       <Group>
         <Row
-          title="Auto-sync library"
-          subtitle="Syncs automatically on launch, when returning to the window, and in the background."
+          title={t('Auto-sync library')}
+          subtitle={t('Syncs automatically on launch, when returning to the window, and in the background.')}
         >
           <Segmented
             options={SYNC_OPTIONS}
@@ -641,46 +642,46 @@ function LibraryTab() {
           />
         </Row>
         <Row
-          title="Auto-write and sync across accounts"
-          subtitle="Automatically writes songs you like and playlists you create in ASIO or a connected account to your other connected accounts."
+          title={t('Auto-write and sync across accounts')}
+          subtitle={t('Automatically writes songs you like and playlists you create in ASIO or a connected account to your other connected accounts.')}
         >
           <Toggle
-            label="Auto-write and sync across accounts"
+            label={t('Auto-write and sync across accounts')}
             checked={settings.crossPlatformSync}
             onChange={() => void updateSettings({ crossPlatformSync: !settings.crossPlatformSync })}
           />
         </Row>
         <Row
-          title="Sync now"
-          subtitle={`${library.playlists.length} ${library.playlists.length === 1 ? 'playlist' : 'playlists'} · ${library.favorites.length} ${library.favorites.length === 1 ? 'like' : 'likes'}`}
+          title={t('Sync now')}
+          subtitle={t('{0} {1} · {2} {3}', library.playlists.length, library.playlists.length === 1 ? 'playlist' : 'playlists', library.favorites.length, library.favorites.length === 1 ? 'like' : 'likes')}
         >
           <SecondaryButton
             disabled={!anyConnected || isSyncingAll}
             onClick={() => void syncAllPlatforms()}
           >
             <ArrowsClockwise size={14} className={isSyncingAll ? 'animate-spin' : ''} />
-            {isSyncingAll ? 'Syncing…' : 'Sync'}
+            {isSyncingAll ? t('Syncing…') : t('Sync')}
           </SecondaryButton>
         </Row>
         {failed > 0 && (
           <Row
-            title="Some changes could not be saved"
-            subtitle={`${failed} ${failed === 1 ? 'change' : 'changes'} could not be sent to other apps.`}
+            title={t('Some changes could not be saved')}
+            subtitle={t('{0} {1} could not be sent to other apps.', failed, failed === 1 ? 'change' : 'changes')}
           >
-            <SecondaryButton onClick={() => void retryFailedSync()}>Retry</SecondaryButton>
+            <SecondaryButton onClick={() => void retryFailedSync()}>{t('Retry')}</SecondaryButton>
           </Row>
         )}
       </Group>
 
-      <Label>My Computer</Label>
+      <Label>{t('My Computer')}</Label>
       <Group>
         <Row
           icon={<LocalMusicBadge size={34} />}
-          title="Show music from My Computer"
-          subtitle="Songs in selected folders are added to your library. Your files stay where they are."
+          title={t('Show music from My Computer')}
+          subtitle={t('Songs in selected folders are added to your library. Your files stay where they are.')}
         >
           <Toggle
-            label="Show music from My Computer"
+            label={t('Show music from My Computer')}
             checked={settings.localFilesEnabled}
             onChange={() => void updateSettings({ localFilesEnabled: !settings.localFilesEnabled })}
           />
@@ -688,21 +689,21 @@ function LibraryTab() {
         {settings.localFilesEnabled && (
           <>
             <Row
-              title="Music folders and files"
-              subtitle={`${library.localTracks.length} local ${library.localTracks.length === 1 ? 'song' : 'songs'} · ${library.localFolders.length} ${library.localFolders.length === 1 ? 'folder' : 'folders'}`}
+              title={t('Music folders and files')}
+              subtitle={t('{0} local {1} · {2} {3}', library.localTracks.length, library.localTracks.length === 1 ? t('song') : t('songs'), library.localFolders.length, library.localFolders.length === 1 ? 'folder' : 'folders')}
             >
               <SecondaryButton onClick={() => void pickLocalFolder()}>
                 <FolderOpen size={14} />
-                Add folder
+                {t('Add folder')}
               </SecondaryButton>
               <SecondaryButton onClick={() => void pickLocalFiles()}>
                 <FileAudio size={14} />
-                Choose files
+                {t('Choose files')}
               </SecondaryButton>
               {library.localFolders.length > 0 && (
                 <SecondaryButton onClick={() => void rescanLocalFolders()}>
                   <ArrowsClockwise size={14} />
-                  Rescan
+                  {t('Rescan')}
                 </SecondaryButton>
               )}
             </Row>
@@ -711,11 +712,11 @@ function LibraryTab() {
                 key={folder.path}
                 icon={<FolderOpen size={18} className="text-asio-muted" />}
                 title={folder.path}
-                subtitle={`${folder.trackCount} ${folder.trackCount === 1 ? 'song' : 'songs'}`}
+                subtitle={`${folder.trackCount} ${folder.trackCount === 1 ? t('song') : t('songs')}`}
               >
                 <SecondaryButton onClick={() => void removeLocalFolder(folder.path)}>
                   <Trash size={13} />
-                  Remove
+                  {t('Remove')}
                 </SecondaryButton>
               </Row>
             ))}
@@ -733,15 +734,15 @@ function ApplicationTab() {
   const updateSettings = useAppStore((s) => s.updateSettings);
   const openShortcuts = useAppStore((s) => s.toggleShortcutsModal);
   const rows: Array<{ key: 'closeToTray' | 'launchAtLogin' | 'globalMediaKeys' | 'lanControl'; title: string; subtitle: string }> = [
-    { key: 'closeToTray', title: 'Keep playing in tray when closed', subtitle: 'Closing the window keeps ASIO running in the system tray.' },
-    { key: 'launchAtLogin', title: 'Launch ASIO when Windows starts', subtitle: 'Available in the installed version.' },
-    { key: 'globalMediaKeys', title: 'Keyboard media keys', subtitle: 'Play, next, and previous keys work even when ASIO is in the background.' },
-    { key: 'lanControl', title: 'Local network device control', subtitle: 'Allows other ASIO devices on the same network to connect. Connection is unencrypted; turn off if unused.' }
+    { key: 'closeToTray', title: t('Keep playing in tray when closed'), subtitle: t('Closing the window keeps ASIO running in the system tray.') },
+    { key: 'launchAtLogin', title: t('Launch ASIO when Windows starts'), subtitle: t('Available in the installed version.') },
+    { key: 'globalMediaKeys', title: t('Keyboard media keys'), subtitle: t('Play, next, and previous keys work even when ASIO is in the background.') },
+    { key: 'lanControl', title: t('Local network device control'), subtitle: t('Allows other ASIO devices on the same network to connect. Connection is unencrypted; turn off if unused.') }
   ];
 
   return (
     <>
-      <Header title="App" subtitle="How ASIO behaves on Windows." />
+      <Header title={t('App')} subtitle={t('How ASIO behaves on Windows.')} />
       <Group>
         {rows.map((row) => (
           <Row key={row.key} title={row.title} subtitle={row.subtitle}>
@@ -752,19 +753,19 @@ function ApplicationTab() {
             />
           </Row>
         ))}
-        <Row title="Mini player" subtitle="Small always-on-top window. Also accessible from the top bar button.">
-          <SecondaryButton onClick={() => void getAsioBridge().window.toggleMini()}>Toggle</SecondaryButton>
+        <Row title={t('Mini player')} subtitle={t('Small always-on-top window. Also accessible from the top bar button.')}>
+          <SecondaryButton onClick={() => void getAsioBridge().window.toggleMini()}>{t('Toggle')}</SecondaryButton>
         </Row>
-        <Row title="Keyboard shortcuts" subtitle="Full list of shortcuts (? key).">
-          <SecondaryButton onClick={() => openShortcuts(true)}>Show</SecondaryButton>
+        <Row title={t('Keyboard shortcuts')} subtitle={t('Full list of shortcuts (? key).')}>
+          <SecondaryButton onClick={() => openShortcuts(true)}>{t('Show')}</SecondaryButton>
         </Row>
       </Group>
 
-      <Label>Devices</Label>
+      <Label>{t('Devices')}</Label>
       {settings.lanControl ? (
         <DeviceControlPopover inline />
       ) : (
-        <p className="text-[12.5px] text-asio-faint">Local network device control is off.</p>
+        <p className="text-[12.5px] text-asio-faint">{t('Local network device control is off.')}</p>
       )}
     </>
   );
@@ -776,22 +777,33 @@ function AppearanceTab() {
 
   return (
     <>
-      <Header title="Appearance" subtitle="Make ASIO yours. Changes apply immediately." />
+      <Header title={t('Appearance')} subtitle={t('Make ASIO yours. Changes apply immediately.')} />
       <Group>
-        <Row title="Theme" subtitle="System follows your Windows setting.">
-          <Segmented<ThemeMode>
-            ariaLabel="Theme"
+        <Row title={t('Language')} subtitle={t('Changing the language reloads the window.')}>
+          <Segmented<'en' | 'tr'>
+            ariaLabel={t('Language')}
             options={[
-              { val: 'dark', label: 'Dark' },
-              { val: 'light', label: 'Light' },
-              { val: 'system', label: 'System' }
+              { val: 'en', label: 'English' },
+              { val: 'tr', label: 'Türkçe' }
+            ]}
+            value={settings.language}
+            onChange={(v) => void updateSettings({ language: v })}
+          />
+        </Row>
+        <Row title={t('Theme')} subtitle={t('System follows your Windows setting.')}>
+          <Segmented<ThemeMode>
+            ariaLabel={t('Theme')}
+            options={[
+              { val: 'dark', label: t('Dark') },
+              { val: 'light', label: t('Light') },
+              { val: 'system', label: t('System') }
             ]}
             value={settings.theme}
             onChange={(v) => void updateSettings({ theme: v })}
           />
         </Row>
-        <Row title="Accent color" subtitle="Buttons and active items use this color.">
-          <div role="radiogroup" aria-label="Accent color" className="flex flex-wrap gap-2">
+        <Row title={t('Accent color')} subtitle={t('Buttons and active items use this color.')}>
+          <div role="radiogroup" aria-label={t('Accent color')} className="flex flex-wrap gap-2">
             {(Object.keys(ACCENTS) as AccentColor[]).map((key) => (
               <button
                 key={key}
@@ -809,16 +821,16 @@ function AppearanceTab() {
             ))}
           </div>
         </Row>
-        <Row title="Compact list" subtitle="Shorter song rows so more songs fit on screen.">
+        <Row title={t('Compact list')} subtitle={t('Shorter song rows so more songs fit on screen.')}>
           <Toggle
-            label="Compact list"
+            label={t('Compact list')}
             checked={settings.compactRows}
             onChange={() => void updateSettings({ compactRows: !settings.compactRows })}
           />
         </Row>
-        <Row title="Reduce motion" subtitle="Disables transitions for smoother performance on older hardware.">
+        <Row title={t('Reduce motion')} subtitle={t('Disables transitions for smoother performance on older hardware.')}>
           <Toggle
-            label="Reduce motion"
+            label={t('Reduce motion')}
             checked={settings.reduceMotion}
             onChange={() => void updateSettings({ reduceMotion: !settings.reduceMotion })}
           />
@@ -835,16 +847,16 @@ function AdvancedTab() {
 
   return (
     <>
-      <Header title="Advanced" subtitle="Connection, engine, diagnostics, and developer settings." />
+      <Header title={t('Advanced')} subtitle={t('Connection, engine, diagnostics, and developer settings.')} />
 
-      <Label>Connection settings</Label>
+      <Label>{t('Connection settings')}</Label>
       <div className="space-y-3">
         <ConnectionSettings />
       </div>
 
-      <Label>Audio and engine</Label>
+      <Label>{t('Audio and engine')}</Label>
       <Group>
-        <Row title="Preferred audio format" subtitle="Auto is best in most cases.">
+        <Row title={t('Preferred audio format')} subtitle={t('Auto is best in most cases.')}>
           <Segmented
             options={CODEC_OPTIONS}
             value={settings.preferredAudioCodec}
@@ -853,10 +865,10 @@ function AdvancedTab() {
         </Row>
       </Group>
 
-      <Label>Storage</Label>
+      <Label>{t('Storage')}</Label>
       <Group>
-        <Row title="Temporary files" subtitle="Cached audio chunks for faster playback startup.">
-          <SecondaryButton onClick={() => void clearAudioCache()}>Clear</SecondaryButton>
+        <Row title={t('Temporary files')} subtitle={t('Cached audio chunks for faster playback startup.')}>
+          <SecondaryButton onClick={() => void clearAudioCache()}>{t('Clear')}</SecondaryButton>
         </Row>
       </Group>
 
@@ -885,57 +897,57 @@ function DeveloperOptions() {
 
   return (
     <>
-      <Label>Developer options</Label>
+      <Label>{t('Developer options')}</Label>
       <Group>
         <Row
-          title="Developer mode"
-          subtitle="Enables the bottom-right DEV panel, silent lock, and demo tools (Ctrl+Shift+G)."
+          title={t('Developer mode')}
+          subtitle={t('Enables the bottom-right DEV panel, silent lock, and demo tools (Ctrl+Shift+G).')}
         >
           <Toggle
-            label="Developer mode"
+            label={t('Developer mode')}
             checked={settings.developerMode}
             onChange={() => void updateSettings({ developerMode: !settings.developerMode })}
           />
         </Row>
         {settings.developerMode && (
           <>
-            <Row title="Silent lock" subtitle="Completely mutes audio output while developer mode is on.">
+            <Row title={t('Silent lock')} subtitle={t('Completely mutes audio output while developer mode is on.')}>
               <Toggle
-                label="Silent lock"
+                label={t('Silent lock')}
                 checked={settings.devSilentLock}
                 onChange={() => void updateSettings({ devSilentLock: !settings.devSilentLock })}
               />
             </Row>
             <Row
-              title="Show technical info"
-              subtitle="Shows file format and platform icons in lists."
+              title={t('Show technical info')}
+              subtitle={t('Shows file format and platform icons in lists.')}
             >
               <Toggle
-                label="Show technical info"
+                label={t('Show technical info')}
                 checked={settings.showQualityBadge}
                 onChange={() => void updateSettings({ showQualityBadge: !settings.showQualityBadge })}
               />
             </Row>
             <Row
-              title="Detailed technical view"
-              subtitle="Shows extra details in song info and source menu; requires the review step when transferring playlists."
+              title={t('Detailed technical view')}
+              subtitle={t('Shows extra details in song info and source menu; requires the review step when transferring playlists.')}
             >
               <Toggle
-                label="Detailed technical view"
+                label={t('Detailed technical view')}
                 checked={settings.advancedMode}
                 onChange={() => void updateSettings({ advancedMode: !settings.advancedMode })}
               />
             </Row>
             <Row
-              title="Demo mode"
+              title={t('Demo mode')}
               subtitle={
                 !isElectron
-                  ? 'Demo mode is always on in preview.'
-                  : 'Sample library, no real audio plays (Ctrl+Shift+D).'
+                  ? t('Demo mode is always on in preview.')
+                  : t('Sample library, no real audio plays (Ctrl+Shift+D).')
               }
             >
               <Toggle
-                label="Demo mode"
+                label={t('Demo mode')}
                 checked={settings.demoMode}
                 disabled={!isElectron}
                 tone="amber"
@@ -948,45 +960,45 @@ function DeveloperOptions() {
 
       {settings.developerMode && (
         <>
-          <Label>Demo simulation</Label>
+          <Label>{t('Demo simulation')}</Label>
           <Group>
             <Row
-              title="Simulated network latency"
+              title={t('Simulated network latency')}
               subtitle={
                 simulationOff
-                  ? 'Can be changed when developer mode and demo mode are on.'
-                  : 'Delays responses from the demo bridge.'
+                  ? t('Can be changed when developer mode and demo mode are on.')
+                  : t('Delays responses from the demo bridge.')
               }
             >
               <Segmented<DemoLatency>
-                ariaLabel="Demo latency"
+                ariaLabel={t('Demo latency')}
                 options={LATENCY_OPTIONS}
                 value={settings.demoLatencyMs}
                 disabled={simulationOff}
                 onChange={(v) => void updateSettings({ demoLatencyMs: v })}
               />
             </Row>
-            <Row title="Simulate playback failure">
+            <Row title={t('Simulate playback failure')}>
               <Toggle
-                label="Simulate playback failure"
+                label={t('Simulate playback failure')}
                 checked={settings.demoFailPlayback}
                 disabled={simulationOff}
                 tone="amber"
                 onChange={() => void updateSettings({ demoFailPlayback: !settings.demoFailPlayback })}
               />
             </Row>
-            <Row title="Simulate sync failure">
+            <Row title={t('Simulate sync failure')}>
               <Toggle
-                label="Simulate sync failure"
+                label={t('Simulate sync failure')}
                 checked={settings.demoFailSync}
                 disabled={simulationOff}
                 tone="amber"
                 onChange={() => void updateSettings({ demoFailSync: !settings.demoFailSync })}
               />
             </Row>
-            <Row title="Demo data" subtitle="Resets the sample library to its initial state.">
+            <Row title={t('Demo data')} subtitle={t('Resets the sample library to its initial state.')}>
               <SecondaryButton disabled={simulationOff} onClick={() => void resetDemoData()}>
-                Reset demo data
+                {t('Reset demo data')}
               </SecondaryButton>
             </Row>
           </Group>
@@ -1020,40 +1032,40 @@ function DeveloperTools() {
           devLog
         })
       );
-      showToast('Developer diagnostics copied to clipboard');
+      showToast(t('Developer diagnostics copied to clipboard'));
     } catch {
-      showToast('Could not copy to clipboard.');
+      showToast(t('Could not copy to clipboard.'));
     }
   };
 
   return (
     <>
-      <Label>Tools and recent events</Label>
+      <Label>{t('Tools and recent events')}</Label>
       <Group>
         <Row
           title="Electron DevTools"
           subtitle={
             !isElectron
-              ? 'Only available in the desktop app.'
-              : 'Available when developer mode is on.'
+              ? t('Only available in the desktop app.')
+              : t('Available when developer mode is on.')
           }
         >
           <SecondaryButton
             disabled={!isElectron || !settings.developerMode}
             onClick={() => void getAsioBridge().window.toggleDevTools()}
           >
-            Open DevTools
+            {t('Open DevTools')}
           </SecondaryButton>
         </Row>
-        <Row title="Diagnostics" subtitle="Copies settings, player state, and recent events.">
+        <Row title={t('Diagnostics')} subtitle={t('Copies settings, player state, and recent events.')}>
           <SecondaryButton onClick={() => void copyDiagnostics()}>
             <Copy size={13} />
-            Copy diagnostics
+            {t('Copy diagnostics')}
           </SecondaryButton>
         </Row>
-        <Row title="Recent events" subtitle={`${devLog.length} ${devLog.length === 1 ? 'entry' : 'entries'}`}>
+        <Row title={t('Recent events')} subtitle={`${devLog.length} ${devLog.length === 1 ? t('entry') : t('entries')}`}>
           <SecondaryButton disabled={devLog.length === 0} onClick={clearDevLog}>
-            Clear
+            {t('Clear')}
           </SecondaryButton>
         </Row>
         {devLog.length > 0 && (
@@ -1086,22 +1098,22 @@ function SyncQueue() {
 
   return (
     <>
-      <Label>Sync queue</Label>
+      <Label>{t('Sync queue')}</Label>
       <div className="space-y-3">
         <Group>
           <Row
-            title={`${syncStatus.pendingCount} pending · ${syncStatus.failedCount} failed`}
+            title={t('{0} pending · {1} failed', syncStatus.pendingCount, syncStatus.failedCount)}
             subtitle={
               syncStatus.lastSyncedAt
-                ? `Last synced: ${new Date(syncStatus.lastSyncedAt).toLocaleString('en-US')}`
-                : 'Not synced yet.'
+                ? t('Last synced: {0}', new Date(syncStatus.lastSyncedAt).toLocaleString(t('en-US')))
+                : t('Not synced yet.')
             }
           >
             <SecondaryButton
               disabled={syncStatus.failedCount === 0}
               onClick={() => void retryFailedSync()}
             >
-              Retry failed
+              {t('Retry failed')}
             </SecondaryButton>
           </Row>
         </Group>
@@ -1112,10 +1124,10 @@ function SyncQueue() {
 }
 
 const ENGINE_LABELS = {
-  html5: 'Built-in audio (HTML5)',
+  html5: t('Built-in audio (HTML5)'),
   spotify: 'Spotify',
-  ytmusic: 'YouTube Music web player',
-  remote: 'Remote device'
+  ytmusic: t('YouTube Music web player'),
+  remote: t('Remote device')
 } as const;
 
 /** Read-only runtime summary. Pairing code and local network address are not shown here. */
@@ -1145,21 +1157,21 @@ function RuntimeInfo() {
 
   const paired = remoteDevices.filter((d) => d.isPaired);
   const rows: Array<[string, string]> = [
-    ['Runtime', isElectron ? 'Electron (desktop)' : 'Browser preview'],
-    ['Bridge', demoMode ? 'Demo bridge' : 'Live desktop bridge'],
-    ['Active playback engine', ENGINE_LABELS[activeEngine]],
-    ['Audio stream', streamLabel ?? 'Nothing playing'],
+    [t('Runtime'), isElectron ? t('Electron (desktop)') : t('Browser preview')],
+    [t('Bridge'), demoMode ? t('Demo bridge') : t('Live desktop bridge')],
+    [t('Active playback engine'), ENGINE_LABELS[activeEngine]],
+    [t('Audio stream'), streamLabel ?? t('Nothing playing')],
     [
-      'Device control server',
+      t('Device control server'),
       serverPort === null
-        ? 'Unavailable'
-        : `${demoMode ? 'Demo · ' : ''}Port ${serverPort} · ${paired.length} paired, ${paired.filter((d) => d.isOnline).length} online`
+        ? t('Unavailable')
+        : t('{0}Port {1} · {2} paired, {3} online', demoMode ? 'Demo · ' : '', serverPort, paired.length, paired.filter((d) => d.isOnline).length)
     ]
   ];
 
   return (
     <>
-      <Label>Runtime</Label>
+      <Label>{t('Runtime')}</Label>
       <Group>
         {rows.map(([title, value]) => (
           <Row key={title} title={title}>
@@ -1195,7 +1207,7 @@ function ConnectionSettings() {
   const saveClientId = async () => {
     await getAsioBridge().auth.setSpotifyClientId(clientId.trim());
     await refreshAuth();
-    showToast('Spotify Client ID saved.');
+    showToast(t('Spotify Client ID saved.'));
   };
 
   const connectManualApple = async () => {
@@ -1209,7 +1221,7 @@ function ConnectionSettings() {
         `Manual Apple connection error: ${err instanceof Error ? err.message : String(err)}`,
         'error'
       );
-      showToast('Could not connect Apple Music. Check your credentials.');
+      showToast(t('Could not connect Apple Music. Check your credentials.'));
     } finally {
       setAppleBusy(false);
     }
@@ -1220,46 +1232,46 @@ function ConnectionSettings() {
 
   return (
     <Disclosure
-      title="Custom API connections"
-      subtitle="Optional: Spotify Client ID, Google OAuth client, or manual Apple token entry"
+      title={t('Custom API connections')}
+      subtitle={t('Optional: Spotify Client ID, Google OAuth client, or manual Apple token entry')}
     >
       <GoogleClientSetup />
       <div className="space-y-3 px-[18px] py-4">
         <div className="text-[12.5px] font-semibold text-asio-text">Spotify (OAuth PKCE)</div>
         <label className="block text-[12px] text-asio-faint" htmlFor="sp-client">
-          Client ID (leave blank to use one-click web sign-in)
+          {t('Client ID (leave blank to use one-click web sign-in)')}
         </label>
         <div className="flex gap-2">
           <input
             id="sp-client"
             value={clientId}
             onChange={(e) => setClientId(e.target.value)}
-            placeholder="Optional Client ID"
+            placeholder={t('Optional Client ID')}
             className={inputCls}
           />
           <SecondaryButton
             disabled={clientId.trim() === spotifyAuth.clientId}
             onClick={() => void saveClientId()}
           >
-            Save
+            {t('Save')}
           </SecondaryButton>
         </div>
         <div className="flex items-center justify-between gap-2 rounded-lg bg-asio-surface px-3 py-2">
-          <span className="truncate text-[12px] text-asio-muted">Redirect URI: {redirectUri}</span>
+          <span className="truncate text-[12px] text-asio-muted">{t('Redirect URI:')}{' '}{redirectUri}</span>
           <button
             type="button"
             onClick={() => {
               void navigator.clipboard.writeText(redirectUri);
-              showToast('URI copied');
+              showToast(t('URI copied'));
             }}
             className="flex shrink-0 items-center gap-1 rounded-md bg-white/[0.08] px-2 py-1 text-[11.5px] text-white hover:bg-white/[0.14]"
           >
             <Copy size={12} />
-            Copy
+            {t('Copy')}
           </button>
         </div>
 
-        <div className="pt-2 text-[12.5px] font-semibold text-asio-text">Apple Music (manual entry)</div>
+        <div className="pt-2 text-[12.5px] font-semibold text-asio-text">{t('Apple Music (manual entry)')}</div>
         <input
           type="password"
           value={devToken}
@@ -1281,7 +1293,7 @@ function ConnectionSettings() {
             value={storefront}
             onChange={(e) => setStorefront(e.target.value)}
             placeholder="us"
-            aria-label="Region"
+            aria-label={t('Region')}
             className={inputCls}
           />
         </div>
@@ -1289,7 +1301,7 @@ function ConnectionSettings() {
           disabled={appleBusy || !devToken.trim() || !userToken.trim()}
           onClick={() => void connectManualApple()}
         >
-          {appleBusy ? 'Connecting…' : 'Connect manually'}
+          {appleBusy ? t('Connecting…') : t('Connect manually')}
         </SecondaryButton>
       </div>
     </Disclosure>
@@ -1316,7 +1328,7 @@ function GoogleClientSetup() {
       setError(
         err instanceof Error
           ? youTubeErrorMessage(err)
-          : 'Connection could not be completed. Sign in with your account in the login window and try again.'
+          : t('Connection could not be completed. Sign in with your account in the login window and try again.')
       );
     } finally {
       setBusy(false);
@@ -1325,17 +1337,15 @@ function GoogleClientSetup() {
 
   return (
     <div className="space-y-3 px-[18px] py-4 text-[12.5px] text-asio-muted">
-      <div className="font-semibold text-asio-text">YouTube Music (Google OAuth client)</div>
+      <div className="font-semibold text-asio-text">{t('YouTube Music (Google OAuth client)')}</div>
       {isConnected ? (
         <p>
-          YouTube Music is connected. To use a different client, disconnect it first from the
-          Connections tab.
+          {t('YouTube Music is connected. To use a different client, disconnect it first from the Connections tab.')}
         </p>
       ) : (
         <>
           <p>
-            If you only want to add a playlist, no setup is needed: paste the playlist link in the
-            Connections tab. To use an official Google client, a one-time setup is required:
+            {t('If you only want to add a playlist, no setup is needed: paste the playlist link in the Connections tab. To use an official Google client, a one-time setup is required:')}
           </p>
           <ol className="list-decimal space-y-1.5 pl-5">
             {GOOGLE_SETUP_STEPS.map((step) => (
@@ -1347,7 +1357,7 @@ function GoogleClientSetup() {
                   rel="noreferrer"
                   className="font-medium text-asio-text underline underline-offset-2"
                 >
-                  Open page
+                  {t('Open page')}
                 </a>
               </li>
             ))}
@@ -1357,7 +1367,7 @@ function GoogleClientSetup() {
               busy ? 'pointer-events-none opacity-40' : ''
             }`}
           >
-            {busy ? 'Waiting for sign-in…' : 'Select downloaded JSON file and sign in'}
+            {busy ? t('Waiting for sign-in…') : t('Select downloaded JSON file and sign in')}
             <input
               type="file"
               accept=".json,application/json"
@@ -1386,21 +1396,21 @@ function SyncHistory() {
   const jobs = useAppStore((s) => s.library.syncStatus.recentJobs);
   const label = (type: string) =>
     type === 'LIKE'
-      ? 'Liked'
+      ? t('Liked')
       : type === 'UNLIKE'
-        ? 'Unliked'
+        ? t('Unliked')
         : type === 'ADD_TO_PLAYLIST'
-          ? 'Added to playlist'
-          : 'Removed from playlist';
+          ? t('Added to playlist')
+          : t('Removed from playlist');
 
   return (
     <Disclosure
-      title="Change history"
-      subtitle="Recent changes sent to Spotify and Apple Music"
+      title={t('Change history')}
+      subtitle={t('Recent changes sent to Spotify and Apple Music')}
     >
       <div className="space-y-1 px-[18px] py-3">
         {jobs.length === 0 ? (
-          <div className="py-2 text-[12.5px] text-asio-faint">No entries yet.</div>
+          <div className="py-2 text-[12.5px] text-asio-faint">{t('No entries yet.')}</div>
         ) : (
           jobs.slice(0, 8).map((job) => (
             <div key={job.id} className="flex items-center gap-2.5 py-1.5 text-[12.5px]">

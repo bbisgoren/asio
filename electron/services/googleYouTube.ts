@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import crypto from 'node:crypto';
 import http from 'node:http';
 import { shell } from 'electron';
@@ -56,7 +57,7 @@ export function parseIsoDurationMs(value = ''): number {
 
 export function mapVideo(video: VideoResource): Track {
   const sn = video.snippet ?? {};
-  const channel = sn.channelTitle ?? 'Unknown artist';
+  const channel = sn.channelTitle ?? t('Unknown artist');
   const artist = channel.replace(/\s+-\s+Topic$/, '');
   const thumbs = sn.thumbnails ?? {};
   return {
@@ -94,15 +95,15 @@ export class GoogleYouTubeAccount {
   }
 
   async connect(clientIdInput?: string, clientSecretInput?: string): Promise<void> {
-    if (!this.store) throw new Error('Data store is unavailable.');
+    if (!this.store) throw new Error(t('Data store is unavailable.'));
     const saved = this.store.getSecrets();
     const clientId = clientIdInput?.trim() || saved.googleClientId;
     const clientSecret = clientSecretInput?.trim() || saved.googleClientSecret;
     if (!clientId || !clientSecret) {
-      throw new Error('Google OAuth client ID and client secret are required.');
+      throw new Error(t('Google OAuth client ID and client secret are required.'));
     }
     if (!clientId.endsWith('.apps.googleusercontent.com')) {
-      throw new Error('The client ID must end with ".apps.googleusercontent.com".');
+      throw new Error(t('The client ID must end with ".apps.googleusercontent.com".'));
     }
 
     const verifier = base64Url(crypto.randomBytes(64));
@@ -132,10 +133,10 @@ export class GoogleYouTubeAccount {
       redirect_uri: redirectUri
     });
     if (!token.access_token || !token.refresh_token) {
-      throw new Error('Google did not return a refresh token.');
+      throw new Error(t('Google did not return a refresh token.'));
     }
     if (token.scope && !token.scope.split(' ').includes(YOUTUBE_READONLY_SCOPE)) {
-      throw new Error('YouTube read access was not granted. Reconnect and check the permission box.');
+      throw new Error(t('YouTube read access was not granted. Reconnect and check the permission box.'));
     }
 
     this.store.updateSecrets({
@@ -185,9 +186,7 @@ export class GoogleYouTubeAccount {
         const code = url.searchParams.get('code');
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', Connection: 'close' });
         res.end(
-          `<!doctype html><meta charset="utf-8"><body style="background:#000;color:#fff;font-family:sans-serif;text-align:center;padding-top:30vh"><h2>ASIO</h2><p>${
-            code ? 'Access granted.' : 'Access denied.'
-          } You can close this tab and return to ASIO.</p>`
+          t('<!doctype html><meta charset="utf-8"><body style="background:#000;color:#fff;font-family:sans-serif;text-align:center;padding-top:30vh"><h2>ASIO</h2><p>{0} You can close this tab and return to ASIO.</p>', code ? t('Access granted.') : t('Access denied.'))
         );
         finish();
         if (code) resolve({ code, redirectUri });
@@ -195,7 +194,7 @@ export class GoogleYouTubeAccount {
       });
       const timer = setTimeout(() => {
         finish();
-        reject(new Error('Google sign-in timed out.'));
+        reject(new Error(t('Google sign-in timed out.')));
       }, LOGIN_TIMEOUT_MS);
       const finish = () => {
         clearTimeout(timer);
@@ -227,9 +226,7 @@ export class GoogleYouTubeAccount {
     const data = (await resp.json().catch(() => ({}))) as TokenResponse;
     if (!resp.ok) {
       throw new Error(
-        `Google token error: ${data.error ?? `HTTP ${resp.status}`} ${
-          data.error_description ? ` (${data.error_description})` : ''
-        }`
+        t('Google token error: {0} {1}', data.error ?? `HTTP ${resp.status}`, data.error_description ? ` (${data.error_description})` : '')
       );
     }
     return data;
@@ -238,7 +235,7 @@ export class GoogleYouTubeAccount {
   private async getAccessToken(forceRefresh = false): Promise<string> {
     const s = this.store?.getSecrets();
     if (!s?.googleRefreshToken || !s.googleClientId || !s.googleClientSecret) {
-      throw new Error('YouTube account is not connected.');
+      throw new Error(t('YouTube account is not connected.'));
     }
     if (!forceRefresh && s.googleAccessToken && Date.now() < (s.googleExpiresAt ?? 0) - 60_000) {
       return s.googleAccessToken;
@@ -250,7 +247,7 @@ export class GoogleYouTubeAccount {
         refresh_token: s.googleRefreshToken,
         grant_type: 'refresh_token'
       });
-      if (!token.access_token) throw new Error('Google did not return an access token.');
+      if (!token.access_token) throw new Error(t('Google did not return an access token.'));
       this.store!.updateSecrets({
         googleAccessToken: token.access_token,
         googleExpiresAt: Date.now() + (token.expires_in ?? 3600) * 1000
@@ -349,7 +346,7 @@ export class GoogleYouTubeAccount {
         tracks.push(...(page.items ?? []).map(mapVideo));
       }
       if (tracks.length === 0) continue;
-      const title = list.snippet?.title ?? 'YouTube Playlist';
+      const title = list.snippet?.title ?? t('YouTube Playlist');
       result.push({
         id: `ytm:${list.id}`,
         title,

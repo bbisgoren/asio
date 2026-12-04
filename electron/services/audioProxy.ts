@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import fs from 'node:fs';
 import http from 'node:http';
 import { effectiveTrackPin, resolveRequestedSource } from '../playbackRules';
@@ -458,7 +459,7 @@ export class LocalAudioProxy {
   ): Promise<ResolvedTarget> {
     const track = this.store.getTrack(canonicalId);
     if (!track) {
-      throw new Error(`Track not found in the local cache: ${canonicalId}`);
+      throw new Error(t('Track not found in the local cache: {0}', canonicalId));
     }
 
     const settings = this.store.getSettings();
@@ -534,7 +535,7 @@ export class LocalAudioProxy {
         this.streamInfoCache.set(canonicalId, {
           canonicalId,
           activeSource: 'remote',
-          formatLabel: track.localFormat ?? 'LAN stream',
+          formatLabel: track.localFormat ?? t('LAN stream'),
           bitrateKbps: track.localBitrateKbps,
           mimeType: 'audio/mpeg',
           availableLocalTrack: enrichedLocal
@@ -552,7 +553,7 @@ export class LocalAudioProxy {
         };
       }
       if (explicit === 'local' && !settings.autoSourceSelect) {
-        throw new Error('No local file was found for this song.');
+        throw new Error(t('No local file was found for this song.'));
       }
       return useYtTarget();
     }

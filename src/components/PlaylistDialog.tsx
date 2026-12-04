@@ -1,3 +1,4 @@
+import { t } from '../../electron/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { PushPin, X } from '@phosphor-icons/react';
 import { useAppStore } from '../store/useAppStore';
@@ -53,20 +54,20 @@ export function PlaylistDialog() {
   if (!dialog) return null;
 
   const targets: Array<{ id: PlaylistTarget; label: string; hint: string; disabled?: boolean }> = [
-    { id: 'ASIO', label: 'ASIO playlist', hint: 'Holds songs from Spotify, YouTube Music, and your computer together.' },
+    { id: 'ASIO', label: t('ASIO playlist'), hint: t('Holds songs from Spotify, YouTube Music, and your computer together.') },
     {
       id: 'SPOTIFY',
       label: 'Spotify',
-      hint: spotifyConnected ? 'Also created in your Spotify account.' : 'Connect your Spotify account first.',
+      hint: spotifyConnected ? t('Also created in your Spotify account.') : t('Connect your Spotify account first.'),
       disabled: !spotifyConnected
     },
     {
       id: 'APPLE_MUSIC',
       label: 'Apple Music',
-      hint: appleConnected ? 'Also created in your Apple Music account.' : 'Connect your Apple Music account first.',
+      hint: appleConnected ? t('Also created in your Apple Music account.') : t('Connect your Apple Music account first.'),
       disabled: !appleConnected
     },
-    { id: 'YOUTUBE_MUSIC', label: 'YouTube Music', hint: 'Writing to YouTube Music is not supported yet.', disabled: true }
+    { id: 'YOUTUBE_MUSIC', label: 'YouTube Music', hint: t('Writing to YouTube Music is not supported yet.'), disabled: true }
   ];
 
   const submit = async () => {
@@ -86,7 +87,7 @@ export function PlaylistDialog() {
       }
       close();
     } catch {
-      setError('Could not save. Try again.');
+      setError(t('Could not save. Try again.'));
       setBusy(false);
     }
   };
@@ -100,13 +101,13 @@ export function PlaylistDialog() {
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={isEdit ? 'Customize playlist' : 'New playlist'}
+        aria-label={isEdit ? t('Customize playlist') : t('New playlist')}
         onMouseDown={(e) => e.stopPropagation()}
         className="asio-modal-enter max-h-full w-[460px] max-w-full overflow-y-auto rounded-2xl bg-asio-popover p-5 shadow-2xl ring-1 ring-white/10"
       >
         <div className="flex items-center justify-between">
-          <h2 className="text-[17px] font-bold text-asio-text">{isEdit ? 'Customize playlist' : 'New playlist'}</h2>
-          <button type="button" aria-label="Close" onClick={close} className="rounded-full p-1.5 text-asio-muted hover:text-white">
+          <h2 className="text-[17px] font-bold text-asio-text">{isEdit ? t('Customize playlist') : t('New playlist')}</h2>
+          <button type="button" aria-label={t('Close')} onClick={close} className="rounded-full p-1.5 text-asio-muted hover:text-white">
             <X size={16} />
           </button>
         </div>
@@ -115,11 +116,11 @@ export function PlaylistDialog() {
           <button
             type="button"
             onClick={() => fileRef.current?.click()}
-            aria-label="Choose cover image"
+            aria-label={t('Choose cover image')}
             style={!preview && color ? { backgroundColor: color } : undefined}
             className="relative h-28 w-28 shrink-0 overflow-hidden rounded-xl bg-white/[0.06] text-[11.5px] text-asio-muted"
           >
-            {preview ? <img src={preview} alt="" className="h-full w-full object-cover" /> : 'Choose cover'}
+            {preview ? <img src={preview} alt="" className="h-full w-full object-cover" /> : t('Choose cover')}
           </button>
           <input
             ref={fileRef}
@@ -129,7 +130,7 @@ export function PlaylistDialog() {
             onChange={(e) => {
               const file = e.target.files?.[0];
               e.target.value = '';
-              if (file) readCover(file).then(setCover, () => setError('Could not read image.'));
+              if (file) readCover(file).then(setCover, () => setError(t('Could not read image.')));
             }}
           />
           <div className="min-w-0 flex-1 space-y-2">
@@ -140,7 +141,7 @@ export function PlaylistDialog() {
               maxLength={100}
               onChange={(e) => setTitle(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && void submit()}
-              placeholder="Playlist name"
+              placeholder={t('Playlist name')}
               className={field}
             />
             <textarea
@@ -149,19 +150,19 @@ export function PlaylistDialog() {
               maxLength={300}
               rows={2}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Description (optional)"
+              placeholder={t('Description (optional)')}
               className={`${field} resize-none`}
             />
           </div>
         </div>
         {cover && (
           <button type="button" onClick={() => setCover('')} className="mt-1.5 text-[12px] text-asio-muted underline">
-            Remove cover
+            {t('Remove cover')}
           </button>
         )}
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <div role="radiogroup" aria-label="Playlist color" className="flex gap-2">
+          <div role="radiogroup" aria-label={t('Playlist color')} className="flex gap-2">
             {PLAYLIST_COLORS.map((c) => (
               <button
                 key={c.value || 'none'}
@@ -187,14 +188,14 @@ export function PlaylistDialog() {
             }`}
           >
             <PushPin size={13} weight={pinned ? 'fill' : 'regular'} />
-            {pinned ? 'Pinned' : 'Pin to top'}
+            {pinned ? t('Pinned') : t('Pin to top')}
           </button>
         </div>
 
         {!isEdit && (
           <fieldset className="mt-4">
-            <legend className="mb-1.5 text-[12px] font-semibold text-asio-muted">Where should it be created?</legend>
-            <div role="radiogroup" aria-label="Where to create" className="space-y-1.5">
+            <legend className="mb-1.5 text-[12px] font-semibold text-asio-muted">{t('Where should it be created?')}</legend>
+            <div role="radiogroup" aria-label={t('Where to create')} className="space-y-1.5">
               {targets.map((t) => (
                 <button
                   key={t.id}
@@ -224,7 +225,7 @@ export function PlaylistDialog() {
 
         <div className="mt-5 flex justify-end gap-2">
           <button type="button" onClick={close} className="rounded-full px-4 py-2 text-[13px] text-asio-muted hover:text-white">
-            Cancel
+            {t('Cancel')}
           </button>
           <button
             type="button"
@@ -232,7 +233,7 @@ export function PlaylistDialog() {
             onClick={() => void submit()}
             className="rounded-full bg-asio-accent px-5 py-2 text-[13px] font-semibold text-asio-accent-ink disabled:opacity-40"
           >
-            {isEdit ? 'Save' : 'Create'}
+            {isEdit ? t('Save') : t('Create')}
           </button>
         </div>
       </div>

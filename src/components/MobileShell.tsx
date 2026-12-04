@@ -1,3 +1,4 @@
+import { t } from '../../electron/i18n';
 import { useEffect, useRef, type ReactNode } from 'react';
 import {
   ArrowsOutSimple,
@@ -57,10 +58,10 @@ function MobileTabBar() {
   const setView = useAppStore((s) => s.setView);
 
   const tabs = [
-    { label: 'Home', icon: House, active: view.type === 'home', go: () => setView({ type: 'home' }) },
-    { label: 'Search', icon: MagnifyingGlass, active: view.type === 'search', go: () => setView({ type: 'search' }) },
+    { label: t('Home'), icon: House, active: view.type === 'home', go: () => setView({ type: 'home' }) },
+    { label: t('Search'), icon: MagnifyingGlass, active: view.type === 'search', go: () => setView({ type: 'search' }) },
     {
-      label: 'Library',
+      label: t('Library'),
       icon: Books,
       active:
         view.type === 'library' ||
@@ -72,7 +73,7 @@ function MobileTabBar() {
   ];
 
   return (
-    <nav aria-label="Primary navigation" className="grid shrink-0 grid-cols-3 border-t border-white/[0.06] bg-asio-bg px-2 pb-3 pt-1.5">
+    <nav aria-label={t('Primary navigation')} className="grid shrink-0 grid-cols-3 border-t border-white/[0.06] bg-asio-bg px-2 pb-3 pt-1.5">
       {tabs.map((tab) => {
         const Icon = tab.icon;
         return (
@@ -117,7 +118,7 @@ function MiniPlayer() {
           openFullscreen('artwork');
         }
       }}
-      aria-label="Open now playing"
+      aria-label={t('Open now playing')}
       className="relative mx-2 mb-1.5 flex shrink-0 cursor-pointer items-center gap-3 rounded-xl bg-[#1f1c27] px-2.5 py-2"
     >
       {currentTrack.artworkUrl ? (
@@ -137,7 +138,7 @@ function MiniPlayer() {
           e.stopPropagation();
           togglePlayPause();
         }}
-        aria-label={isPlaying ? 'Pause' : 'Play'}
+        aria-label={isPlaying ? t('Pause') : t('Play')}
         className="flex h-9 w-9 items-center justify-center"
       >
         {isPlaying ? <Pause size={22} weight="fill" /> : <Play size={22} weight="fill" />}
@@ -148,7 +149,7 @@ function MiniPlayer() {
           e.stopPropagation();
           skipNext();
         }}
-        aria-label="Next"
+        aria-label={t('Next')}
         className="flex h-9 w-9 items-center justify-center"
       >
         <SkipForward size={22} weight="fill" />
@@ -215,7 +216,7 @@ function NowPlaying() {
     return (
       <div className="flex flex-1 items-center justify-center text-sm text-asio-muted">
         <button type="button" onClick={closeFullscreen}>
-          Go back
+          {t('Go back')}
         </button>
       </div>
     );
@@ -225,14 +226,14 @@ function NowPlaying() {
   const previewIdx = activeIdx >= 0 ? activeIdx : 0;
 
   return (
-    <section aria-label="Now playing" className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+    <section aria-label={t('Now playing')} className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#3b1d6e] via-[#1a0f2e] to-asio-bg" />
       <div className="relative flex min-h-0 flex-1 flex-col px-6 pb-6 pt-2">
         <div className="flex items-center justify-between text-xs text-white/75">
-          <button type="button" onClick={closeFullscreen} aria-label="Minimize" className="p-1">
+          <button type="button" onClick={closeFullscreen} aria-label={t('Minimize')} className="p-1">
             <CaretDown size={22} />
           </button>
-          <b className="font-semibold tracking-wide">Now playing</b>
+          <b className="font-semibold tracking-wide">{t('Now playing')}</b>
           <span className="w-[30px]" aria-hidden="true" />
         </div>
 
@@ -246,7 +247,7 @@ function NowPlaying() {
             className="mt-6 min-h-0 flex-1 space-y-4 overflow-y-auto pb-6"
           >
             {lines.length === 0 ? (
-              <div className="pt-8 text-lg font-semibold text-white/60">No lyrics found for this song.</div>
+              <div className="pt-8 text-lg font-semibold text-white/60">{t('No lyrics found for this song.')}</div>
             ) : isSynced ? (
               lines.map((line, i) => (
                 <button
@@ -290,7 +291,7 @@ function NowPlaying() {
           <button
             type="button"
             onClick={() => void toggleFavorite(currentTrack)}
-            aria-label={isFav ? 'Remove from Liked Songs' : 'Like'}
+            aria-label={isFav ? t('Remove from Liked Songs') : t('Like')}
             aria-pressed={isFav}
             className={`asio-press ${isFav ? 'text-asio-accent' : 'text-white/70'}`}
           >
@@ -301,7 +302,7 @@ function NowPlaying() {
         <div className="mt-5">
           <input
             type="range"
-            aria-label="Seek position"
+            aria-label={t('Seek position')}
             min={0}
             max={Math.max(durationMs, 1)}
             value={Math.min(scrub.displayMs, Math.max(durationMs, 1))}
@@ -316,16 +317,16 @@ function NowPlaying() {
         </div>
 
         <div className="mt-4 flex items-center justify-between text-white/85">
-          <button type="button" onClick={toggleShuffle} aria-label="Shuffle" aria-pressed={isShuffled} className={`asio-press ${isShuffled ? 'text-asio-accent' : ''}`}>
+          <button type="button" onClick={toggleShuffle} aria-label={t('Shuffle')} aria-pressed={isShuffled} className={`asio-press ${isShuffled ? 'text-asio-accent' : ''}`}>
             <Shuffle size={24} />
           </button>
-          <button type="button" onClick={skipPrevious} aria-label="Previous" className="asio-press">
+          <button type="button" onClick={skipPrevious} aria-label={t('Previous')} className="asio-press">
             <SkipBack size={30} weight="fill" />
           </button>
           <button
             type="button"
             onClick={togglePlayPause}
-            aria-label={isPlaying ? 'Pause' : 'Play'}
+            aria-label={isPlaying ? t('Pause') : t('Play')}
             className="asio-press flex h-16 w-16 items-center justify-center rounded-full bg-asio-text text-asio-bg"
           >
             {isBuffering ? (
@@ -336,13 +337,13 @@ function NowPlaying() {
               <Play size={26} weight="fill" className="ml-1" />
             )}
           </button>
-          <button type="button" onClick={skipNext} aria-label="Next" className="asio-press">
+          <button type="button" onClick={skipNext} aria-label={t('Next')} className="asio-press">
             <SkipForward size={30} weight="fill" />
           </button>
           <button
             type="button"
             onClick={cycleRepeat}
-            aria-label="Repeat"
+            aria-label={t('Repeat')}
             className={`asio-press ${repeatMode !== 'off' ? 'text-asio-accent' : ''}`}
           >
             {repeatMode === 'one' ? <RepeatOnce size={24} /> : <Repeat size={24} />}
@@ -357,7 +358,7 @@ function NowPlaying() {
           <button
             type="button"
             onClick={() => setFullscreenTab(showLyrics ? 'artwork' : 'lyrics')}
-            aria-label="Lyrics"
+            aria-label={t('Lyrics')}
             aria-pressed={showLyrics}
             className={showLyrics ? 'text-asio-accent' : 'text-white/80'}
           >
@@ -372,7 +373,7 @@ function NowPlaying() {
             className="mt-auto rounded-2xl bg-violet-400/[0.18] p-4 text-left"
           >
             <div className="flex items-center justify-between text-[13px] font-semibold">
-              Lyrics
+              {t('Lyrics')}
               <ArrowsOutSimple size={16} className="text-white/70" />
             </div>
             <div className={`mt-2.5 truncate text-[17px] font-bold ${isSynced ? 'text-white' : 'text-white/80'}`}>

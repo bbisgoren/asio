@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import type {
   AlbumPageData,
   ArtistPageData,
@@ -56,7 +57,7 @@ function mapArtists(items: unknown): ArtistSummary[] {
       return { id: id ? `sp:${id}` : `sp:${name}`, name };
     })
     .filter((a): a is ArtistSummary => a !== null);
-  return artists.length > 0 ? artists : [{ id: 'sp:unknown', name: 'Unknown artist' }];
+  return artists.length > 0 ? artists : [{ id: 'sp:unknown', name: t('Unknown artist') }];
 }
 
 /** Converts pathfinder track data into a Track; uses `album` if album info is missing from the track. */

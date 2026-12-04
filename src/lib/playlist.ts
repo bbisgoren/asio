@@ -1,13 +1,14 @@
+import { t } from '../../electron/i18n';
 import type { Playlist } from '../types/asio';
 
 export const PLAYLIST_COLORS = [
-  { value: '', label: 'None' },
-  { value: '#e0533d', label: 'Terracotta' },
-  { value: '#0f9d6e', label: 'Emerald' },
-  { value: '#2f6fdb', label: 'Midnight blue' },
-  { value: '#7c4dcc', label: 'Violet' },
-  { value: '#c93a7c', label: 'Rose' },
-  { value: '#c07f0e', label: 'Mustard' }
+  { value: '', label: t('None') },
+  { value: '#e0533d', label: t('Terracotta') },
+  { value: '#0f9d6e', label: t('Emerald') },
+  { value: '#2f6fdb', label: t('Midnight blue') },
+  { value: '#7c4dcc', label: t('Violet') },
+  { value: '#c93a7c', label: t('Rose') },
+  { value: '#c07f0e', label: t('Mustard') }
 ];
 
 /** User-selected cover takes priority; when a color is chosen, automatic artwork is hidden. */

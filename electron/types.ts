@@ -20,6 +20,8 @@ export type AccentColor = 'coral' | 'green' | 'blue' | 'purple' | 'pink' | 'ambe
 export interface AppSettings {
   /** Appearance customization. */
   theme: ThemeMode;
+  /** Interface language. */
+  language: 'en' | 'tr';
   /** Keep playing in the tray when the window is closed. */
   /** Whether Spotify Premium has been applied once as the default source. */
   spotifyDefaultApplied: boolean;
@@ -81,6 +83,7 @@ export type DemoLatency = 0 | 300 | 1500;
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
   theme: 'dark',
+  language: 'en',
   spotifyDefaultApplied: false,
   closeToTray: false,
   launchAtLogin: false,

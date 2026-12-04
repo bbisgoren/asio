@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import type {
   LibrarySnapshot,
   Playlist,
@@ -137,33 +138,33 @@ export class SyncEngine {
     if (this.spotify.getAuthState().isConnected) {
       tasks.push(
         runPull(
-          'Spotify liked songs',
+          t('Spotify liked songs'),
           () => this.spotify.syncLikedSongs(),
           (tracks) => pulledByPlatform.push({ source: 'SPOTIFY', tracks })
         ),
-        runPull('Spotify playlists', () => this.spotify.syncUserPlaylists())
+        runPull(t('Spotify playlists'), () => this.spotify.syncUserPlaylists())
       );
     }
 
     if (this.appleMusic.getAuthState().isConnected) {
       tasks.push(
         runPull(
-          'Apple Music songs',
+          t('Apple Music songs'),
           () => this.appleMusic.syncLibrarySongs(),
           (tracks) => pulledByPlatform.push({ source: 'APPLE_MUSIC', tracks })
         ),
-        runPull('Apple Music playlists', () => this.appleMusic.syncUserPlaylists())
+        runPull(t('Apple Music playlists'), () => this.appleMusic.syncUserPlaylists())
       );
     }
 
     if (this.ytMusic?.getAuthState().isConnected) {
       tasks.push(
         runPull(
-          'YouTube Music liked songs',
+          t('YouTube Music liked songs'),
           () => this.ytMusic!.syncLikedSongs(),
           (tracks) => pulledByPlatform.push({ source: 'YOUTUBE_MUSIC', tracks })
         ),
-        runPull('YouTube Music playlists', () => this.ytMusic!.syncUserPlaylists())
+        runPull(t('YouTube Music playlists'), () => this.ytMusic!.syncUserPlaylists())
       );
     }
 
@@ -313,11 +314,11 @@ export class SyncEngine {
    */
   async pushLocalPlaylistToConnected(playlistId: string): Promise<LibrarySnapshot> {
     const pl = this.store.getPlaylist(playlistId);
-    if (!pl) throw new Error('Playlist not found.');
+    if (!pl) throw new Error(t('Playlist not found.'));
 
     const targets = this.getWritableTargets();
     if (targets.length === 0) {
-      throw new Error('No connected accounts to sync.');
+      throw new Error(t('No connected accounts to sync.'));
     }
 
     for (const target of targets) {
@@ -415,7 +416,7 @@ export class SyncEngine {
       try {
         if (target === 'SPOTIFY' && this.spotify.getAuthState().isConnected) {
           const spId = await this.spotify.resolveSpotifyId(job.track);
-          if (!spId) throw new Error('Spotify match not found');
+          if (!spId) throw new Error(t('Spotify match not found'));
           this.store.upsertTracks([{ ...job.track, spotifyId: spId }]);
 
           if (job.type === 'LIKE') {
@@ -434,7 +435,7 @@ export class SyncEngine {
 
         if (target === 'APPLE_MUSIC' && this.appleMusic.getAuthState().isConnected) {
           const appleId = await this.appleMusic.resolveCatalogId(job.track);
-          if (!appleId) throw new Error('Apple Music match not found');
+          if (!appleId) throw new Error(t('Apple Music match not found'));
           this.store.upsertTracks([{ ...job.track, appleId }]);
 
           if (job.type === 'LIKE') {

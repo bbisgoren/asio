@@ -1,23 +1,24 @@
+import { t } from '../../electron/i18n';
 import { useEffect } from 'react';
 import { Keyboard, X } from '@phosphor-icons/react';
 import { useAppStore } from '../store/useAppStore';
 
 const SHORTCUTS: Array<{ keys: string[]; label: string }> = [
-  { keys: ['Space'], label: 'Play / pause' },
-  { keys: ['Ctrl', 'K'], label: 'Quick search' },
-  { keys: ['Ctrl', '→'], label: 'Next song' },
-  { keys: ['Ctrl', '←'], label: 'Previous song' },
-  { keys: ['M'], label: 'Mute / unmute' },
-  { keys: ['←', '→'], label: 'Seek back / forward 5 seconds' },
-  { keys: ['Ctrl', '↑ ↓'], label: 'Volume up / down' },
-  { keys: ['S'], label: 'Shuffle' },
-  { keys: ['R'], label: 'Repeat' },
-  { keys: ['F'], label: 'Fullscreen' },
-  { keys: ['L'], label: 'Lyrics' },
-  { keys: ['Q'], label: 'Queue panel' },
-  { keys: ['Alt', '← →'], label: 'Navigate back / forward' },
-  { keys: ['?'], label: 'Keyboard shortcuts' },
-  { keys: ['Esc'], label: 'Exit fullscreen / close window' }
+  { keys: [t('Space')], label: t('Play / pause') },
+  { keys: ['Ctrl', 'K'], label: t('Quick search') },
+  { keys: ['Ctrl', '→'], label: t('Next song') },
+  { keys: ['Ctrl', '←'], label: t('Previous song') },
+  { keys: ['M'], label: t('Mute / unmute') },
+  { keys: ['←', '→'], label: t('Seek back / forward 5 seconds') },
+  { keys: ['Ctrl', '↑ ↓'], label: t('Volume up / down') },
+  { keys: ['S'], label: t('Shuffle') },
+  { keys: ['R'], label: t('Repeat') },
+  { keys: ['F'], label: t('Fullscreen') },
+  { keys: ['L'], label: t('Lyrics') },
+  { keys: ['Q'], label: t('Queue panel') },
+  { keys: ['Alt', '← →'], label: t('Navigate back / forward') },
+  { keys: ['?'], label: t('Keyboard shortcuts') },
+  { keys: ['Esc'], label: t('Exit fullscreen / close window') }
 ];
 
 export function ShortcutsModal() {
@@ -39,7 +40,7 @@ export function ShortcutsModal() {
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Keyboard shortcuts"
+      aria-label={t('Keyboard shortcuts')}
       onClick={() => toggleShortcutsModal(false)}
       className="asio-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm"
     >
@@ -53,13 +54,13 @@ export function ShortcutsModal() {
               <Keyboard size={18} />
             </div>
             <h3 className="text-base font-semibold tracking-tight text-asio-text">
-              Keyboard shortcuts
+              {t('Keyboard shortcuts')}
             </h3>
           </div>
           <button
             type="button"
             onClick={() => toggleShortcutsModal(false)}
-            aria-label="Close"
+            aria-label={t('Close')}
             className="flex h-7 w-7 items-center justify-center rounded-full text-asio-faint transition-colors hover:bg-white/10 hover:text-white"
           >
             <X size={16} />

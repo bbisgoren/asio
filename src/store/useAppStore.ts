@@ -1,3 +1,5 @@
+import { applyLanguage } from '../lib/language';
+import { t } from '../../electron/i18n';
 import { create } from 'zustand';
 import { pickAutoplayTracks } from '../lib/playlist';
 import {
@@ -117,7 +119,7 @@ export interface DevLogEntry {
   message: string;
 }
 const DEV_LOG_LIMIT = 60;
-const FRIENDLY_PLAYBACK_ERROR = "This song can't be played right now. Try another version.";
+const FRIENDLY_PLAYBACK_ERROR = t('This song can\'t be played right now. Try another version.');
 let devLogSeq = 0;
 
 interface AppState {
@@ -407,7 +409,7 @@ async function continueWithSimilar(): Promise<void> {
       return;
     }
     useAppStore.setState({ queue: [...latest.queue, ...picked] });
-    useAppStore.getState().showToast('Continuing with similar songs');
+    useAppStore.getState().showToast(t('Continuing with similar songs'));
     useAppStore.getState().skipNext();
   } finally {
     autoplayInFlight = false;
@@ -559,7 +561,7 @@ export const useAppStore = create<AppState>((set, get) => {
             stopYtMusicPoll();
             if (cur.sleepTimerEndOfTrack) {
               set({ isPlaying: false, sleepTimerEndOfTrack: false });
-              cur.showToast('Sleep timer: song ended, playback paused.');
+              cur.showToast(t('Sleep timer: song ended, playback paused.'));
               return;
             }
             if (cur.repeatMode === 'one') {
@@ -690,7 +692,7 @@ export const useAppStore = create<AppState>((set, get) => {
       void getAsioBridge().playback.ytmusic.stop().catch(() => {});
             if (cur.sleepTimerEndOfTrack) {
               set({ isPlaying: false, sleepTimerEndOfTrack: false });
-              cur.showToast('Sleep timer: song ended, playback paused.');
+              cur.showToast(t('Sleep timer: song ended, playback paused.'));
               return;
             }
             if (cur.repeatMode === 'one') {
@@ -779,7 +781,7 @@ export const useAppStore = create<AppState>((set, get) => {
       if (sleepTimerEndOfTrack) {
         audio.pause();
         set({ isPlaying: false, sleepTimerEndOfTrack: false });
-        get().showToast('Sleep timer: song ended, playback paused.');
+        get().showToast(t('Sleep timer: song ended, playback paused.'));
         return;
       }
       if (repeatMode === 'one') {
@@ -904,9 +906,9 @@ export const useAppStore = create<AppState>((set, get) => {
       };
 
       const accountError = !spotifyAuth.isConnected
-        ? 'Connect your Spotify Premium account to play from Spotify.'
+        ? t('Connect your Spotify Premium account to play from Spotify.')
         : spotifyAuth.isPremium === false
-          ? 'A Spotify Premium account is required to play from Spotify.'
+          ? t('A Spotify Premium account is required to play from Spotify.')
           : null;
       if (accountError) {
         stopAfterSpotifyFailure();
@@ -946,14 +948,14 @@ export const useAppStore = create<AppState>((set, get) => {
         if (res.errorCode === 'TRACK_NOT_FOUND') {
           logDev(`Not in Spotify catalog: ${track.canonicalId}`, 'warn');
           await playFromYtMusicInstead(
-            'This song was not found on Spotify; playing from YouTube Music.'
+            t('This song was not found on Spotify; playing from YouTube Music.')
           );
           return;
         }
         if (res.errorCode === 'FALLBACK_CHOICE_REQUIRED') {
           if (fallback === 'ytmusic') {
             await playFromYtMusicInstead(
-              'Playing from YouTube Music as chosen (Spotify could not play inside ASIO).'
+              t('Playing from YouTube Music as chosen (Spotify could not play inside ASIO).')
             );
             return;
           }
@@ -1097,8 +1099,8 @@ export const useAppStore = create<AppState>((set, get) => {
       if (seq !== loadSeq) return;
       const isDirectBlobOrData = streamUrl.startsWith('data:') || streamUrl.startsWith('blob:');
       logDev(
-        `Stream source: ${isDirectBlobOrData ? 'demo buffer' : 'local audio proxy'} • ` +
-          `silent lock ${audio.muted ? 'ON' : 'off'}`
+        t('Stream source: {0} • ', isDirectBlobOrData ? t('demo buffer') : t('local audio proxy')) +
+          t('silent lock {0}', audio.muted ? 'ON' : 'off')
       );
       audio.src = isDirectBlobOrData ? streamUrl : `${streamUrl}&t=${Date.now()}`;
       audio.volume = get().isMuted ? 0 : get().volume;
@@ -1218,6 +1220,8 @@ export const useAppStore = create<AppState>((set, get) => {
         if (electron && effectiveSettings.demoMode && !effectiveSettings.developerMode) {
           effectiveSettings = await settingsSource.settings.update({ developerMode: true });
         }
+
+        applyLanguage(effectiveSettings.language);
 
         const safeVolume = Math.max(0, Math.min(1, effectiveSettings.volume ?? 0.85));
         const safeMuted = Boolean(effectiveSettings.isMuted);
@@ -1394,8 +1398,8 @@ export const useAppStore = create<AppState>((set, get) => {
             .catch(() => {});
         }
         get().logDev(
-          `Initialized • ${electron ? 'Electron' : 'Browser preview'} • ` +
-            `${effectiveSettings.demoMode ? 'Demo bridge' : 'Live bridge'}`
+          t('Initialized • {0} • ', electron ? 'Electron' : t('Browser preview')) +
+            `${effectiveSettings.demoMode ? t('Demo bridge') : t('Live bridge')}`
         );
       })();
       return initPromise;
@@ -1464,10 +1468,10 @@ export const useAppStore = create<AppState>((set, get) => {
       try {
         const id = await getAsioBridge().catalog.findArtist(artist.name);
         if (id) get().setView({ type: 'artist', artistId: id });
-        else get().showToast(`"${artist.name}" was not found on Spotify.`);
+        else get().showToast(t('"{0}" was not found on Spotify.', artist.name));
       } catch (err) {
         get().logDev(`Artist search failed: ${err instanceof Error ? err.message : String(err)}`, 'warn');
-        get().showToast('Could not open artist page. Check your Spotify connection.');
+        get().showToast(t('Could not open artist page. Check your Spotify connection.'));
       }
     },
 
@@ -1477,16 +1481,16 @@ export const useAppStore = create<AppState>((set, get) => {
         return;
       }
       if (!track.albumTitle) {
-        get().showToast('This song has no album info.');
+        get().showToast(t('This song has no album info.'));
         return;
       }
       try {
         const id = await getAsioBridge().catalog.findAlbum(track.albumTitle, track.artists[0]?.name ?? '');
         if (id) get().setView({ type: 'album', albumId: id });
-        else get().showToast(`"${track.albumTitle}" was not found on Spotify.`);
+        else get().showToast(t('"{0}" was not found on Spotify.', track.albumTitle));
       } catch (err) {
         get().logDev(`Album search failed: ${err instanceof Error ? err.message : String(err)}`, 'warn');
-        get().showToast('Could not open album page. Check your Spotify connection.');
+        get().showToast(t('Could not open album page. Check your Spotify connection.'));
       }
     },
 
@@ -1509,7 +1513,7 @@ export const useAppStore = create<AppState>((set, get) => {
       const auth = await getAsioBridge().auth.connectSpotify(clientId);
       set({ spotifyAuth: auth });
       await useSpotifyAsDefaultSource(auth);
-      get().showToast('Spotify connected, loading your library…');
+      get().showToast(t('Spotify connected, loading your library…'));
       void get().syncAllPlatforms();
       void get().refreshDiscover(true);
     },
@@ -1518,7 +1522,7 @@ export const useAppStore = create<AppState>((set, get) => {
       const auth = await getAsioBridge().auth.connectSpotifyWeb();
       set({ spotifyAuth: auth });
       await useSpotifyAsDefaultSource(auth);
-      get().showToast('Spotify connected, loading your library…');
+      get().showToast(t('Spotify connected, loading your library…'));
       void get().syncAllPlatforms();
       void get().refreshDiscover(true);
     },
@@ -1541,34 +1545,34 @@ export const useAppStore = create<AppState>((set, get) => {
       }
       const auth = await getAsioBridge().auth.disconnectSpotify();
       set({ spotifyAuth: auth, spotifyDevices: [], selectedSpotifyDeviceId: null });
-      get().showToast('Spotify disconnected.');
+      get().showToast(t('Spotify disconnected.'));
       void get().refreshDiscover(true);
     },
 
     connectAppleMusic: async (developerToken, musicUserToken, storefront) => {
       const auth = await getAsioBridge().auth.connectAppleMusic(developerToken, musicUserToken, storefront);
       set({ appleAuth: auth });
-      get().showToast('Apple Music connected, loading your library…');
+      get().showToast(t('Apple Music connected, loading your library…'));
       void get().syncAllPlatforms();
     },
 
     connectAppleMusicWeb: async (storefront) => {
       const auth = await getAsioBridge().auth.connectAppleMusicWeb(storefront);
       set({ appleAuth: auth });
-      get().showToast('Apple Music connected, loading your library…');
+      get().showToast(t('Apple Music connected, loading your library…'));
       void get().syncAllPlatforms();
     },
 
     disconnectAppleMusic: async () => {
       const auth = await getAsioBridge().auth.disconnectAppleMusic();
       set({ appleAuth: auth });
-      get().showToast('Apple Music disconnected.');
+      get().showToast(t('Apple Music disconnected.'));
     },
 
     connectYouTubeMusicWeb: async (clientId, clientSecret) => {
       const auth = await getAsioBridge().auth.connectYouTubeMusicWeb(clientId, clientSecret);
       set({ ytMusicAuth: auth });
-      get().showToast('YouTube Music connected, loading your library…');
+      get().showToast(t('YouTube Music connected, loading your library…'));
       void get().syncAllPlatforms();
       void get().refreshDiscover(true);
     },
@@ -1585,7 +1589,7 @@ export const useAppStore = create<AppState>((set, get) => {
       }
       const auth = await getAsioBridge().auth.disconnectYouTubeMusic();
       set({ ytMusicAuth: auth });
-      get().showToast('YouTube Music disconnected.');
+      get().showToast(t('YouTube Music disconnected.'));
       void get().refreshDiscover(true);
     },
 
@@ -1593,7 +1597,7 @@ export const useAppStore = create<AppState>((set, get) => {
       const { playlist, snapshot } = await getAsioBridge().library.importPlaylistUrl(url);
       set({ library: snapshot, view: { type: 'playlist', playlistId: playlist.id } });
       get().showToast(
-        `"${playlist.title}" added to your library (${playlist.trackCount} ${playlist.trackCount === 1 ? 'song' : 'songs'}).`
+        t('"{0}" added to your library ({1} {2}).', playlist.title, playlist.trackCount, playlist.trackCount === 1 ? 'song' : 'songs')
       );
       return playlist;
     },
@@ -1622,11 +1626,11 @@ export const useAppStore = create<AppState>((set, get) => {
         await bridge.library.syncSpotifyPlaylists();
         const snapshot = await bridge.library.getSnapshot();
         set({ library: snapshot, isSyncingSpotify: false });
-        get().showToast('Spotify playlists updated.');
+        get().showToast(t('Spotify playlists updated.'));
       } catch (err) {
         set({ isSyncingSpotify: false });
         get().logDev(`Spotify sync error: ${err instanceof Error ? err.message : String(err)}`, 'error');
-        get().showToast('Could not update library right now. Try again later.');
+        get().showToast(t('Could not update library right now. Try again later.'));
       }
     },
 
@@ -1635,20 +1639,20 @@ export const useAppStore = create<AppState>((set, get) => {
       try {
         const snapshot = await getAsioBridge().library.syncAllPlatforms();
         set({ library: snapshot, isSyncingAll: false });
-        get().showToast('Library updated.');
+        get().showToast(t('Library updated.'));
         void get().refreshAuth();
         void get().refreshDiscover(true);
       } catch (err) {
         set({ isSyncingAll: false });
         get().logDev(`Sync error: ${err instanceof Error ? err.message : String(err)}`, 'error');
-        get().showToast('Could not update library right now. Try again later.');
+        get().showToast(t('Could not update library right now. Try again later.'));
       }
     },
 
     retryFailedSync: async () => {
       const snapshot = await getAsioBridge().library.retryFailedSync();
       set({ library: snapshot });
-      get().showToast('Unsaved changes resent.');
+      get().showToast(t('Unsaved changes resent.'));
     },
 
     setAutoSyncInterval: async (minutes) => {
@@ -1656,35 +1660,35 @@ export const useAppStore = create<AppState>((set, get) => {
       set({ library: snapshot });
       get().showToast(
         minutes === 0
-          ? 'Auto-sync disabled.'
-          : `Library will sync every ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}.`
+          ? t('Auto-sync disabled.')
+          : t('Library will sync every {0} {1}.', minutes, minutes === 1 ? t('minute') : t('minutes'))
       );
     },
 
     mergePlaylists: async (title, sourcePlaylistIds) => {
       const snapshot = await getAsioBridge().library.mergePlaylists(title, sourcePlaylistIds);
       set({ library: snapshot });
-      get().showToast(`Playlist "${title}" created.`);
+      get().showToast(t('Playlist "{0}" created.', title));
     },
 
     pushPlaylistToConnected: async (playlistId) => {
       try {
         const snapshot = await getAsioBridge().library.pushPlaylistToConnected(playlistId);
         set({ library: snapshot });
-        get().showToast('Playlist synced to your connected accounts.');
+        get().showToast(t('Playlist synced to your connected accounts.'));
       } catch (err) {
         get().logDev(
           `Playlist sync error: ${err instanceof Error ? err.message : String(err)}`,
           'error'
         );
-        get().showToast('Could not push playlist to connected accounts.');
+        get().showToast(t('Could not push playlist to connected accounts.'));
       }
     },
 
     toggleFavorite: async (track) => {
       const { isFavorite, snapshot } = await getAsioBridge().library.toggleFavorite(track);
       set({ library: snapshot });
-      get().showToast(isFavorite ? 'Added to Liked Songs' : 'Removed from Liked Songs');
+      get().showToast(isFavorite ? t('Added to Liked Songs') : t('Removed from Liked Songs'));
     },
 
     openPlaylistDialog: (playlistDialog) => set({ playlistDialog }),
@@ -1718,8 +1722,8 @@ export const useAppStore = create<AppState>((set, get) => {
             : null;
       get().showToast(
         failedService
-          ? `"${title}" was created only in ASIO; could not add to ${failedService}.`
-          : `"${title}" created`
+          ? t('"{0}" was created only in ASIO; could not add to {1}.', title, failedService)
+          : t('"{0}" created', title)
       );
       return snapshot.playlists.find((p) => p.id === created?.id) ?? created;
     },
@@ -1729,7 +1733,7 @@ export const useAppStore = create<AppState>((set, get) => {
       if (!trimmed) return;
       const snapshot = await getAsioBridge().library.renamePlaylist(playlistId, trimmed);
       set({ library: snapshot });
-      get().showToast('Playlist renamed.');
+      get().showToast(t('Playlist renamed.'));
     },
 
     deletePlaylist: async (playlistId) => {
@@ -1742,13 +1746,13 @@ export const useAppStore = create<AppState>((set, get) => {
             ? { type: 'home' }
             : currentView
       });
-      get().showToast('Playlist deleted.');
+      get().showToast(t('Playlist deleted.'));
     },
 
     addToPlaylist: async (playlistId, track) => {
       const snapshot = await getAsioBridge().library.addToPlaylist(playlistId, track);
       set({ library: snapshot });
-      get().showToast('Added to playlist');
+      get().showToast(t('Added to playlist'));
     },
 
     removeFromPlaylist: async (playlistId, canonicalId) => {
@@ -1762,7 +1766,7 @@ export const useAppStore = create<AppState>((set, get) => {
       const { addedCount, snapshot } = await getAsioBridge().local.pickFiles();
       set({ library: snapshot });
       if (addedCount > 0) {
-        get().showToast(`${addedCount} ${addedCount === 1 ? 'song' : 'songs'} added to My Computer.`);
+        get().showToast(t('{0} {1} added to My Computer.', addedCount, addedCount === 1 ? 'song' : 'songs'));
       }
     },
 
@@ -1770,9 +1774,9 @@ export const useAppStore = create<AppState>((set, get) => {
       const { addedCount, snapshot } = await getAsioBridge().local.pickFolder();
       set({ library: snapshot });
       if (addedCount > 0) {
-        get().showToast(`Folder scanned · ${addedCount} ${addedCount === 1 ? 'song' : 'songs'} found.`);
+        get().showToast(t('Folder scanned · {0} {1} found.', addedCount, addedCount === 1 ? 'song' : 'songs'));
       } else if (snapshot.localFolders.length > 0) {
-        get().showToast('Folder added.');
+        get().showToast(t('Folder added.'));
       }
     },
 
@@ -1782,27 +1786,27 @@ export const useAppStore = create<AppState>((set, get) => {
       set({ library: snapshot });
       get().showToast(
         addedCount > 0
-          ? `${addedCount} ${addedCount === 1 ? 'song' : 'songs'} added to My Computer.`
-          : 'No new supported audio files found.'
+          ? t('{0} {1} added to My Computer.', addedCount, addedCount === 1 ? 'song' : 'songs')
+          : t('No new supported audio files found.')
       );
     },
 
     rescanLocalFolders: async () => {
       const { totalCount, snapshot } = await getAsioBridge().local.rescanFolders();
       set({ library: snapshot });
-      get().showToast(`Folders scanned (${totalCount} ${totalCount === 1 ? 'song' : 'songs'}).`);
+      get().showToast(t('Folders scanned ({0} {1}).', totalCount, totalCount === 1 ? 'song' : 'songs'));
     },
 
     removeLocalFolder: async (folderPath) => {
       const snapshot = await getAsioBridge().local.removeFolder(folderPath);
       set({ library: snapshot });
-      get().showToast('Folder removed.');
+      get().showToast(t('Folder removed.'));
     },
 
     removeLocalTrack: async (canonicalId) => {
       const snapshot = await getAsioBridge().local.removeTrack(canonicalId);
       set({ library: snapshot });
-      get().showToast('Song removed from My Computer.');
+      get().showToast(t('Song removed from My Computer.'));
     },
 
     showTrackInFolder: async (filePath) => {
@@ -1824,12 +1828,12 @@ export const useAppStore = create<AppState>((set, get) => {
       );
       get().showToast(
         mode === 'local'
-          ? 'Audio source: My Computer'
+          ? t('Audio source: My Computer')
           : mode === 'ytmusic'
-            ? 'Audio source: YouTube Music'
+            ? t('Audio source: YouTube Music')
             : mode === 'spotify'
-              ? 'Audio source: Spotify Premium'
-              : 'Audio source: Automatic'
+              ? t('Audio source: Spotify Premium')
+              : t('Audio source: Automatic')
       );
       if (!trackId) return;
       sessionPins.delete(trackId);
@@ -1878,7 +1882,7 @@ export const useAppStore = create<AppState>((set, get) => {
           void refreshStreamInfo(updated);
         }
       }
-      get().showToast('Local audio file linked.');
+      get().showToast(t('Local audio file linked.'));
     },
 
     overrideTrackYtSource: async (track, ytVideoId) => {
@@ -1910,7 +1914,7 @@ export const useAppStore = create<AppState>((set, get) => {
           void refreshStreamInfo(nextTrack);
         }
       }
-      get().showToast('Audio source updated to YouTube version.');
+      get().showToast(t('Audio source updated to YouTube version.'));
     },
 
     updateSettings: async (rawPatch, options) => {
@@ -1923,11 +1927,11 @@ export const useAppStore = create<AppState>((set, get) => {
 
       if (typeof patch.demoMode === 'boolean' && patch.demoMode !== prev.demoMode) {
         if (!electron) {
-          get().showToast('Demo mode is always active in browser preview.');
+          get().showToast(t('Demo mode is always active in browser preview.'));
           delete patch.demoMode;
           if (Object.keys(patch).length === 0) return;
         } else if (patch.demoMode && !nextDeveloperMode) {
-          get().showToast('Demo mode is inside developer mode — enable developer mode first (Ctrl+Shift+G).');
+          get().showToast(t('Demo mode is inside developer mode — enable developer mode first (Ctrl+Shift+G).'));
           return;
         }
       }
@@ -1960,6 +1964,7 @@ export const useAppStore = create<AppState>((set, get) => {
       applySilentLock(next);
       setDemoSimulation(toDemoSimulation(next));
       set({ settings: next });
+      applyLanguage(next.language);
 
       if (
         prev.demoLatencyMs !== next.demoLatencyMs ||
@@ -1967,8 +1972,8 @@ export const useAppStore = create<AppState>((set, get) => {
         prev.demoFailSync !== next.demoFailSync
       ) {
         get().logDev(
-          `Demo simulation • latency ${next.demoLatencyMs} ms • playback error ` +
-            `${next.demoFailPlayback ? 'ON' : 'off'} • sync error ${next.demoFailSync ? 'ON' : 'off'}`,
+          t('Demo simulation • latency {0} ms • playback error ', next.demoLatencyMs) +
+            t('{0} • sync error {1}', next.demoFailPlayback ? 'ON' : 'off', next.demoFailSync ? 'ON' : 'off'),
           next.demoFailPlayback || next.demoFailSync ? 'warn' : 'info'
         );
       }
@@ -1977,8 +1982,8 @@ export const useAppStore = create<AppState>((set, get) => {
         get().logDev(`Developer mode ${next.developerMode ? 'enabled' : 'disabled'}`);
         get().showToast(
           next.developerMode
-            ? `Developer mode enabled${next.devSilentLock ? ' — silent lock active' : ''}`
-            : 'Developer mode disabled'
+            ? t('Developer mode enabled{0}', next.devSilentLock ? t(' — silent lock active') : '')
+            : t('Developer mode disabled')
         );
       } else if (prev.devSilentLock !== next.devSilentLock && next.developerMode) {
         get().logDev(`Silent lock ${next.devSilentLock ? 'enabled' : 'disabled'}`, 'warn');
@@ -2147,11 +2152,11 @@ export const useAppStore = create<AppState>((set, get) => {
           playbackError: null
         });
 
-        get().logDev(`Demo mode ${next.demoMode ? 'enabled (demo bridge)' : 'disabled (live bridge)'}`);
+        get().logDev(`Demo mode ${next.demoMode ? t('enabled (demo bridge)') : t('disabled (live bridge)')}`);
         get().showToast(
           next.demoMode
-            ? 'Demo mode enabled — sample library active'
-            : 'Demo mode disabled — switched to live desktop mode'
+            ? t('Demo mode enabled — sample library active')
+            : t('Demo mode disabled — switched to live desktop mode')
         );
         return;
       }
@@ -2168,7 +2173,7 @@ export const useAppStore = create<AppState>((set, get) => {
 
       if (formatChanged || sourceChanged) {
         if (formatChanged) {
-          get().showToast('Audio quality changed.');
+          get().showToast(t('Audio quality changed.'));
         }
         if (get().currentTrack) {
           if (get().isPlaying && !next.demoMode) {
@@ -2182,14 +2187,14 @@ export const useAppStore = create<AppState>((set, get) => {
         if (get().activeEngine === 'ytmusic') {
           void getAsioBridge().playback.ytmusic.setRate(next.playbackRate).catch(() => {});
         }
-        get().showToast(`Playback speed: ${next.playbackRate}x`);
+        get().showToast(t('Playback speed: {0}x', next.playbackRate));
       }
     },
 
     clearAudioCache: async () => {
       const cleared = await getAsioBridge().playback.clearCache();
       get().showToast(
-        cleared > 0 ? 'Temporary files cleared.' : 'No temporary files to clear.'
+        cleared > 0 ? t('Temporary files cleared.') : t('No temporary files to clear.')
       );
     },
 
@@ -2197,7 +2202,7 @@ export const useAppStore = create<AppState>((set, get) => {
 
     resetDemoData: async () => {
       if (!get().settings.demoMode) {
-        get().showToast('Demo data can only be reset while Demo mode is enabled.');
+        get().showToast(t('Demo data can only be reset while Demo mode is enabled.'));
         return;
       }
       cancelPendingLoad();
@@ -2245,7 +2250,7 @@ export const useAppStore = create<AppState>((set, get) => {
         playbackError: null
       });
       get().logDev('Demo data reset', 'warn');
-      get().showToast('Demo data restored to defaults');
+      get().showToast(t('Demo data restored to defaults'));
     },
 
     toggleDeveloperMode: () =>
@@ -2275,14 +2280,14 @@ export const useAppStore = create<AppState>((set, get) => {
     regenerateDevicePin: async () => {
       const info = await getAsioBridge().devices.regeneratePin();
       set({ localDeviceInfo: info });
-      get().showToast('New pairing code generated.');
+      get().showToast(t('New pairing code generated.'));
     },
 
     pairDevice: async (host, port, pin) => {
       const paired = await getAsioBridge().devices.pair(host, port, pin);
       const list = await getAsioBridge().devices.list().catch(() => [paired]);
       set({ remoteDevices: list });
-      get().showToast(`Paired with ${paired.deviceName}.`);
+      get().showToast(t('Paired with {0}.', paired.deviceName));
     },
 
     unpairDevice: async (deviceId) => {
@@ -2295,7 +2300,7 @@ export const useAppStore = create<AppState>((set, get) => {
             ? 'html5'
             : s.activeEngine
       }));
-      get().showToast('Device unpaired.');
+      get().showToast(t('Device unpaired.'));
     },
 
     setActiveRemoteDevice: (deviceId) => {
@@ -2341,7 +2346,7 @@ export const useAppStore = create<AppState>((set, get) => {
             }
           : {})
       });
-      get().showToast(`Now controlling ${peer.deviceName}.`);
+      get().showToast(t('Now controlling {0}.', peer.deviceName));
     },
 
     transferPlaybackToDevice: async (deviceId) => {
@@ -2370,15 +2375,15 @@ export const useAppStore = create<AppState>((set, get) => {
         ...(remoteState ? { isPlaying: remoteState.isPlaying } : {})
       });
       const peerName =
-        get().remoteDevices.find((d) => d.deviceId === deviceId)?.deviceName ?? 'Other device';
-      get().showToast(`Playback transferred to ${peerName}.`);
+        get().remoteDevices.find((d) => d.deviceId === deviceId)?.deviceName ?? t('Other device');
+      get().showToast(t('Playback transferred to {0}.', peerName));
     },
 
     pullPlaybackFromDevice: async (deviceId) => {
       const peer = get().remoteDevices.find((d) => d.deviceId === deviceId);
       const st = peer?.playbackState;
       if (!st?.currentTrack || st.queue.length === 0) {
-        get().showToast('Nothing is playing on this device.');
+        get().showToast(t('Nothing is playing on this device.'));
         return;
       }
       void getAsioBridge()
@@ -2386,7 +2391,7 @@ export const useAppStore = create<AppState>((set, get) => {
         .catch(() => {});
       set({ activeRemoteDeviceId: null });
       await loadAndPlayIndex(st.queue, Math.max(0, st.currentIndex), st.currentTimeMs / 1000);
-      get().showToast('Playback moved to this computer.');
+      get().showToast(t('Playback moved to this computer.'));
     },
 
     syncDeviceLibrary: async (deviceId) => {
@@ -2394,7 +2399,7 @@ export const useAppStore = create<AppState>((set, get) => {
       const snap = await getAsioBridge().library.getSnapshot();
       set({ library: snap });
       get().showToast(
-        `Library synced · ${res.playlistCount} ${res.playlistCount === 1 ? 'playlist' : 'playlists'}, ${res.favoriteCount} ${res.favoriteCount === 1 ? 'like' : 'likes'}.`
+        t('Library synced · {0} {1}, {2} {3}.', res.playlistCount, res.playlistCount === 1 ? 'playlist' : 'playlists', res.favoriteCount, res.favoriteCount === 1 ? 'like' : 'likes')
       );
     },
 
@@ -2405,7 +2410,7 @@ export const useAppStore = create<AppState>((set, get) => {
       }
       if (!minutes || minutes <= 0) {
         set({ sleepTimerEndsAt: null, sleepTimerEndOfTrack: false });
-        get().showToast('Sleep timer turned off.');
+        get().showToast(t('Sleep timer turned off.'));
         return;
       }
       const endsAt = Date.now() + minutes * 60_000;
@@ -2428,9 +2433,9 @@ export const useAppStore = create<AppState>((set, get) => {
           audio.pause();
         }
         set({ isPlaying: false, sleepTimerEndsAt: null });
-        get().showToast('Sleep timer: playback paused.');
+        get().showToast(t('Sleep timer: playback paused.'));
       }, minutes * 60_000);
-      get().showToast(`Sleep timer set for ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}.`);
+      get().showToast(t('Sleep timer set for {0} {1}.', minutes, minutes === 1 ? t('minute') : t('minutes')));
     },
 
     setSleepTimerEndOfTrack: (enabled) => {
@@ -2440,7 +2445,7 @@ export const useAppStore = create<AppState>((set, get) => {
       }
       set({ sleepTimerEndsAt: null, sleepTimerEndOfTrack: enabled });
       get().showToast(
-        enabled ? 'Playback will pause after this song.' : 'Sleep timer turned off.'
+        enabled ? t('Playback will pause after this song.') : t('Sleep timer turned off.')
       );
     },
 
@@ -2493,7 +2498,7 @@ export const useAppStore = create<AppState>((set, get) => {
 
     openSpotifyClient: async () => {
       await getAsioBridge().playback.spotify.openClient();
-      get().showToast('Opening Spotify… Press Play again once it opens.');
+      get().showToast(t('Opening Spotify… Press Play again once it opens.'));
     },
 
     playQueue: async (tracks, startIndex = 0) => {
@@ -2517,7 +2522,7 @@ export const useAppStore = create<AppState>((set, get) => {
       const { queue, currentIndex, activeEngine, activeRemoteDeviceId } = get();
       if (activeEngine === 'remote' && activeRemoteDeviceId) {
         void getAsioBridge().devices.sendCommand(activeRemoteDeviceId, { action: 'PLAY_NEXT', track });
-        get().showToast('Playing next on remote device');
+        get().showToast(t('Playing next on remote device'));
         return;
       }
       if (queue.length === 0 || currentIndex < 0) {
@@ -2528,14 +2533,14 @@ export const useAppStore = create<AppState>((set, get) => {
       nextQueue.splice(currentIndex + 1, 0, track);
       set({ queue: nextQueue });
       if (get().isShuffled) shuffleState.upNext.unshift(track.canonicalId);
-      get().showToast('Playing next');
+      get().showToast(t('Playing next'));
     },
 
     addToQueue: (track) => {
       const { queue, currentIndex, activeEngine, activeRemoteDeviceId } = get();
       if (activeEngine === 'remote' && activeRemoteDeviceId) {
         void getAsioBridge().devices.sendCommand(activeRemoteDeviceId, { action: 'ADD_TO_QUEUE', track });
-        get().showToast('Added to remote device queue');
+        get().showToast(t('Added to remote device queue'));
         return;
       }
       if (queue.length === 0 || currentIndex < 0) {
@@ -2543,7 +2548,7 @@ export const useAppStore = create<AppState>((set, get) => {
         return;
       }
       set({ queue: [...queue, track] });
-      get().showToast('Added to queue');
+      get().showToast(t('Added to queue'));
     },
 
     moveInQueue: (from, to) => {
@@ -2630,7 +2635,7 @@ export const useAppStore = create<AppState>((set, get) => {
           set({ isPlaying });
           const message = err instanceof Error ? err.message : String(err);
           get().logDev(`Spotify play/pause error: ${message}`, 'error');
-          get().showToast('Spotify player did not respond. Restart the song.');
+          get().showToast(t('Spotify player did not respond. Restart the song.'));
         });
         return;
       }

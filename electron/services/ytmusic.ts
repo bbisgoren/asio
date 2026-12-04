@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { spawn, type ChildProcess } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -468,12 +469,12 @@ export class YouTubeMusicService {
         else resolve(state!);
       };
 
-      this.activeLoginCleanup = () => finish(new Error('The YouTube Music sign-in window was closed.'));
+      this.activeLoginCleanup = () => finish(new Error(t('The YouTube Music sign-in window was closed.')));
 
       child.once('error', (err) => finish(err));
       child.once('exit', () => {
         if (!settled) {
-          finish(new Error('The YouTube Music sign-in window was closed.'));
+          finish(new Error(t('The YouTube Music sign-in window was closed.')));
         }
       });
 
@@ -592,7 +593,7 @@ export class YouTubeMusicService {
     if (!browserPath) {
       // Google rejects embedded windows as potentially insecure.
       throw new Error(
-        'A Chromium-based browser (Chrome, Edge, Brave, or Vivaldi) is required to sign in to YouTube Music.'
+        t('A Chromium-based browser (Chrome, Edge, Brave, or Vivaldi) is required to sign in to YouTube Music.')
       );
     }
     return this.connectWithBrowserWindowLogin(browserPath);
@@ -685,7 +686,7 @@ export class YouTubeMusicService {
     description?: string,
     videoIds: string[] = []
   ): Promise<{ id: string; title: string }> {
-    const cleanTitle = title.trim() || 'ASIO Playlist';
+    const cleanTitle = title.trim() || t('ASIO Playlist');
     const resp = await this.postInnerTube(
       'https://music.youtube.com/youtubei/v1/playlist/create?prettyPrint=false',
       {
@@ -701,7 +702,7 @@ export class YouTubeMusicService {
 
     const rawId = findFirstStringByKey(resp, 'playlistId');
     if (!rawId) {
-      throw new Error('Could not create the YouTube Music playlist.');
+      throw new Error(t('Could not create the YouTube Music playlist.'));
     }
 
     if (videoIds.length > 100) {
@@ -899,7 +900,7 @@ export class YouTubeMusicService {
     const parsed = parseYouTubePlaylistUrl(rawUrl);
     if (!parsed) {
       throw new Error(
-        'Enter a valid YouTube or YouTube Music playlist link (for example, https://music.youtube.com/playlist?list=...)'
+        t('Enter a valid YouTube or YouTube Music playlist link (for example, https://music.youtube.com/playlist?list=...)')
       );
     }
 
@@ -923,10 +924,10 @@ export class YouTubeMusicService {
 
     const tracks = parseBrowseTracks(root);
     if (tracks.length === 0) {
-      throw new Error('No tracks were found in this YouTube playlist, or the playlist is private.');
+      throw new Error(t('No tracks were found in this YouTube playlist, or the playlist is private.'));
     }
 
-    const title = extractPlaylistTitle(root) ?? 'YouTube Music Playlist';
+    const title = extractPlaylistTitle(root) ?? t('YouTube Music Playlist');
     return {
       sourcePlatform: 'YOUTUBE_MUSIC',
       title,
@@ -1042,7 +1043,7 @@ export class YouTubeMusicService {
             | undefined)
             ?.map((r) => r.text ?? '')
             .join('')
-            .trim() || 'YouTube Music Playlist';
+            .trim() || t('YouTube Music Playlist');
         const thumbs = (
           (item.thumbnailRenderer as Record<string, unknown> | undefined)?.musicThumbnailRenderer as
             | Record<string, unknown>
@@ -1318,7 +1319,7 @@ export class YouTubeMusicService {
     }
 
     throw new Error(
-      `Could not resolve the YouTube Music audio stream (${videoId}): ${lastErr instanceof Error ? lastErr.message : String(lastErr)}`
+      t('Could not resolve the YouTube Music audio stream ({0}): {1}', videoId, lastErr instanceof Error ? lastErr.message : String(lastErr))
     );
   }
 
@@ -1563,7 +1564,7 @@ function parseSubtitleMetadata(subtitleRuns: string[]): {
   );
 
   return {
-    primaryArtist: metaParts[0] ?? 'Unknown artist',
+    primaryArtist: metaParts[0] ?? t('Unknown artist'),
     albumTitle: metaParts[1],
     durationMs
   };
@@ -1726,7 +1727,7 @@ export function parseDiscoverShelves(root: unknown): DiscoverSection[] {
       .map((r) => r.text ?? '')
       .join('')
       .trim();
-    const title = rawTitle || 'YouTube Music Discover';
+    const title = rawTitle || t('YouTube Music Discover');
     if (seenTitles.has(title)) continue;
 
     const songsFromResponsive = parseSearchTracks(shelf);
