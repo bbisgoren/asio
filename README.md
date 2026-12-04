@@ -1,121 +1,173 @@
-# ASIO — All Songs In One
+<p align="center">
+  <img src="assets/banner.png" alt="ASIO: çalma listesi ekranı" width="100%">
+</p>
 
-**ASIO**, Spotify ve Apple Music kitaplıklarını, beğenilen şarkıları ve çalma listelerini tek masaüstü arayüzünde birleştiren, bilgisayarındaki yerel ses dosyalarıyla (`FLAC`, `WAV`, `MP3`, `M4A`, `OGG`, `OPUS`) çevrimiçi akışı aynı çalma kuyruğunda buluşturan açık kaynaklı bir **Windows masaüstü müzik istemcisidir**.
+<p align="center">
+  ASIO, Spotify, YouTube Music ve Apple Music kitaplıklarını bilgisayarındaki ses dosyalarıyla aynı arayüzde toplayan bir Windows müzik istemcisidir.
+</p>
 
----
+<p align="center">
+  <a href="https://github.com/barisisgoren/asio/actions/workflows/ci.yml"><img src="https://github.com/barisisgoren/asio/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <img src="https://img.shields.io/badge/lisans-MIT-blue" alt="Lisans: MIT">
+  <img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-1.0.0-informational" alt="Sürüm 1.0.0">
+  <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D4" alt="Windows 10 ve 11">
+  <img src="https://img.shields.io/badge/Electron-34-47848F?logo=electron&logoColor=white" alt="Electron 34">
+  <img src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black" alt="React 19">
+  <img src="https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white" alt="TypeScript 5">
+</p>
 
-## Öne Çıkan Özellikler
+<p align="center">
+  <a href="#önizleme">Önizleme</a> ·
+  <a href="#özellikler">Özellikler</a> ·
+  <a href="#mimari">Mimari</a> ·
+  <a href="#kurulum">Kurulum</a> ·
+  <a href="#yol-haritası">Yol haritası</a> ·
+  <a href="docs/TEKNIK.md">Teknik rehber</a>
+</p>
 
-- **Tek Birleşik Kitaplık ve Çift Yönlü Eşitleme:** Spotify (OAuth 2.0 PKCE) ve Apple Music (ücretsiz gömülü web girişi veya manuel anahtar) hesaplarındaki çalma listelerini ve beğenileri çeker; ASIO içinde yaptığın beğeni/liste değişikliklerini bağlı hesaplarına geri yazar.
-- **Bilgisayarım (Kayıpsız Yerel Müzik):** Klasörlerini veya ses dosyalarını kopyalamadan olduğu yerden tarar (`ID3v2`, `FLAC STREAMINFO/Vorbis`, `WAV RIFF/INFO`, `M4A/MP4`, `OGG/Opus` etiket, süre ve gömülü kapak okuma). Şarkı bilgisayarında varsa önce kayıpsız yerel dosyadan, yoksa çevrimiçi kaynaktan otomatik çalar.
-- **Listeleri Taşı (SongShift Tarzı Aktarım):** Giriş yapmadan bile herkese açık Spotify ve Apple Music liste/albüm bağlantılarını önizleyip ASIO yerel kitaplığına, Spotify'a veya Apple Music'e eşleştirerek aktarır.
-- **Senkronize Şarkı Sözleri ve Tam Ekran Tuvali:** LRCLIB üzerinden saniyeye duyarlı tıkla-sar şarkı sözleri; **Kapak**, **Sanatçı** ve **Sözler** görünümlü sürükleyici tam ekran oynatıcı.
-- **Uyarlanabilir v3 Arayüz:** Pencere boyutuna göre **Tam** (`≥1100px`), **Kompakt** (`720–1099px`) ve **Mobil** (`<720px`) düzene kesintisiz geçiş; Windows medya tuşları (`MediaSession`) desteği.
-- **Yerel Güvenlik:** Hesap oturum anahtarları Windows **DPAPI** (`Electron safeStorage`) ile şifrelenerek yalnızca kendi bilgisayarında saklanır; kütüphane verisi atomik yazma ve `.bak` yedek kurtarma korumalıdır.
+## Önizleme
 
----
+![Çalma, arama, sözler ve tema ayarları](assets/demo.gif)
 
-## Gereksinimler
+[Yüksek kaliteli video (MP4, 41 sn, sessiz)](assets/demo.mp4). Bu sayfadaki bütün görüntüler demo modundan alındı; şarkılar, sanatçılar ve sözler kurgudur.
 
-- **Windows 10 / 11 (x64)**
-- **Node.js 20+** ve **npm 10+**
+| | |
+| --- | --- |
+| ![Çalma listesi](assets/screenshots/playlist.png) | ![Arama sonuçları](assets/screenshots/search.png) |
+| ![Sanatçı sayfası](assets/screenshots/artist.png) | ![Sıra paneli](assets/screenshots/queue.png) |
+| ![Zamanlı şarkı sözleri](assets/screenshots/lyrics.png) | ![Liste taşıma](assets/screenshots/transfer.png) |
+| ![Görünüm ayarları](assets/screenshots/appearance.png) | ![Açık tema](assets/screenshots/light.png) |
 
----
+## Özellikler
 
-## Kurulum ve Çalıştırma
+### Kaynaklar
 
-```bash
-# 1. Bağımlılıkları kur
+| Kaynak | Kitaplık ve listeler | Çalma | Yazma | Gereken |
+| --- | --- | --- | --- | --- |
+| Spotify | Var | ASIO içinde | Beğeni ve listeler | Premium hesap, VMP imzalı derleme |
+| YouTube Music | Var | ASIO içinde | Yok (salt okunur) | Reklamsız dinleme için Premium |
+| Apple Music | Var | Yok; şarkı başka bir kaynaktan çalınır | Beğeni ve listeler | Apple hesabı |
+| Bilgisayarındaki dosyalar | Var | ASIO içinde | Dosyalara dokunulmaz | FLAC, WAV, MP3, M4A, OGG, OPUS |
+
+Spotify için API anahtarı ya da Client ID gerekmez. Açılan pencerede kendi hesabınla giriş yaparsın.
+
+### Dinleme
+
+Farklı kaynaklardan gelen şarkılar aynı kuyrukta çalar. Sıradaki şarkıları sürükleyerek yeniden dizebilir, kuyruk bitince benzer şarkılarla devam etmesini isteyebilirsin. Uyku zamanlayıcısı, karıştırma ve tekrar modları çalar çubuğundan ve Ayarlar'dan yönetilir. Şarkı sözleri LRCLIB'den gelir; zaman damgalı sözlerde bir satıra tıklamak şarkıyı o noktaya sarar.
+
+### Kitaplık
+
+Sanatçı ve albüm sayfaları, kaydedilen albümler ve takip edilen sanatçılar vardır. Listeyi Spotify'da, Apple Music'te ya da yalnız ASIO'da oluşturabilirsin. Liste taşıma ekranı herkese açık bir bağlantıyı okur, şarkıları ISRC ve ad benzerliğiyle eşleştirir ve seçtiğin hedefe aktarır.
+
+### Masaüstü
+
+Kapatınca tepside çalmaya devam etme, mini oynatıcı, genel medya tuşları, Windows ile başlatma (paketli sürümde), yerel ağdan cihaz kontrolü, koyu ve açık tema. Pencere daraldıkça düzen tam, kompakt ve mobil görünüme geçer. Arayüz şimdilik yalnız Türkçedir.
+
+## Mimari
+
+```mermaid
+flowchart TD
+  UI[React arayüzü] --> P[preload: window.asio]
+  P --> M[Electron ana süreç]
+  M --> S[Spotify: gizli web oynatıcı, Widevine]
+  M --> Y[YouTube Music: web oynatıcı ve yedek akış]
+  M --> A[Apple Music: kitaplık ve listeler]
+  M --> L[Yerel dosyalar: tarayıcı ve ses sunucusu]
+  M --> D[(Yerel depo: JSON ve DPAPI)]
+  M --> N[Yerel ağ cihaz kontrolü]
+```
+
+![Mimari görseli](assets/architecture.png)
+
+Arayüz Node API'lerine erişmez; her istek `preload.ts` içindeki köprüden ana sürece gider. Spotify sesi, görünmeyen bir pencerede çalışan web oynatıcıdan gelir ve 90 saniye boşta kalınca pencere kapatılır. Ayrıntılar [teknik rehberde](docs/TEKNIK.md).
+
+## Kurulum
+
+### Gereksinimler
+
+- Windows 10 veya 11 (x64)
+- Node.js 22 LTS ve npm 10 (Node 26'da Electron arşivi açılırken sorun görüldü)
+- Git
+- Spotify'dan ses almak için Python 3 ve ücretsiz bir Castlabs EVS hesabı
+
+### Çalıştırma
+
+```powershell
+git clone https://github.com/barisisgoren/asio.git
+cd asio
 npm install
-
-# 2. Masaüstü uygulamasını geliştirme modunda başlat (Vite + Electron)
 npm run dev
 ```
 
-Yalnızca arayüzü tarayıcıda (sessiz **Demo Modu** ile) önizlemek için:
+Hesap bağlamadan arayüzü denemek için tarayıcıda demo modu:
 
-```bash
+```powershell
 npm run dev:renderer
 ```
 
----
+Sonra `http://localhost:5173` adresini aç.
 
-## Derleme ve Windows Kurulum Paketi (`.exe`)
+### Spotify için Widevine imzası
 
-```bash
-# Tip kontrolü ve birim testleri
-npm run typecheck
-npm test
+Spotify ses lisansını yalnız VMP imzalı uygulamalara verir. ASIO bu yüzden [Castlabs Electron](https://github.com/castlabs/electron-releases) kullanır. İmzasız derlemede Spotify şarkıları çalmaz, diğer kaynaklar çalışır.
 
-# Üretim derlemesi (dist + dist-electron)
-npm run build
+```powershell
+python -m venv .venv-evs
+.venv-evs\Scripts\python -m pip install castlabs-evs
+.venv-evs\Scripts\python -m castlabs_evs.account signup
+.venv-evs\Scripts\python -m castlabs_evs.vmp sign-pkg node_modules\electron\dist
+```
 
-# Windows kurulum sihirbazı (NSIS .exe) ve taşınabilir (Portable .exe) paket üretimi
+Hesabın varsa `signup` yerine `reauth` kullan. Son komutu Electron her yeniden kurulduğunda tekrarla.
+
+### Kurulum paketi
+
+```powershell
 npm run dist:win
 ```
 
-Üretilen kurulum ve taşınabilir `.exe` dosyaları `release/` klasörüne kaydedilir.
+NSIS kurulum dosyası ve taşınabilir `.exe` `release/` klasörüne yazılır. Paketleme sırasında VMP imzası otomatik atılır (`scripts/evs-sign.cjs`), imza doğrulanmazsa paket üretilmez. Windows kod imzası yoktur, bu yüzden SmartScreen uyarı gösterebilir. Henüz hazır paket yayımlanmadı.
 
----
+## Kullanım
 
-## Hesap Bağlama Notları
-
-### Apple Music
-1. **Ayarlar › Hesaplar** sekmesinden **Apple Music ile giriş yap** düğmesine tıkla.
-2. Açılan pencerede Apple hesabınla giriş yaptığında oturum otomatik olarak bağlanır (\$99 Apple Developer üyeliği gerekmez).
-
-### Spotify
-1. [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) üzerinden ücretsiz bir uygulama oluştur.
-2. **Redirect URI** alanına `http://127.0.0.1:43821/callback` adresini ekle.
-3. Aldığın **Client ID** değerini **Ayarlar › Gelişmiş › Bağlantı ayarları** bölümüne yapıştırıp **Ayarlar › Hesaplar** sekmesinden **Spotify ile bağlan** düğmesine tıkla.
-
----
-
-## Klavye Kısayolları
+Ayarlar > Bağlantılar bölümünden hesaplarını bağla. Yerel müzik için Bilgisayarım sayfasından klasör ekle. Spotify'da kendi geliştirici uygulamanı kullanmak istersen Client ID'yi Ayarlar > Gelişmiş altına girebilirsin (Redirect URI: `http://127.0.0.1:43821/callback`).
 
 | Kısayol | İşlev |
 | --- | --- |
-| `Space` | Oynat / Duraklat |
-| `Ctrl + K` | Hızlı arama kutusuna odaklan |
-| `Esc` | Tam ekran oynatıcıdan veya açık pencerelerden çık |
-| `Ctrl + Shift + G` | Geliştirici seçeneklerini aç / kapat |
-| `Ctrl + Shift + D` | Demo modunu aç / kapat *(geliştirici modunda)* |
+| `Space` | Oynat veya duraklat |
+| `Ctrl+K` | Arama kutusu |
+| `←` `→` | 5 saniye geri veya ileri sar |
+| `Ctrl+←` `Ctrl+→` | Önceki veya sonraki şarkı |
+| `Ctrl+↑` `Ctrl+↓` | Ses |
+| `M` `S` `R` | Sessize al, karıştır, tekrar |
+| `F` `L` `Q` | Tam ekran, sözler, sıra |
+| `Alt+←` `Alt+→` | Sayfalarda geri ve ileri |
+| `?` | Kısayol listesi |
 
----
+## Yol haritası
 
-## Proje Yapısı
+- [ ] Podcast arama ve dinleme
+- [ ] Ses seviyesi eşitleme
+- [ ] Kitaplıkta arama, sıralama ve klasörler
+- [ ] Yerel dinleme istatistikleri
+- [ ] İngilizce arayüz
+- [ ] Hazır kurulum paketi yayını
+- [ ] Desteklenen bir Electron sürümüne yükseltme (34 artık güncelleme almıyor)
+- [ ] Yerel ağ kontrolünde şifreleme
 
-```text
-ASIO/
-├── electron/
-│   ├── main.ts                 # Çerçevesiz Electron penceresi ve IPC işleyicileri
-│   ├── preload.ts              # Tip güvenli window.asio köprüsü (contextBridge)
-│   ├── types.ts                # Paylaşılan veri ve ayar modelleri
-│   └── services/
-│       ├── appleMusic.ts       # Apple Music API v1, gömülü web girişi ve link ayrıştırıcı
-│       ├── audioProxy.ts       # Yerel HTTP Range ses ve gömülü kapak sunucusu
-│       ├── audioQuality.ts     # Ses kalitesi ve codec seçici
-│       ├── localMusic.ts       # Sıfır bağımlılıklı yerel ses tarayıcı ve etiket okuyucu
-│       ├── matcher.ts          # ISRC + Jaro-Winkler çapraz platform eşleştirme motoru
-│       ├── shiftEngine.ts      # Platformlar arası çalma listesi aktarım motoru
-│       ├── spotify.ts          # Spotify OAuth 2.0 PKCE ve Web API istemcisi
-│       ├── store.ts            # Atomik JSON + DPAPI şifreli yerel veri deposu
-│       └── syncEngine.ts       # İki yönlü Pull / Outbox Push senkronizasyon motoru
-├── src/
-│   ├── components/             # Oynatıcı, kenar çubuğu, sağ tık menüsü, tam ekran, modallar
-│   ├── pages/                  # Ana Sayfa, Keşfet, Bilgisayarım, Listeler, Taşıma, Ayarlar
-│   ├── hooks/                  # Uyarlanabilir düzen ve senkronize şarkı sözü hook'ları
-│   ├── store/useAppStore.ts    # Zustand durum yönetimi, Audio motoru ve MediaSession
-│   └── data/                   # Çevrimdışı SVG kapak üreticisi ve telifsiz Demo köprüsü
-├── build/                      # Uygulama ikonları (icon.ico, icon.png)
-└── tests/                      # Birim testleri (matcher, shift, audioQuality, localMusic, store)
-```
+## Bilinen sınırlar
 
----
+- Spotify ve YouTube Music bağlantısı resmî olmayan web uçlarına dayanır. Bu servisler değişince bozulabilir ve kullanım koşulları açısından risk sana aittir.
+- Yerel ağdan cihaz kontrolü şifresizdir. Güvenmediğin ağlarda Ayarlar > Uygulama altından kapat.
+- Çevrimdışı indirme yoktur.
 
-## Yasal Uyarı
+## Katkı
 
-Bu proje kişisel kullanım ve eğitim amacıyla geliştirilmiş bağımsız bir açık kaynak istemcisidir; Spotify AB, Apple Inc. veya Google LLC ile herhangi bir bağlantısı veya resmi ortaklığı yoktur. Tüm ticari markalar ilgili sahiplerine aittir.
+Hata bildirimi ve katkı adımları [CONTRIBUTING.md](CONTRIBUTING.md) dosyasında.
+
+## Yasal not
+
+ASIO bağımsız bir açık kaynak projesidir. Spotify AB, Google LLC ya da Apple Inc. ile bağlantısı yoktur. Ticari markalar sahiplerine aittir.
 
 ## Lisans
 
