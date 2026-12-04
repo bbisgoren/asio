@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 
 export type LayoutMode = 'full' | 'compact' | 'mobile';
 
-/** Pencere genişliği eşikleri: ≥1100 tam, 720–1099 kompakt, <720 mobil. */
+/** Window width thresholds: ≥1100 full, 720–1099 compact, <720 mobile. */
 export const LAYOUT_BREAKPOINTS = { compact: 1100, mobile: 720 } as const;
 const HYSTERESIS = 16;
 
@@ -17,19 +17,19 @@ function rawMode(width: number): LayoutMode {
 function modeFor(width: number, prev?: LayoutMode): LayoutMode {
   const next = rawMode(width);
   if (!prev || next === prev) return next;
-  // Eşik çevresinde titremeyi önlemek için eşiği HYSTERESIS kadar geçmeden mod değiştirme.
+  // Require crossing the threshold by HYSTERESIS before switching modes to avoid flicker near the boundary.
   return rawMode(width + (RANK[next] < RANK[prev] ? HYSTERESIS : -HYSTERESIS));
 }
 
-/** Pencere boyutuna göre uygulama düzenini döndürür ve yeniden boyutlandırmada günceller. */
+/** Returns the layout mode for the current window size and updates on resize. */
 export function useLayoutMode(): LayoutMode {
   const [mode, setMode] = useState<LayoutMode>(() =>
     typeof window === 'undefined' ? 'full' : modeFor(window.innerWidth)
   );
 
   useEffect(() => {
-    // Ekran yenileme döngüsüne bağlı değildir: gizli ya da tepsideki pencere de doğru düzende kalır.
-    // Aynı mod dönerse React yeniden çizmez.
+    // Not tied to the render loop, so hidden or tray windows also stay in the right layout.
+    // React skips re-rendering if the same mode is returned.
     const onResize = () => setMode((prev) => modeFor(window.innerWidth, prev));
     window.addEventListener('resize', onResize);
     onResize();

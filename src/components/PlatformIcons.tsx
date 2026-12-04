@@ -1,12 +1,12 @@
 interface IconProps {
   className?: string;
   size?: number;
-  /** Yanında görünür etiket varsa ikonu ekran okuyuculardan gizler. */
+  /** Hides the icon from screen readers when a visible label sits next to it. */
   decorative?: boolean;
 }
 
 /**
- * ASIO marka logosu (public/icon.svg ile uyumlu yuvarlatılmış kare + mercan ekolayzır).
+ * ASIO brand logo (rounded square + coral equalizer matching public/icon.svg).
  */
 export function AsioLogo({ className = '', size = 26, decorative }: IconProps) {
   return (
@@ -48,7 +48,7 @@ export function AsioLogo({ className = '', size = 26, decorative }: IconProps) {
 }
 
 /**
- * Spotify vektör ikonu.
+ * Spotify vector icon.
  */
 export function SpotifyGlyph({ className = 'text-[#1ed760]', size = 15, decorative }: IconProps) {
   return (
@@ -67,7 +67,7 @@ export function SpotifyGlyph({ className = 'text-[#1ed760]', size = 15, decorati
 }
 
 /**
- * Apple Music vektör ikonu.
+ * Apple Music vector icon.
  */
 export function AppleMusicGlyph({ className = 'text-[#fa243c]', size = 15, decorative }: IconProps) {
   return (
@@ -86,7 +86,7 @@ export function AppleMusicGlyph({ className = 'text-[#fa243c]', size = 15, decor
 }
 
 /**
- * YouTube Music vektör ikonu.
+ * YouTube Music vector icon.
  */
 export function YouTubeMusicGlyph({ className = 'text-[#ff0033]', size = 15, decorative }: IconProps) {
   return (
@@ -105,7 +105,7 @@ export function YouTubeMusicGlyph({ className = 'text-[#ff0033]', size = 15, dec
 }
 
 /**
- * Bilgisayarım (yerel müzik dosyaları) ikonu.
+ * My Computer (local music files) icon.
  */
 export function LocalMusicGlyph({ className = 'text-emerald-400', size = 15, decorative }: IconProps) {
   return (
@@ -115,7 +115,7 @@ export function LocalMusicGlyph({ className = 'text-emerald-400', size = 15, dec
       viewBox="0 0 24 24"
       fill="none"
       aria-hidden={decorative ? true : undefined}
-      aria-label={decorative ? undefined : 'Bilgisayarım'}
+      aria-label={decorative ? undefined : 'My Computer'}
       className={`shrink-0 ${className}`}
     >
       <rect x="2.5" y="4" width="19" height="13" rx="2.5" stroke="currentColor" strokeWidth="2" />

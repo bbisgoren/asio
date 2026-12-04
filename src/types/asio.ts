@@ -88,7 +88,7 @@ export function formatDuration(ms: number): string {
 }
 
 export function formatArtists(artists: Array<{ name: string }>): string {
-  return artists.map((a) => a.name).join(', ') || 'Bilinmeyen Sanatçı';
+  return artists.map((a) => a.name).join(', ') || 'Unknown artist';
 }
 
 export function formatFileSize(bytes?: number): string {

@@ -17,7 +17,7 @@ function buildMinimalWav(durationSec: number, sampleRate = 44_100): Buffer {
   const byteRate = sampleRate * channels * (bitsPerSample / 8);
   const dataSize = byteRate * durationSec;
 
-  // INFO chunk with INAM ("Gece Frekansı") and IART ("Kuzey Sinyali")
+  // INFO chunk with INAM ("Night Frequency") and IART ("North Signal")
   const makeSub = (id: string, val: string) => {
     const strBuf = Buffer.from(`${val}\0`, 'utf8');
     const pad = strBuf.length % 2 === 1 ? 1 : 0;
@@ -29,8 +29,8 @@ function buildMinimalWav(durationSec: number, sampleRate = 44_100): Buffer {
   };
   const infoBody = Buffer.concat([
     Buffer.from('INFO', 'ascii'),
-    makeSub('INAM', 'Gece Frekansı'),
-    makeSub('IART', 'Kuzey Sinyali')
+    makeSub('INAM', 'Night Frequency'),
+    makeSub('IART', 'North Signal')
   ]);
   const listChunk = Buffer.alloc(8 + infoBody.length);
   listChunk.write('LIST', 0, 'ascii');
@@ -77,7 +77,7 @@ function buildMinimalFlac(): Buffer {
 
   // VORBIS_COMMENT (last metadata block = 0x80 | 4)
   const vendor = Buffer.from('ASIO', 'utf8');
-  const comments = ['TITLE=Kuzey Işığı', 'ARTIST=Atlas Ensemble', 'ALBUM=Stüdyo', 'ISRC=TRDM02600005'].map(
+  const comments = ['TITLE=Northern Light', 'ARTIST=Atlas Ensemble', 'ALBUM=Studio', 'ISRC=TRDM02600005'].map(
     (s) => Buffer.from(s, 'utf8')
   );
   const commentParts: Buffer[] = [];
@@ -124,9 +124,9 @@ function buildId3Mp3WithCover(): Buffer {
   apicHdr.writeUInt32BE(apicBody.length, 4);
 
   const frames = Buffer.concat([
-    makeTextFrame('TIT2', 'Son Tramvay'),
-    makeTextFrame('TPE1', 'Lodos'),
-    makeTextFrame('TALB', 'Şehir Işıkları'),
+    makeTextFrame('TIT2', 'Last Tram'),
+    makeTextFrame('TPE1', 'Southwind'),
+    makeTextFrame('TALB', 'City Lights'),
     Buffer.concat([apicHdr, apicBody])
   ]);
 
@@ -149,9 +149,9 @@ function buildId3Mp3WithCover(): Buffer {
 }
 
 test('parseFilenameMetadata strips track numbers and splits Artist - Title', () => {
-  assert.deepEqual(parseFilenameMetadata('D:\\Music\\01 - Kuzey Sinyali - Gece Frekansı.flac'), {
-    artist: 'Kuzey Sinyali',
-    title: 'Gece Frekansı'
+  assert.deepEqual(parseFilenameMetadata('D:\\Music\\01 - North Signal - Night Frequency.flac'), {
+    artist: 'North Signal',
+    title: 'Night Frequency'
   });
   assert.deepEqual(parseFilenameMetadata('/music/04. Quiet Satellites.wav'), {
     title: 'Quiet Satellites'
@@ -165,8 +165,8 @@ test('scanAudioFile parses WAV RIFF/INFO tags, sample rate, bit depth and durati
     fs.writeFileSync(wavPath, buildMinimalWav(2, 44_100));
     const track = scanAudioFile(wavPath);
     assert.ok(track);
-    assert.equal(track.title, 'Gece Frekansı');
-    assert.equal(track.artists[0]?.name, 'Kuzey Sinyali');
+    assert.equal(track.title, 'Night Frequency');
+    assert.equal(track.artists[0]?.name, 'North Signal');
     assert.equal(track.durationMs, 2000);
     assert.equal(track.localSampleRate, 44_100);
     assert.equal(track.localBitDepth, 16);
@@ -183,9 +183,9 @@ test('scanAudioFile parses FLAC STREAMINFO and Vorbis comments', () => {
     fs.writeFileSync(flacPath, buildMinimalFlac());
     const track = scanAudioFile(flacPath);
     assert.ok(track);
-    assert.equal(track.title, 'Kuzey Işığı');
+    assert.equal(track.title, 'Northern Light');
     assert.equal(track.artists[0]?.name, 'Atlas Ensemble');
-    assert.equal(track.albumTitle, 'Stüdyo');
+    assert.equal(track.albumTitle, 'Studio');
     assert.equal(track.isrc, 'TRDM02600005');
     assert.equal(track.durationMs, 10_000);
     assert.equal(track.localBitDepth, 24);
@@ -207,9 +207,9 @@ test('scanAudioFile and extractLocalArtwork read ID3v2 tags and APIC cover art',
     const folderTracks = scanAudioFolder(dir);
     assert.equal(folderTracks.length, 1);
     const track = folderTracks[0];
-    assert.equal(track.title, 'Son Tramvay');
-    assert.equal(track.artists[0]?.name, 'Lodos');
-    assert.equal(track.albumTitle, 'Şehir Işıkları');
+    assert.equal(track.title, 'Last Tram');
+    assert.equal(track.artists[0]?.name, 'Southwind');
+    assert.equal(track.albumTitle, 'City Lights');
     assert.equal(track.hasLocalArtwork, true);
 
     const art = extractLocalArtwork(mp3Path);

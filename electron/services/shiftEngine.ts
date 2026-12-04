@@ -18,7 +18,7 @@ import { YouTubeMusicService } from './ytmusic';
 const MATCH_CONCURRENCY = 4;
 
 const YOUTUBE_READONLY_MESSAGE =
-  'YouTube bağlantısı yalnızca okuma izni taşır; YouTube’a liste aktarılamıyor.';
+  'YouTube connections are read-only; playlists cannot be transferred to YouTube.';
 
 /**
  * SongShift-style cross-platform playlist transfer engine.
@@ -36,7 +36,7 @@ export class ShiftEngine {
   async previewSourceFromUrl(rawUrl: string): Promise<ShiftSourcePreview> {
     const trimmed = rawUrl.trim();
     if (!trimmed) {
-      throw new Error('Lütfen bir Spotify, YouTube Music veya Apple Music çalma listesi linki girin.');
+      throw new Error('Enter a Spotify, YouTube Music, or Apple Music playlist link.');
     }
 
     if (parseAppleMusicUrl(trimmed)) {
@@ -52,7 +52,7 @@ export class ShiftEngine {
     }
 
     throw new Error(
-      'Desteklenmeyen link formatı. Spotify (open.spotify.com), YouTube Music (music.youtube.com/playlist?list=...) veya Apple Music (music.apple.com) linki yapıştırın.'
+      'Unsupported link format. Paste a Spotify (open.spotify.com), YouTube Music (music.youtube.com/playlist?list=...), or Apple Music (music.apple.com) link.'
     );
   }
 
@@ -61,8 +61,8 @@ export class ShiftEngine {
     if (playlistId === 'liked') {
       return {
         sourcePlatform: 'LOCAL',
-        title: 'Beğenilen Şarkılar',
-        description: 'ASIO ortak beğenilen şarkılar listesi',
+        title: 'Liked Songs',
+        description: 'ASIO shared liked songs playlist',
         artworkUrl: snapshot.favorites[0]?.artworkUrl,
         tracks: snapshot.favorites
       };
@@ -70,7 +70,7 @@ export class ShiftEngine {
 
     const pl = snapshot.playlists.find((p) => p.id === playlistId);
     if (!pl) {
-      throw new Error('Seçilen çalma listesi bulunamadı.');
+      throw new Error('Selected playlist not found.');
     }
 
     return {
@@ -87,10 +87,10 @@ export class ShiftEngine {
     destination: ShiftDestination
   ): Promise<ShiftMatchItem[]> {
     if (destination === 'SPOTIFY' && !this.spotify.getAuthState().isConnected) {
-      throw new Error('Spotify hedefine aktarmak için önce Spotify hesabınızı bağlayın.');
+      throw new Error('Connect your Spotify account before transferring to Spotify.');
     }
     if (destination === 'APPLE_MUSIC' && !this.appleMusic.getAuthState().isConnected) {
-      throw new Error('Apple Music hedefine aktarmak için önce Apple Music hesabınızı bağlayın.');
+      throw new Error('Connect your Apple Music account before transferring to Apple Music.');
     }
     if (destination === 'YOUTUBE_MUSIC') {
       throw new Error(YOUTUBE_READONLY_MESSAGE);
@@ -246,7 +246,7 @@ export class ShiftEngine {
     );
 
     if (mergedTracks.length === 0) {
-      throw new Error('Aktarılacak eşleşmiş parça bulunmuyor.');
+      throw new Error('There are no matched tracks to transfer.');
     }
 
     // Persist YT mappings for instant playback
@@ -272,7 +272,7 @@ export class ShiftEngine {
       } else {
         targetPlaylist = this.store.createLocalPlaylist(
           req.title,
-          req.description ?? 'ASIO Shift ile içe aktarıldı'
+          req.description ?? 'Imported with ASIO Shift'
         );
         for (const t of mergedTracks) {
           targetPlaylist = this.store.addTrackToPlaylist(targetPlaylist.id, t) ?? targetPlaylist;
@@ -299,7 +299,7 @@ export class ShiftEngine {
         .map((t) => t.spotifyId)
         .filter((id): id is string => Boolean(id));
       if (spotifyIds.length === 0) {
-        throw new Error('Spotify ID içeren eşleşmiş parça bulunamadı.');
+        throw new Error('No matched tracks with Spotify IDs were found.');
       }
 
       let remoteId: string;
@@ -307,12 +307,12 @@ export class ShiftEngine {
       if (req.existingPlaylistId) {
         const existing = this.store.getPlaylist(req.existingPlaylistId);
         remoteId = existing?.remoteId ?? existing?.linkedRemoteIds?.spotify ?? '';
-        if (!remoteId) throw new Error('Seçilen Spotify listesinin uzak kimliği bulunamadı.');
+        if (!remoteId) throw new Error('Could not find the remote ID for the selected Spotify playlist.');
         finalTitle = existing?.title ?? req.title;
       } else {
         const created = await this.spotify.createRemotePlaylist(
           req.title,
-          req.description ?? 'ASIO Shift ile aktarıldı'
+          req.description ?? 'Transferred with ASIO Shift'
         );
         remoteId = created.id;
         finalTitle = created.title;
@@ -323,7 +323,7 @@ export class ShiftEngine {
       const newPlaylist: Playlist = {
         id: `sp:${remoteId}`,
         title: finalTitle,
-        description: req.description ?? 'ASIO Shift ile aktarıldı',
+        description: req.description ?? 'Transferred with ASIO Shift',
         artworkUrl: req.artworkUrl ?? mergedTracks[0]?.artworkUrl,
         source: 'SPOTIFY',
         remoteId,
@@ -353,7 +353,7 @@ export class ShiftEngine {
       .map((t) => t.appleId)
       .filter((id): id is string => Boolean(id));
     if (appleIds.length === 0) {
-      throw new Error('Apple Music ID içeren eşleşmiş parça bulunamadı.');
+      throw new Error('No matched tracks with Apple Music IDs were found.');
     }
 
     let remoteId: string;
@@ -361,13 +361,13 @@ export class ShiftEngine {
     if (req.existingPlaylistId) {
       const existing = this.store.getPlaylist(req.existingPlaylistId);
       remoteId = existing?.remoteId ?? existing?.linkedRemoteIds?.appleMusic ?? '';
-      if (!remoteId) throw new Error('Seçilen Apple Music listesinin uzak kimliği bulunamadı.');
+      if (!remoteId) throw new Error('Could not find the remote ID for the selected Apple Music playlist.');
       finalTitle = existing?.title ?? req.title;
       await this.appleMusic.addTracksToPlaylistBatch(remoteId, appleIds);
     } else {
       const created = await this.appleMusic.createLibraryPlaylist(
         req.title,
-        req.description ?? 'ASIO Shift ile aktarıldı',
+        req.description ?? 'Transferred with ASIO Shift',
         appleIds
       );
       remoteId = created.id;
@@ -377,7 +377,7 @@ export class ShiftEngine {
     const newPlaylist: Playlist = {
       id: `am:${remoteId}`,
       title: finalTitle,
-      description: req.description ?? 'ASIO Shift ile aktarıldı',
+      description: req.description ?? 'Transferred with ASIO Shift',
       artworkUrl: req.artworkUrl ?? mergedTracks[0]?.artworkUrl,
       source: 'APPLE_MUSIC',
       remoteId,

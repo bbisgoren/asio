@@ -10,7 +10,7 @@ import {
 } from '../types/asio';
 import { LocalMusicGlyph, SpotifyGlyph, YouTubeMusicGlyph } from './PlatformIcons';
 
-/** "Şarkı bilgisi" penceresi. Teknik ayrıntılar yalnızca "Ayrıntılı teknik görünüm" açıkken görünür. */
+/** "Song info" modal. Technical details are shown only when "Detailed technical view" is enabled. */
 export function TrackInfoModal() {
   const track = useAppStore((s) => s.infoTrack);
   const isElectron = useAppStore((s) => s.isElectron);
@@ -61,13 +61,13 @@ export function TrackInfoModal() {
       ? `Spotify Premium (${streamInfo.deviceName})`
       : 'Spotify Premium'
     : isLocal
-      ? 'Bilgisayarım'
+      ? 'My Computer'
       : streamInfo?.activeSource === 'demo'
-        ? 'Demo (Örnek Kitaplık)'
+        ? 'Demo (Sample Library)'
         : 'YouTube Music';
 
   const catalogs: string[] = [];
-  if (localRef?.localPath) catalogs.push('Bilgisayarım');
+  if (localRef?.localPath) catalogs.push('My Computer');
   if (track.spotifyId) catalogs.push('Spotify');
   if (track.appleId) catalogs.push('Apple Music');
   if (track.ytVideoId) catalogs.push('YouTube Music');
@@ -80,7 +80,7 @@ export function TrackInfoModal() {
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Şarkı bilgisi"
+      aria-label="Song info"
       onClick={() => openTrackInfo(null)}
       className="asio-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm"
     >
@@ -109,7 +109,7 @@ export function TrackInfoModal() {
           <button
             type="button"
             onClick={() => openTrackInfo(null)}
-            aria-label="Kapat"
+            aria-label="Close"
             className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-asio-faint transition-colors hover:bg-white/10 hover:text-white"
           >
             <X size={16} />
@@ -117,10 +117,10 @@ export function TrackInfoModal() {
         </div>
 
         <dl className="mt-5 divide-y divide-white/[0.06] rounded-xl bg-asio-surface px-4 py-1 text-[13px]">
-          <InfoRow label="Albüm" value={track.albumTitle || '–'} />
-          <InfoRow label="Süre" value={track.durationMs > 0 ? formatDuration(track.durationMs) : '–'} />
+          <InfoRow label="Album" value={track.albumTitle || '–'} />
+          <InfoRow label="Duration" value={track.durationMs > 0 ? formatDuration(track.durationMs) : '–'} />
           <div className="flex items-center justify-between gap-4 py-2.5">
-            <dt className="shrink-0 text-asio-faint">Nereden çalıyor</dt>
+            <dt className="shrink-0 text-asio-faint">Playing from</dt>
             <dd className="flex items-center gap-1.5 truncate text-right text-asio-text">
               {isSpotify ? (
                 <SpotifyGlyph size={14} className="text-[#1DB954]" />
@@ -132,7 +132,7 @@ export function TrackInfoModal() {
               <span>{sourceLabel}</span>
             </dd>
           </div>
-          {catalogs.length > 0 && <InfoRow label="Bulunduğu yerler" value={catalogs.join(' · ')} />}
+          {catalogs.length > 0 && <InfoRow label="Available on" value={catalogs.join(' · ')} />}
         </dl>
 
         {isElectron && localRef?.localPath && (
@@ -142,7 +142,7 @@ export function TrackInfoModal() {
             className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-white/[0.07] py-2.5 text-[12.5px] font-medium text-asio-text transition-colors hover:bg-white/[0.12]"
           >
             <FolderOpen size={15} />
-            Klasörde göster
+            Show in folder
           </button>
         )}
 
@@ -154,7 +154,7 @@ export function TrackInfoModal() {
               aria-expanded={detailsOpen}
               className="flex w-full items-center justify-between px-4 py-2.5 text-left text-[12.5px] font-medium text-asio-muted transition-colors hover:text-asio-text"
             >
-              <span>Ayrıntılar</span>
+              <span>Details</span>
               <CaretDown
                 size={14}
                 className={`text-asio-faint transition-transform ${detailsOpen ? 'rotate-180' : ''}`}
@@ -164,17 +164,17 @@ export function TrackInfoModal() {
             {detailsOpen && (
               <dl className="divide-y divide-white/[0.06] border-t border-white/[0.06] px-4 py-1 text-[12.5px]">
                 <InfoRow
-                  label="Ses kalitesi"
-                  value={streamInfo?.formatLabel || localRef?.localFormat || 'Otomatik'}
+                  label="Audio quality"
+                  value={streamInfo?.formatLabel || localRef?.localFormat || 'Auto'}
                 />
-                {sampleRateLabel && <InfoRow label="Örnekleme" value={sampleRateLabel} />}
+                {sampleRateLabel && <InfoRow label="Sample rate" value={sampleRateLabel} />}
                 {localRef?.localFileSize && (
-                  <InfoRow label="Dosya boyutu" value={formatFileSize(localRef.localFileSize)} />
+                  <InfoRow label="File size" value={formatFileSize(localRef.localFileSize)} />
                 )}
                 {track.isrc && <InfoRow label="ISRC" value={track.isrc} mono />}
                 {localRef?.localPath && (
                   <div className="py-2.5">
-                    <dt className="text-asio-faint">Konum</dt>
+                    <dt className="text-asio-faint">Location</dt>
                     <dd className="mt-1 break-all font-mono text-[11.5px] text-asio-muted">
                       {localRef.localPath}
                     </dd>

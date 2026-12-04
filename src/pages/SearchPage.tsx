@@ -12,12 +12,12 @@ const EMPTY_CATALOG: CatalogSearchResult = { albums: [], artists: [], playlists:
 const SHELF_LIMIT = 6;
 
 const QUICK_SUGGESTIONS = [
-  'Türkçe Alternatif',
-  'Gece Sürüşü',
-  'Akustik',
+  'Indie Rock',
+  'Night Drive',
+  'Acoustic',
   'Lo-Fi',
   'Synthwave',
-  'Klasik'
+  'Classical'
 ];
 
 export function SearchPage() {
@@ -58,13 +58,13 @@ export function SearchPage() {
     const runSearch = async () => {
       setIsLoading(true);
       setError(null);
-      // Sanatçı/albüm/liste sonuçları Spotify kataloğundan gelir; hatası şarkı aramasını bozmaz
+      // Artist/album/playlist results come from the Spotify catalog; errors here do not break track search
       const wantsCatalog = filter !== 'YOUTUBE_MUSIC' && (spotifyConnected || demoMode);
       const catalogPromise = wantsCatalog
         ? getAsioBridge()
             .catalog.search(trimmed)
             .catch((err: unknown) => {
-              logDev(`Katalog araması: ${err instanceof Error ? err.message : String(err)}`, 'warn');
+              logDev(`Catalog search: ${err instanceof Error ? err.message : String(err)}`, 'warn');
               return EMPTY_CATALOG;
             })
         : Promise.resolve(EMPTY_CATALOG);
@@ -79,8 +79,8 @@ export function SearchPage() {
         }
       } catch (err) {
         if (!cancelled) {
-          logDev(`Arama hatası: ${err instanceof Error ? err.message : String(err)}`, 'error');
-          setError('Arama şu an yapılamadı. İnternet bağlantını kontrol edip tekrar dene.');
+          logDev(`Search error: ${err instanceof Error ? err.message : String(err)}`, 'error');
+          setError('Could not complete search right now. Check your internet connection and try again.');
           setResults([]);
         }
       } finally {
@@ -97,7 +97,7 @@ export function SearchPage() {
   }, [query, filter, spotifyConnected, demoMode, logDev]);
 
   const filters: Array<{ id: SearchFilter; label: string }> = [
-    { id: 'ALL', label: 'Tümü' },
+    { id: 'ALL', label: 'All' },
     { id: 'SPOTIFY', label: 'Spotify' },
     { id: 'YOUTUBE_MUSIC', label: 'YouTube Music' }
   ];
@@ -109,7 +109,7 @@ export function SearchPage() {
   const hasCatalogHits =
     catalog.artists.length > 0 || catalog.albums.length > 0 || catalog.playlists.length > 0;
 
-  /** Başkasının listesi kitaplığa eklenip açılır (Spotify'daki "kitaplığına ekle" gibi). */
+  /** Adds another user's playlist to the library and opens it (like Spotify's "Add to Your Library"). */
   const openCatalogPlaylist = (playlist: { id: string; title: string }) => {
     const existing = useAppStore
       .getState()
@@ -119,8 +119,8 @@ export function SearchPage() {
       return;
     }
     void importPlaylistUrl(`https://open.spotify.com/playlist/${playlist.id}`).catch((err: unknown) => {
-      logDev(`Liste açılamadı: ${err instanceof Error ? err.message : String(err)}`, 'warn');
-      showToast(`"${playlist.title}" açılamadı.`);
+      logDev(`Could not open playlist: ${err instanceof Error ? err.message : String(err)}`, 'warn');
+      showToast(`Could not open "${playlist.title}".`);
     });
   };
   const needsSpotifyConnection = filter === 'SPOTIFY' && !spotifyConnected && !demoMode;
@@ -133,21 +133,21 @@ export function SearchPage() {
         onClick={() => setView({ type: 'accounts' })}
         className="font-medium text-asio-text underline underline-offset-2 hover:text-white"
       >
-        Ayarlara git
+        Go to Settings
       </button>
     </div>
   );
 
   return (
     <div className="min-h-full w-full pb-10">
-      {/* Mobil düzende üst çubukta arama yok: sayfa içi arama kutusu */}
+      {/* No search bar in the top bar on mobile layout: inline search input */}
       <div className="px-4 pt-4 min-[720px]:hidden">
         <input
           type="search"
           value={query}
           onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Şarkı, sanatçı, albüm ara veya YouTube linki yapıştır"
-          aria-label="Şarkı, sanatçı, albüm ara veya YouTube linki yapıştır"
+          placeholder="Search songs, artists, albums, or paste a YouTube link"
+          aria-label="Search songs, artists, albums, or paste a YouTube link"
           className="h-10 w-full rounded-xl bg-asio-elevated px-4 text-sm text-asio-text placeholder-asio-faint outline-none focus:ring-2 focus:ring-white/50"
         />
       </div>
@@ -155,9 +155,9 @@ export function SearchPage() {
       {!query.trim() && (
         <div className="flex flex-wrap items-start justify-between gap-3 px-4 pt-5 sm:px-9">
           <div>
-            <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-asio-text">Keşfet</h1>
+            <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-asio-text">Discover</h1>
             <p className="mt-1 text-sm text-asio-muted">
-              Bağlı hesaplarına göre otomatik yenilenen öneriler veya hızlı arama.
+              Recommendations automatically refreshed from your connected accounts, or quick search.
             </p>
           </div>
           <button
@@ -167,14 +167,14 @@ export function SearchPage() {
             className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-white/[0.08] px-3 text-[12.5px] font-medium text-asio-text transition-colors hover:bg-white/[0.14] disabled:opacity-40"
           >
             <ArrowsClockwise size={14} className={isLoadingDiscover ? 'animate-spin' : ''} />
-            {isLoadingDiscover ? 'Yenileniyor…' : 'Yenile'}
+            {isLoadingDiscover ? 'Refreshing…' : 'Refresh'}
           </button>
         </div>
       )}
 
       <div
         role="group"
-        aria-label="Arama kaynağı"
+        aria-label="Search source"
         className="frosted-bar sticky top-0 z-20 flex items-center gap-2.5 overflow-x-auto px-4 py-3.5 sm:px-9"
       >
         {filters.map((f) => {
@@ -205,7 +205,7 @@ export function SearchPage() {
 
       <div className="px-4 pt-2 sm:px-9">
         {query.trim() && needsSpotifyConnection ? (
-          connectPrompt('Spotify’da arama yapmak için önce Spotify hesabını bağla.')
+          connectPrompt('Connect your Spotify account first to search on Spotify.')
         ) : isLoading ? (
           <div className="space-y-2 pt-2">
             {[0, 1, 2, 3, 4].map((i) => (
@@ -227,13 +227,13 @@ export function SearchPage() {
             {results.length > 0 && (
               <>
                 <h1 className="mb-3 text-[20px] font-bold tracking-[-0.02em] text-white">
-                  Şarkılar
+                  Songs
                 </h1>
                 <TrackList tracks={results} stickyTopClass="top-[60px]" />
               </>
             )}
             {catalog.artists.length > 0 && (
-              <Shelf title="Sanatçılar">
+              <Shelf title="Artists">
                 {catalog.artists.slice(0, SHELF_LIMIT).map((artist) => (
                   <ArtistCard
                     key={artist.id}
@@ -244,7 +244,7 @@ export function SearchPage() {
               </Shelf>
             )}
             {catalog.albums.length > 0 && (
-              <Shelf title="Albümler">
+              <Shelf title="Albums">
                 {catalog.albums.slice(0, SHELF_LIMIT).map((album) => (
                   <AlbumCard
                     key={album.id}
@@ -256,7 +256,7 @@ export function SearchPage() {
               </Shelf>
             )}
             {catalog.playlists.length > 0 && (
-              <Shelf title="Çalma listeleri">
+              <Shelf title="Playlists">
                 {catalog.playlists.slice(0, SHELF_LIMIT).map((playlist) => (
                   <PlaylistCard key={playlist.id} playlist={playlist} onOpen={openCatalogPlaylist} />
                 ))}
@@ -265,7 +265,7 @@ export function SearchPage() {
           </>
         ) : query.trim() ? (
           <div className="py-16 text-sm text-[#a7a7a7]">
-            &ldquo;{query}&rdquo; için sonuç bulunamadı.
+            No results for &ldquo;{query}&rdquo;.
           </div>
         ) : (
           <div className="space-y-7 pb-6 pt-3">
@@ -283,7 +283,7 @@ export function SearchPage() {
             </div>
 
             {needsSpotifyConnection ? (
-              connectPrompt('Spotify önerilerini görmek için önce Spotify hesabını bağla.')
+              connectPrompt('Connect your Spotify account first to see Spotify recommendations.')
             ) : isLoadingDiscover && discoverSections.length === 0 ? (
               <div className="grid grid-cols-[repeat(auto-fill,minmax(145px,1fr))] gap-[18px]">
                 {[0, 1, 2, 3, 4].map((i) => (
@@ -351,10 +351,10 @@ export function SearchPage() {
               ))
             ) : !hasConnectedDiscoverSource ? (
               connectPrompt(
-                'Spotify veya YouTube Music bağladığında kişisel keşif listelerin burada otomatik güncellenir.'
+                'Connect Spotify or YouTube Music to see personalized Discover playlists updated here automatically.'
               )
             ) : filter !== 'ALL' ? (
-              <div className="text-[13px] text-asio-muted">Bu kaynak için şu an öneri yok.</div>
+              <div className="text-[13px] text-asio-muted">No recommendations for this source right now.</div>
             ) : null}
           </div>
         )}

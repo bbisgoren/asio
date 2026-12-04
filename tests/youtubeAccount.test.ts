@@ -22,7 +22,7 @@ const json = (body: unknown) =>
 test('parseIsoDurationMs reads YouTube durations', () => {
   assert.equal(parseIsoDurationMs('PT4M7S'), 247_000);
   assert.equal(parseIsoDurationMs('PT1H2M'), 3_720_000);
-  assert.equal(parseIsoDurationMs('bozuk'), 0);
+  assert.equal(parseIsoDurationMs('invalid'), 0);
 });
 
 test('Google OAuth loopback uses read-only scope with PKCE and ignores wrong state', async () => {
@@ -36,7 +36,7 @@ test('Google OAuth loopback uses read-only scope with PKCE and ignores wrong sta
       tokenBodies.push(init?.body as URLSearchParams);
       return json({ access_token: 'at', refresh_token: 'rt', expires_in: 3600 });
     }
-    return json({ items: [{ snippet: { title: 'Kanalım' } }] });
+    return json({ items: [{ snippet: { title: 'My Channel' } }] });
   }) as typeof fetch;
   try {
     const store = new LocalDataStore(dir);
@@ -45,10 +45,10 @@ test('Google OAuth loopback uses read-only scope with PKCE and ignores wrong sta
     const account = new GoogleYouTubeAccount(store, async (raw) => {
       authUrl = new URL(raw);
       const redirect = authUrl.searchParams.get('redirect_uri')!;
-      wrongStateStatus = (await realFetch(`${redirect}/?code=kotu&state=yanlis`)).status;
-      await realFetch(`${redirect}/?code=iyi&state=${authUrl.searchParams.get('state')}`);
+      wrongStateStatus = (await realFetch(`${redirect}/?code=bad&state=wrong`)).status;
+      await realFetch(`${redirect}/?code=good&state=${authUrl.searchParams.get('state')}`);
     });
-    await account.connect('abc.apps.googleusercontent.com', 'gizli');
+    await account.connect('abc.apps.googleusercontent.com', 'secret');
 
     assert.equal(authUrl!.hostname, 'accounts.google.com');
     assert.equal(
@@ -57,10 +57,10 @@ test('Google OAuth loopback uses read-only scope with PKCE and ignores wrong sta
     );
     assert.equal(authUrl!.searchParams.get('code_challenge_method'), 'S256');
     assert.equal(wrongStateStatus, 404);
-    assert.equal(tokenBodies[0].get('code'), 'iyi');
+    assert.equal(tokenBodies[0].get('code'), 'good');
     assert.ok(tokenBodies[0].get('code_verifier'));
     assert.equal(account.isConnected(), true);
-    assert.equal(store.getSecrets().ytMusicAccountName, 'Kanalım');
+    assert.equal(store.getSecrets().ytMusicAccountName, 'My Channel');
   } finally {
     globalThis.fetch = realFetch;
     fs.rmSync(dir, { recursive: true, force: true });
@@ -73,34 +73,34 @@ test('YouTube import keeps only music likes and never writes to YouTube or mirro
   const requests: string[] = [];
   const video = (id: string, categoryId: string) => ({
     id,
-    snippet: { title: id, channelTitle: 'Sanatçı - Topic', categoryId },
+    snippet: { title: id, channelTitle: 'Artist - Topic', categoryId },
     contentDetails: { duration: 'PT3M' }
   });
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input));
     requests.push(`${init?.method ?? 'GET'} ${url.hostname}${url.pathname}`);
     if (url.searchParams.get('myRating') === 'like') {
-      return json({ items: [video('muzik', '10'), video('oyun', '20')] });
+      return json({ items: [video('music', '10'), video('gaming', '20')] });
     }
     if (url.pathname.endsWith('/playlists')) {
-      return json({ items: [{ id: 'PL1', snippet: { title: 'Yol' } }] });
+      return json({ items: [{ id: 'PL1', snippet: { title: 'Road' } }] });
     }
     if (url.pathname.endsWith('/playlistItems')) {
-      return json({ items: [{ snippet: { resourceId: { videoId: 'liste1' } } }] });
+      return json({ items: [{ snippet: { resourceId: { videoId: 'list1' } } }] });
     }
-    return json({ items: [video('liste1', '10')] });
+    return json({ items: [video('list1', '10')] });
   }) as typeof fetch;
   try {
     const store = new LocalDataStore(dir);
     store.updateSecrets({
       googleClientId: 'abc.apps.googleusercontent.com',
-      googleClientSecret: 'gizli',
+      googleClientSecret: 'secret',
       googleAccessToken: 'at',
       googleRefreshToken: 'rt',
       googleExpiresAt: Date.now() + 3_600_000
     });
-    // Aynalama ancak daha önce beğeni varsa ve iki hesap bağlıysa devreye girer
-    store.mergeFavorites([{ canonicalId: 'sp:eski', title: 'Eski', artists: [], durationMs: 1 }]);
+    // Mirroring only triggers when favorites already exist and both accounts are connected
+    store.mergeFavorites([{ canonicalId: 'sp:old', title: 'Old', artists: [], durationMs: 1 }]);
     store.updateSettings({ crossPlatformSync: true });
 
     const spotifyWrites: string[] = [];
@@ -117,10 +117,10 @@ test('YouTube import keeps only music likes and never writes to YouTube or mirro
 
     const snapshot = await engine.syncAllConnected();
     const ids = snapshot.favorites.map((t) => t.canonicalId);
-    assert.ok(ids.includes('yt:muzik'));
-    assert.ok(!ids.includes('yt:oyun'));
+    assert.ok(ids.includes('yt:music'));
+    assert.ok(!ids.includes('yt:gaming'));
     const list = snapshot.playlists.find((p) => p.id === 'ytm:PL1');
-    assert.equal(list?.tracks[0]?.artists[0]?.name, 'Sanatçı');
+    assert.equal(list?.tracks[0]?.artists[0]?.name, 'Artist');
     assert.deepEqual(spotifyWrites, []);
     assert.deepEqual(engine.getWritableTargets(), ['SPOTIFY']);
     assert.ok(requests.every((r) => r.startsWith('GET www.googleapis.com/youtube/v3/')));
@@ -147,7 +147,7 @@ test('YouTubeMusicService recognizes web SAPISID session and parses discover she
                         musicCarouselShelfRenderer: {
                           header: {
                             musicCarouselShelfBasicHeaderRenderer: {
-                              title: { runs: [{ text: 'Sana Özel Seçkiler' }] }
+                              title: { runs: [{ text: 'Picks For You' }] }
                             }
                           },
                           contents: [
@@ -188,15 +188,15 @@ test('YouTubeMusicService recognizes web SAPISID session and parses discover she
       musicCarouselShelfRenderer: {
         header: {
           musicCarouselShelfBasicHeaderRenderer: {
-            title: { runs: [{ text: 'Haftanın Seçkisi' }] }
+            title: { runs: [{ text: 'Weekly Picks' }] }
           }
         },
         contents: [
           {
             musicTwoRowItemRenderer: {
               navigationEndpoint: { watchEndpoint: { videoId: 'vid_1' } },
-              title: { runs: [{ text: 'Parça Bir' }] },
-              subtitle: { runs: [{ text: 'Sanatçı A' }] }
+              title: { runs: [{ text: 'Track One' }] },
+              subtitle: { runs: [{ text: 'Artist A' }] }
             }
           }
         ]
@@ -204,7 +204,7 @@ test('YouTubeMusicService recognizes web SAPISID session and parses discover she
     };
     const shelves = parseDiscoverShelves(root);
     assert.equal(shelves.length, 1);
-    assert.equal(shelves[0].title, 'YouTube Music · Haftanın Seçkisi');
+    assert.equal(shelves[0].title, 'YouTube Music · Weekly Picks');
     assert.equal(shelves[0].tracks[0]?.ytVideoId, 'vid_1');
 
     const fetched = await yt.fetchDiscoverFeed();
@@ -283,31 +283,31 @@ test('web playlist sync accepts all VL lists, skips VLLM/VLSE, paginates and rep
         }
       });
     }
-    // Eski biçim token'ı kabın içinde; kap dışındaki öneri token'ı izlenmemeli
+    // Legacy continuation token is inside the container; recommendation token outside it must not be followed
     if (body.browseId === 'VLPL_long') {
       return json({
         musicPlaylistShelfRenderer: {
           contents: [song('a')],
-          continuations: [{ nextContinuationData: { continuation: 'sayfa2' } }]
+          continuations: [{ nextContinuationData: { continuation: 'page2' } }]
         },
         sectionListRenderer: {
-          continuations: [{ nextContinuationData: { continuation: 'oneriler' } }]
+          continuations: [{ nextContinuationData: { continuation: 'recommendations' } }]
         }
       });
     }
-    if (token === 'sayfa2') {
+    if (token === 'page2') {
       return json({
         onResponseReceivedActions: [
-          { appendContinuationItemsAction: { continuationItems: [song('b'), nextItem('sayfa3')] } }
+          { appendContinuationItemsAction: { continuationItems: [song('b'), nextItem('page3')] } }
         ]
       });
     }
-    if (token === 'sayfa3') {
+    if (token === 'page3') {
       return json({
         continuationContents: { musicPlaylistShelfContinuation: { contents: [song('c')] } }
       });
     }
-    return json({ musicPlaylistShelfRenderer: { contents: [song(`tek_${body.browseId}`)] } });
+    return json({ musicPlaylistShelfRenderer: { contents: [song(`single_${body.browseId}`)] } });
   }) as typeof fetch;
 
   try {
@@ -330,13 +330,13 @@ test('web playlist sync accepts all VL lists, skips VLLM/VLSE, paginates and rep
       ['a', 'b', 'c']
     );
     assert.ok(!browsed.includes('VLLM') && !browsed.includes('VLSE'));
-    assert.ok(!browsed.includes('oneriler'));
+    assert.ok(!browsed.includes('recommendations'));
     assert.equal(store.getSecrets().ytMusicAccountName, 'Deniz');
     assert.match(
       authorizations[0],
       /^SAPISIDHASH \d+_[0-9a-f]{40} SAPISID1PHASH \d+_[0-9a-f]{40} SAPISID3PHASH \d+_[0-9a-f]{40}$/
     );
-    // Elle verilen Cookie başlığı ancak 'omit' ile net.fetch tarafından korunur
+    // A manually supplied Cookie header is only preserved by net.fetch with credentials: 'omit'
     assert.deepEqual([...new Set(credentialModes)], ['omit']);
   } finally {
     globalThis.fetch = realFetch;
@@ -387,16 +387,16 @@ test('searchSongs retries without the Songs filter and ignores Turkish type and 
       musicResponsiveListItemRenderer: {
         playlistItemData: { videoId: 'v1' },
         flexColumns: [
-          column('Parça'),
-          column('Video', ' • ', 'Sanatçı A', ' • ', '12 Mn görüntüleme', ' • ', '3:05')
+          column('Track'),
+          column('Video', ' • ', 'Artist A', ' • ', '12 Mn görüntüleme', ' • ', '3:05')
         ]
       }
     });
   }) as typeof fetch;
   try {
     const yt = new YouTubeMusicService(undefined, undefined, () => null);
-    const [track] = await yt.searchSongs('parça');
-    assert.equal(track.artists[0]?.name, 'Sanatçı A');
+    const [track] = await yt.searchSongs('track');
+    assert.equal(track.artists[0]?.name, 'Artist A');
     assert.equal(track.albumTitle, undefined);
     assert.equal(sentParams.length, 2);
     assert.equal(sentParams[1], undefined);
@@ -441,21 +441,21 @@ test('searchSongs treats Turkish listen counts as metadata, not artist or album'
   });
   try {
     for (const count of ['12 Mn dinleme', '12 B dinleme']) {
-      // Sayaç hem albüm yerinde hem sanatçı yerinde denenir
+      // Test the counter in both the album slot and the artist slot
       for (const meta of [
-        ['Sanatçı A', count],
-        [count, 'Sanatçı A']
+        ['Artist A', count],
+        [count, 'Artist A']
       ]) {
         globalThis.fetch = (async () =>
           json({
             musicResponsiveListItemRenderer: {
               playlistItemData: { videoId: 'v1' },
-              flexColumns: [column('Parça'), column(meta[0], ' • ', meta[1], ' • ', '3:05')]
+              flexColumns: [column('Track'), column(meta[0], ' • ', meta[1], ' • ', '3:05')]
             }
           })) as typeof fetch;
         const yt = new YouTubeMusicService(undefined, undefined, () => null);
-        const [track] = await yt.searchSongs('parça');
-        assert.equal(track.artists[0]?.name, 'Sanatçı A', meta.join(' • '));
+        const [track] = await yt.searchSongs('track');
+        assert.equal(track.artists[0]?.name, 'Artist A', meta.join(' • '));
         assert.equal(track.albumTitle, undefined, meta.join(' • '));
       }
     }
@@ -569,14 +569,14 @@ test('searchSongs extracts musicCardShelfRenderer Top Result and supplements spa
             {
               musicCardShelfRenderer: {
                 title: { runs: [{ text: 'Top Hit' }] },
-                subtitle: { runs: [{ text: 'Şarkı' }, { text: ' • ' }, { text: 'Sanatçı X' }, { text: ' • ' }, { text: '3:15' }] },
+                subtitle: { runs: [{ text: 'Şarkı' }, { text: ' • ' }, { text: 'Artist X' }, { text: ' • ' }, { text: '3:15' }] },
                 onTap: { watchEndpoint: { videoId: 'top1' } }
               }
             },
             {
               musicResponsiveListItemRenderer: {
                 playlistItemData: { videoId: 'top1' },
-                flexColumns: [column('Top Hit'), column('Sanatçı X', ' • ', '3:15')]
+                flexColumns: [column('Top Hit'), column('Artist X', ' • ', '3:15')]
               }
             }
           ]
@@ -585,7 +585,7 @@ test('searchSongs extracts musicCardShelfRenderer Top Result and supplements spa
       return json({
         musicResponsiveListItemRenderer: {
           playlistItemData: { videoId: 'extra2' },
-          flexColumns: [column('Extra Cover'), column('Sanatçı Y', ' • ', '4:00')]
+          flexColumns: [column('Extra Cover'), column('Artist Y', ' • ', '4:00')]
         }
       });
     }) as typeof fetch;
@@ -595,7 +595,7 @@ test('searchSongs extracts musicCardShelfRenderer Top Result and supplements spa
     assert.equal(results.length, 2);
     assert.equal(results[0]?.ytVideoId, 'top1');
     assert.equal(results[0]?.title, 'Top Hit');
-    assert.equal(results[0]?.artists[0]?.name, 'Sanatçı X');
+    assert.equal(results[0]?.artists[0]?.name, 'Artist X');
     assert.equal(results[1]?.ytVideoId, 'extra2');
     assert.equal(results[1]?.isOfficialTopicChannel, false);
   } finally {

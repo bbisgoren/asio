@@ -12,7 +12,7 @@ import {
   spotifyIdFromAsioId
 } from '../electron/services/spotifyCatalog';
 
-// Gerçek pathfinder yanıtlarının (2026-12-03) kısaltılmış yapısı
+// Abbreviated structure of real Pathfinder responses (2026-12-03)
 const ARTIST = 'spotify:artist:1GMwSpFzrLd12jUX15bHB6';
 const ALBUM = 'spotify:album:0gWJ1CcNLmXTdlgT8e9QRp';
 const cover = (w: number) => ({ sources: [{ url: `https://i.scdn.co/image/w${w}`, width: w }, { url: 'https://i.scdn.co/image/w64', width: 64 }] });
@@ -38,7 +38,7 @@ const artistResponse = {
                 albumOfTrack: { uri: ALBUM, coverArt: cover(300) }
               }
             },
-            { track: { uri: 'spotify:track:bozuk', name: 'Geçersiz kimlik' } }
+            { track: { uri: 'spotify:track:invalid', name: 'Invalid ID' } }
           ]
         },
         albums: {
@@ -68,7 +68,7 @@ test('parseArtistOverview reads profile, top tracks, discography and related art
   assert.equal(page.isFollowing, true);
   assert.equal(page.monthlyListeners, 9152873);
   assert.equal(page.imageUrl, 'https://i.scdn.co/image/w640');
-  // Geçersiz kimlikli parça atlanır, sayfa bozulmaz
+  // Track with invalid ID is skipped without breaking the page
   assert.equal(page.topTracks.length, 1);
   assert.deepEqual(
     [page.topTracks[0].canonicalId, page.topTracks[0].spotifyAlbumId, page.topTracks[0].isExplicit],
@@ -148,7 +148,7 @@ test('parseCatalogSearch reads albums, artists and playlists in both item layout
                 images: { items: [{ sources: [{ url: 'https://i.scdn.co/image/pl', width: 300 }] }] }
               }
             },
-            { data: { uri: 'spotify:user:abc', name: 'Liste değil' } }
+            { data: { uri: 'spotify:user:abc', name: 'Not a playlist' } }
           ]
         }
       }
@@ -164,7 +164,7 @@ test('parseCatalogSearch reads albums, artists and playlists in both item layout
 
 test('Spotify id helpers reject non-Spotify ids', () => {
   assert.equal(isSpotifyId('1GMwSpFzrLd12jUX15bHB6'), true);
-  assert.equal(isSpotifyId('kısa'), false);
+  assert.equal(isSpotifyId('short'), false);
   assert.equal(spotifyIdFromAsioId('sp:1GMwSpFzrLd12jUX15bHB6'), '1GMwSpFzrLd12jUX15bHB6');
   assert.equal(spotifyIdFromAsioId('yt:UCxyz'), null);
   assert.equal(spotifyIdFromAsioId('sp:BLOK3'), null);

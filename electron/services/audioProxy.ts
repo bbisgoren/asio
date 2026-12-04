@@ -80,7 +80,7 @@ export class LocalAudioProxy {
     return this.port;
   }
 
-  /** via: yalnızca bu istek için kaynağı zorlar; şarkıya kalıcı tercih yazılmaz. */
+  /** via: forces the source for this request only; it does not save a per-song preference. */
   getStreamUrl(canonicalId: string, via?: 'ytmusic'): string {
     const suffix = via === 'ytmusic' ? '&via=ytmusic' : '';
     return `http://127.0.0.1:${this.port}/stream?id=${encodeURIComponent(canonicalId)}${suffix}`;
@@ -456,7 +456,7 @@ export class LocalAudioProxy {
   ): Promise<ResolvedTarget> {
     const track = this.store.getTrack(canonicalId);
     if (!track) {
-      throw new Error(`Parça yerel önbellekte bulunamadı: ${canonicalId}`);
+      throw new Error(`Track not found in the local cache: ${canonicalId}`);
     }
 
     const settings = this.store.getSettings();
@@ -527,12 +527,12 @@ export class LocalAudioProxy {
     if (primary === 'local') {
       const localTarget = useLocalTarget();
       if (localTarget) return localTarget;
-      // Eski sürümde kaydedilmiş adresler de aynı kurala tabidir
+      // Addresses saved by older versions follow the same rule.
       if (isPeerStreamUrl(track.remoteStreamUrl)) {
         this.streamInfoCache.set(canonicalId, {
           canonicalId,
           activeSource: 'remote',
-          formatLabel: track.localFormat ?? 'LAN Akışı',
+          formatLabel: track.localFormat ?? 'LAN stream',
           bitrateKbps: track.localBitrateKbps,
           mimeType: 'audio/mpeg',
           availableLocalTrack: enrichedLocal
@@ -550,7 +550,7 @@ export class LocalAudioProxy {
         };
       }
       if (explicit === 'local' && !settings.autoSourceSelect) {
-        throw new Error('Bu şarkı için yerel dosya bulunamadı.');
+        throw new Error('No local file was found for this song.');
       }
       return useYtTarget();
     }
@@ -705,7 +705,7 @@ export class LocalAudioProxy {
     const rangeMatch = /^bytes=(\d*)-(\d*)$/i.exec(req.headers.range ?? '');
     const reqStart = rangeMatch?.[1] ? Number.parseInt(rangeMatch[1], 10) : 0;
 
-    // İlk parça gelir gelmez akışı başlat (tüm şarkının inmesini beklemeden ~100-300 ms içinde çalar)
+    // Start streaming as soon as the first chunk arrives, without waiting for the full song (~100–300 ms).
     if (!buf.done && reqStart === 0) {
       while (buf.receivedBytes === 0 && !buf.done && !closed) {
         await this.waitForBufferProgress(buf);
@@ -742,7 +742,7 @@ export class LocalAudioProxy {
       }
     }
 
-    // Önbelleğe alınmış veya ileri sarma (Range > 0) istekleri kesin toplam boyutla 206 döner
+    // Cached or seek (Range > 0) requests return 206 with the exact total size.
     while (!buf.done && !closed) {
       await this.waitForBufferProgress(buf);
     }

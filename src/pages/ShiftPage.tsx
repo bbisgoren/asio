@@ -115,7 +115,7 @@ export function ShiftPage({ embedded = false }: { embedded?: boolean } = {}) {
       setTargetTitle(preview.title);
       setStep(2);
     } catch (err) {
-      setSourceError(err instanceof Error ? err.message : 'Liste okunamadı.');
+      setSourceError(err instanceof Error ? err.message : 'Could not read playlist.');
     } finally {
       setLoadingSource(false);
     }
@@ -127,14 +127,14 @@ export function ShiftPage({ embedded = false }: { embedded?: boolean } = {}) {
     try {
       const preview = await getAsioBridge().shift.previewLibrary(playlistId);
       if (preview.tracks.length === 0) {
-        setSourceError('Bu listede aktarılacak parça bulunmuyor.');
+        setSourceError('This playlist has no tracks to transfer.');
         return;
       }
       setSourcePreview(preview);
       setTargetTitle(preview.title);
       setStep(2);
     } catch (err) {
-      setSourceError(err instanceof Error ? err.message : 'Liste yüklenemedi.');
+      setSourceError(err instanceof Error ? err.message : 'Could not load playlist.');
     } finally {
       setLoadingSource(false);
     }
@@ -149,7 +149,7 @@ export function ShiftPage({ embedded = false }: { embedded?: boolean } = {}) {
       else if (which === 'ytmusic') await connectYouTubeMusicWeb();
       else await connectAppleMusicWeb(appleAuth.storefront || 'tr');
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Giriş tamamlanamadı.';
+      const msg = err instanceof Error ? err.message : 'Could not complete sign-in.';
       setSourceError(msg);
       setMatchError(msg);
     } finally {
@@ -183,13 +183,13 @@ export function ShiftPage({ embedded = false }: { embedded?: boolean } = {}) {
         setLibrarySnapshot(res.snapshot);
         setExecuteResult(res);
         setStep(4);
-        showToast(`${res.transferredCount} şarkı başarıyla aktarıldı!`);
+        showToast(`Transferred ${res.transferredCount} ${res.transferredCount === 1 ? 'song' : 'songs'}!`);
         return;
       }
 
       setStep(3);
     } catch (err) {
-      setMatchError(err instanceof Error ? err.message : 'Eşleştirme sırasında hata oluştu.');
+      setMatchError(err instanceof Error ? err.message : 'An error occurred while matching.');
     } finally {
       setMatching(false);
     }
@@ -250,7 +250,7 @@ export function ShiftPage({ embedded = false }: { embedded?: boolean } = {}) {
       const res = await getAsioBridge().shift.searchManual(manualQuery, destination);
       setManualResults(res);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Arama başarısız.');
+      showToast(err instanceof Error ? err.message : 'Search failed.');
     } finally {
       setSearchingManual(false);
     }
@@ -272,9 +272,9 @@ export function ShiftPage({ embedded = false }: { embedded?: boolean } = {}) {
       setLibrarySnapshot(res.snapshot);
       setExecuteResult(res);
       setStep(4);
-      showToast(`${res.transferredCount} şarkı başarıyla aktarıldı!`);
+      showToast(`Transferred ${res.transferredCount} ${res.transferredCount === 1 ? 'song' : 'songs'}!`);
     } catch (err) {
-      setExecuteError(err instanceof Error ? err.message : 'Aktarım tamamlanamadı.');
+      setExecuteError(err instanceof Error ? err.message : 'Transfer could not be completed.');
     } finally {
       setExecuting(false);
     }
@@ -294,7 +294,7 @@ export function ShiftPage({ embedded = false }: { embedded?: boolean } = {}) {
 
   const destinationLabel =
     destination === 'ASIO_LOCAL'
-      ? 'ASIO Kitaplığı'
+      ? 'ASIO Library'
       : destination === 'SPOTIFY'
         ? 'Spotify'
         : destination === 'YOUTUBE_MUSIC'
@@ -307,41 +307,41 @@ export function ShiftPage({ embedded = false }: { embedded?: boolean } = {}) {
 
   const visibleSteps = advancedMode
     ? [
-        { num: 1, label: 'Kaynak' },
-        { num: 2, label: 'Hedef' },
-        { num: 3, label: 'İncele' },
-        { num: 4, label: 'Sonuç' }
+        { num: 1, label: 'Source' },
+        { num: 2, label: 'Destination' },
+        { num: 3, label: 'Review' },
+        { num: 4, label: 'Summary' }
       ]
     : [
-        { num: 1, label: 'Kaynak' },
-        { num: 2, label: 'Hedef' },
-        { num: 4, label: 'Sonuç' }
+        { num: 1, label: 'Source' },
+        { num: 2, label: 'Destination' },
+        { num: 4, label: 'Summary' }
       ];
 
   return (
     <div className={embedded ? 'w-full space-y-6' : 'min-h-full w-full space-y-6 p-6 pb-16 sm:p-8'}>
-      {/* Başlık */}
+      {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-asio-accent">
             <ArrowsLeftRight size={14} weight="bold" />
-            <span>Listeleri taşı</span>
+            <span>Transfer playlists</span>
           </div>
           {embedded ? (
             <h2 className="mt-1 text-[22px] font-semibold tracking-[-0.025em] text-asio-text">
-              Bir listeyi başka uygulamaya taşı
+              Transfer a playlist to another app
             </h2>
           ) : (
             <h1 className="mt-1 text-[26px] font-bold tracking-[-0.025em] text-asio-text sm:text-[28px]">
-              Bir listeyi başka uygulamaya taşı
+              Transfer a playlist to another app
             </h1>
           )}
           <p className="mt-1 text-sm text-asio-muted">
-            Spotify, YouTube Music veya Apple Music listesini seç ve tek adımda istediğin yere aktar.
+            Pick a Spotify, YouTube Music, or Apple Music playlist and transfer it anywhere in one step.
           </p>
         </div>
 
-        {/* Adım göstergesi */}
+        {/* Step indicator */}
         <div className="flex items-center gap-1 rounded-full bg-asio-elevated p-1 text-xs">
           {visibleSteps.map((s, idx) => (
             <div
@@ -361,7 +361,7 @@ export function ShiftPage({ embedded = false }: { embedded?: boolean } = {}) {
         </div>
       </div>
 
-      {/* ADIM 1: Kaynak Seç */}
+      {/* STEP 1: Choose source */}
       {step === 1 && (
         <div className="space-y-5">
           <div className="flex gap-2">
@@ -378,7 +378,7 @@ export function ShiftPage({ embedded = false }: { embedded?: boolean } = {}) {
               }`}
             >
               <LinkIcon size={14} weight="bold" />
-              <span>Bağlantı yapıştır</span>
+              <span>Paste link</span>
             </button>
             <button
               type="button"
@@ -393,7 +393,7 @@ export function ShiftPage({ embedded = false }: { embedded?: boolean } = {}) {
               }`}
             >
               <MusicNote size={14} weight="bold" />
-              <span>Kitaplığından seç</span>
+              <span>Choose from library</span>
             </button>
           </div>
 
@@ -404,9 +404,9 @@ export function ShiftPage({ embedded = false }: { embedded?: boolean } = {}) {
                 <YouTubeMusicBadge size={36} />
                 <AppleMusicBadge size={36} />
                 <div>
-                  <h2 className="text-base font-semibold text-asio-text">Liste veya albüm bağlantısı</h2>
+                  <h2 className="text-base font-semibold text-asio-text">Playlist or album link</h2>
                   <p className="text-xs text-asio-muted">
-                    Spotify, YouTube Music veya Apple Music paylaşım bağlantısını yapıştır — giriş yapman gerekmez.
+                    Paste a Spotify, YouTube Music, or Apple Music share link — no sign-in required.
                   </p>
                 </div>
               </div>
@@ -419,7 +419,7 @@ export function ShiftPage({ embedded = false }: { embedded?: boolean } = {}) {
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && sourceUrl.trim()) void handleLoadUrl();
                   }}
-                  placeholder="https://open.spotify.com/playlist/... veya https://music.apple.com/..."
+                  placeholder="https://open.spotify.com/playlist/... or https://music.apple.com/..."
                   className="flex-1 rounded-xl bg-asio-surface px-4 py-3 text-sm text-white placeholder-asio-faint outline-none focus:ring-1 focus:ring-white/50"
                 />
                 <button
@@ -428,7 +428,7 @@ export function ShiftPage({ embedded = false }: { embedded?: boolean } = {}) {
                   disabled={loadingSource || !sourceUrl.trim()}
                   className="flex items-center justify-center gap-2 rounded-xl bg-asio-accent px-6 py-3 text-xs font-semibold text-asio-accent-ink transition hover:brightness-110 disabled:opacity-40"
                 >
-                  <span>{loadingSource ? 'Okunuyor…' : 'Listeyi Getir'}</span>
+                  <span>{loadingSource ? 'Loading…' : 'Load playlist'}</span>
                   <ArrowRight size={15} weight="bold" />
                 </button>
               </div>
@@ -444,8 +444,8 @@ export function ShiftPage({ embedded = false }: { embedded?: boolean } = {}) {
             <section className="space-y-4 rounded-2xl bg-asio-elevated p-6 ring-1 ring-white/[0.06]">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h2 className="text-base font-semibold text-asio-text">Bağlı ve Yerel Listelerin</h2>
-                  <p className="text-xs text-asio-muted">Aktarmak istediğin kaynak çalma listesini seç.</p>
+                  <h2 className="text-base font-semibold text-asio-text">Connected and local playlists</h2>
+                  <p className="text-xs text-asio-muted">Choose the source playlist you want to transfer.</p>
                 </div>
 
                 <div className="flex flex-wrap gap-2">
@@ -457,7 +457,7 @@ export function ShiftPage({ embedded = false }: { embedded?: boolean } = {}) {
                       className="flex items-center gap-2 rounded-full bg-[#1ed760] px-4 py-2 text-xs font-semibold text-black transition hover:brightness-110 disabled:opacity-50"
                     >
                       <SpotifyGlyph size={14} className="text-black" />
-                      <span>{connectingPlatform === 'spotify' ? 'Giriş bekleniyor…' : 'Spotify bağla'}</span>
+                      <span>{connectingPlatform === 'spotify' ? 'Waiting for sign-in…' : 'Connect Spotify'}</span>
                     </button>
                   )}
                   {!appleAuth.isConnected && (
@@ -469,7 +469,7 @@ export function ShiftPage({ embedded = false }: { embedded?: boolean } = {}) {
                     >
                       <AppleMusicGlyph size={14} className="text-white" />
                       <span>
-                        {connectingPlatform === 'apple' ? 'Giriş bekleniyor…' : 'Apple Music bağla'}
+                        {connectingPlatform === 'apple' ? 'Waiting for sign-in…' : 'Connect Apple Music'}
                       </span>
                     </button>
                   )}
@@ -493,9 +493,9 @@ export function ShiftPage({ embedded = false }: { embedded?: boolean } = {}) {
                     <Sparkle size={20} weight="fill" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-medium text-asio-text">Beğenilen Şarkılar</div>
+                    <div className="truncate text-sm font-medium text-asio-text">Liked Songs</div>
                     <div className="text-xs tabular-nums text-asio-faint">
-                      {library.favorites.length} şarkı
+                      {library.favorites.length} {library.favorites.length === 1 ? 'song' : 'songs'}
                     </div>
                   </div>
                 </button>
@@ -524,7 +524,9 @@ export function ShiftPage({ embedded = false }: { embedded?: boolean } = {}) {
                         {pl.source === 'SPOTIFY' && <SpotifyGlyph size={11} />}
                         {pl.source === 'YOUTUBE_MUSIC' && <YouTubeMusicGlyph size={11} />}
                         {pl.source === 'APPLE_MUSIC' && <AppleMusicGlyph size={11} />}
-                        <span>{pl.trackCount} şarkı</span>
+                        <span>
+                          {pl.trackCount} {pl.trackCount === 1 ? 'song' : 'songs'}
+                        </span>
                       </div>
                     </div>
                   </button>
@@ -535,7 +537,7 @@ export function ShiftPage({ embedded = false }: { embedded?: boolean } = {}) {
         </div>
       )}
 
-      {/* ADIM 2: Hedef Seç */}
+      {/* STEP 2: Choose destination */}
       {step === 2 && sourcePreview && (
         <div className="space-y-5">
           <div className="flex items-center justify-between gap-4 rounded-2xl bg-asio-elevated p-4 ring-1 ring-white/[0.06]">
@@ -556,7 +558,10 @@ export function ShiftPage({ embedded = false }: { embedded?: boolean } = {}) {
                   {sourcePreview.sourcePlatform === 'APPLE_MUSIC' && <AppleMusicGlyph size={13} />}
                   {sourcePreview.sourcePlatform === 'SPOTIFY' && <SpotifyGlyph size={13} />}
                   {sourcePreview.sourcePlatform === 'YOUTUBE_MUSIC' && <YouTubeMusicGlyph size={13} />}
-                  <span>Kaynak Liste · {sourcePreview.tracks.length} şarkı</span>
+                  <span>
+                    Source playlist · {sourcePreview.tracks.length}{' '}
+                    {sourcePreview.tracks.length === 1 ? 'song' : 'songs'}
+                  </span>
                 </div>
                 <div className="truncate text-base font-semibold text-asio-text">
                   {sourcePreview.title}
@@ -569,7 +574,7 @@ export function ShiftPage({ embedded = false }: { embedded?: boolean } = {}) {
               className="flex items-center gap-1.5 rounded-full bg-white/[0.08] px-3.5 py-1.5 text-xs font-medium text-asio-text hover:bg-white/[0.14]"
             >
               <ArrowLeft size={13} />
-              <span>Değiştir</span>
+              <span>Change</span>
             </button>
           </div>
 
@@ -589,12 +594,12 @@ export function ShiftPage({ embedded = false }: { embedded?: boolean } = {}) {
               <div className="flex items-center justify-between">
                 <AsioBadge size={36} />
                 <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10.5px] font-semibold text-emerald-300">
-                  Ücretsiz
+                  Free
                 </span>
               </div>
-              <div className="mt-3 text-sm font-semibold text-asio-text">ASIO Kitaplığı</div>
+              <div className="mt-3 text-sm font-semibold text-asio-text">ASIO Library</div>
               <p className="mt-1 text-xs text-asio-muted">
-                Şarkıları bulur ve hemen dinleyebileceğin bir liste oluşturur.
+                Finds the songs and creates a playlist you can listen to right away.
               </p>
             </button>
 
@@ -622,7 +627,7 @@ export function ShiftPage({ embedded = false }: { embedded?: boolean } = {}) {
                 <SpotifyBadge size={36} />
                 {spotifyAuth.isConnected ? (
                   <span className="rounded-full bg-[#1ed760]/15 px-2.5 py-0.5 text-[11px] font-medium text-[#1ed760]">
-                    Bağlı
+                    Connected
                   </span>
                 ) : (
                   <button
@@ -634,13 +639,13 @@ export function ShiftPage({ embedded = false }: { embedded?: boolean } = {}) {
                     }}
                     className="rounded-full bg-[#1ed760] px-3 py-1 text-[11px] font-semibold text-black hover:brightness-110 disabled:opacity-50"
                   >
-                    {connectingPlatform === 'spotify' ? 'Bekleniyor…' : 'Bağlan'}
+                    {connectingPlatform === 'spotify' ? 'Waiting…' : 'Connect'}
                   </button>
                 )}
               </div>
               <div className="mt-3 text-sm font-semibold text-asio-text">Spotify</div>
               <p className="mt-1 text-xs text-asio-muted">
-                Şarkıları Spotify hesabındaki yeni veya mevcut bir listeye ekler.
+                Adds the songs to a new or existing playlist on your Spotify account.
               </p>
             </div>
 
@@ -668,7 +673,7 @@ export function ShiftPage({ embedded = false }: { embedded?: boolean } = {}) {
                 <YouTubeMusicBadge size={36} />
                 {ytMusicAuth.isConnected ? (
                   <span className="rounded-full bg-[#ff274f]/15 px-2.5 py-0.5 text-[11px] font-medium text-[#ff4e6a]">
-                    Bağlı
+                    Connected
                   </span>
                 ) : (
                   <button
@@ -680,13 +685,13 @@ export function ShiftPage({ embedded = false }: { embedded?: boolean } = {}) {
                     }}
                     className="rounded-full bg-[#ff274f] px-3 py-1 text-[11px] font-semibold text-white hover:brightness-110 disabled:opacity-50"
                   >
-                    {connectingPlatform === 'ytmusic' ? 'Bekleniyor…' : 'Bağlan'}
+                    {connectingPlatform === 'ytmusic' ? 'Waiting…' : 'Connect'}
                   </button>
                 )}
               </div>
               <div className="mt-3 text-sm font-semibold text-asio-text">YouTube Music</div>
               <p className="mt-1 text-xs text-asio-muted">
-                YouTube Music hesabına yeni çalma listesi olarak kaydeder.
+                Saves as a new playlist on your YouTube Music account.
               </p>
             </div>
 
@@ -714,7 +719,7 @@ export function ShiftPage({ embedded = false }: { embedded?: boolean } = {}) {
                 <AppleMusicBadge size={36} />
                 {appleAuth.isConnected ? (
                   <span className="rounded-full bg-[#fa243c]/15 px-2.5 py-0.5 text-[11px] font-medium text-[#ff4f64]">
-                    Bağlı
+                    Connected
                   </span>
                 ) : (
                   <button
@@ -726,13 +731,13 @@ export function ShiftPage({ embedded = false }: { embedded?: boolean } = {}) {
                     }}
                     className="rounded-full bg-[#fa243c] px-3 py-1 text-[11px] font-semibold text-white hover:brightness-110 disabled:opacity-50"
                   >
-                    {connectingPlatform === 'apple' ? 'Bekleniyor…' : 'Bağlan'}
+                    {connectingPlatform === 'apple' ? 'Waiting…' : 'Connect'}
                   </button>
                 )}
               </div>
               <div className="mt-3 text-sm font-semibold text-asio-text">Apple Music</div>
               <p className="mt-1 text-xs text-asio-muted">
-                Apple Music kitaplığına yeni çalma listesi olarak aktarır.
+                Transfers as a new playlist to your Apple Music library.
               </p>
             </div>
           </div>
@@ -740,21 +745,21 @@ export function ShiftPage({ embedded = false }: { embedded?: boolean } = {}) {
           <div className="grid grid-cols-1 gap-4 rounded-2xl bg-asio-elevated p-5 ring-1 ring-white/[0.06] md:grid-cols-2">
             <div className="flex flex-col gap-1.5">
               <label htmlFor="shift-target-title" className="text-xs font-medium text-asio-muted">
-                Hedef Liste Adı
+                Destination playlist name
               </label>
               <input
                 id="shift-target-title"
                 value={targetTitle}
                 onChange={(e) => setTargetTitle(e.target.value)}
                 disabled={Boolean(existingPlaylistId)}
-                placeholder="Liste adı…"
+                placeholder="Playlist name…"
                 className="rounded-xl bg-asio-surface px-3.5 py-2.5 text-sm text-white placeholder-asio-faint outline-none focus:ring-1 focus:ring-white/50 disabled:opacity-45"
               />
             </div>
 
             <div className="flex flex-col gap-1.5">
               <label htmlFor="shift-existing-pl" className="text-xs font-medium text-asio-muted">
-                Veya Mevcut Listeye Ekle (İsteğe Bağlı)
+                Or add to an existing playlist (optional)
               </label>
               <select
                 id="shift-existing-pl"
@@ -762,10 +767,10 @@ export function ShiftPage({ embedded = false }: { embedded?: boolean } = {}) {
                 onChange={(e) => setExistingPlaylistId(e.target.value)}
                 className="rounded-xl bg-asio-surface px-3.5 py-2.5 text-sm text-white outline-none focus:ring-1 focus:ring-white/50"
               >
-                <option value="">Yeni çalma listesi oluştur</option>
+                <option value="">Create a new playlist</option>
                 {eligibleExistingPlaylists.map((pl) => (
                   <option key={pl.id} value={pl.id}>
-                    {pl.title} ({pl.trackCount} şarkı)
+                    {pl.title} ({pl.trackCount} {pl.trackCount === 1 ? 'song' : 'songs'})
                   </option>
                 ))}
               </select>
@@ -785,7 +790,7 @@ export function ShiftPage({ embedded = false }: { embedded?: boolean } = {}) {
               onClick={() => setStep(1)}
               className="rounded-full bg-white/[0.08] px-5 py-2.5 text-xs font-medium text-asio-text hover:bg-white/[0.14]"
             >
-              Geri
+              Back
             </button>
 
             <div className="flex flex-wrap items-center gap-2.5">
@@ -796,7 +801,7 @@ export function ShiftPage({ embedded = false }: { embedded?: boolean } = {}) {
                   disabled={matching || needsSpotifyLogin || needsAppleLogin || needsYtLogin}
                   className="rounded-full bg-white/[0.08] px-4 py-2.5 text-xs font-medium text-asio-text hover:bg-white/[0.14] disabled:opacity-40"
                 >
-                  Önce şarkıları incele
+                  Review songs first
                 </button>
               )}
 
@@ -808,10 +813,10 @@ export function ShiftPage({ embedded = false }: { embedded?: boolean } = {}) {
               >
                 <span>
                   {matching
-                    ? `${sourcePreview.tracks.length} şarkı eşleştiriliyor…`
+                    ? `Matching ${sourcePreview.tracks.length} ${sourcePreview.tracks.length === 1 ? 'song' : 'songs'}…`
                     : advancedMode
-                      ? 'Eşleşmeleri İncele'
-                      : 'Listeyi Aktar'}
+                      ? 'Review matches'
+                      : 'Transfer playlist'}
                 </span>
                 <ArrowRight size={15} weight="bold" />
               </button>
@@ -820,17 +825,17 @@ export function ShiftPage({ embedded = false }: { embedded?: boolean } = {}) {
         </div>
       )}
 
-      {/* ADIM 3: Eşleşmeleri İncele */}
+      {/* STEP 3: Review matches */}
       {step === 3 && (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-asio-elevated p-4 ring-1 ring-white/[0.06]">
             <div className="flex flex-wrap items-center gap-2">
               {[
-                { key: 'all' as const, label: `Tümü (${matchItems.length})` },
-                { key: 'matched' as const, label: `Eşleşti (${counts.matched})`, color: 'text-emerald-400' },
-                { key: 'review' as const, label: `Kontrol (${counts.review})`, color: 'text-amber-300' },
-                { key: 'unmatched' as const, label: `Bulunamadı (${counts.unmatched})`, color: 'text-rose-400' },
-                { key: 'skipped' as const, label: `Atlandı (${counts.skipped})`, color: 'text-asio-faint' }
+                { key: 'all' as const, label: `All (${matchItems.length})` },
+                { key: 'matched' as const, label: `Matched (${counts.matched})`, color: 'text-emerald-400' },
+                { key: 'review' as const, label: `Needs review (${counts.review})`, color: 'text-amber-300' },
+                { key: 'unmatched' as const, label: `Not found (${counts.unmatched})`, color: 'text-rose-400' },
+                { key: 'skipped' as const, label: `Skipped (${counts.skipped})`, color: 'text-asio-faint' }
               ].map((tab) => (
                 <button
                   key={tab.key}
@@ -853,7 +858,7 @@ export function ShiftPage({ embedded = false }: { embedded?: boolean } = {}) {
                 onClick={() => setStep(2)}
                 className="rounded-full bg-white/[0.08] px-4 py-2 text-xs font-medium text-asio-text hover:bg-white/[0.14]"
               >
-                Geri
+                Back
               </button>
               <button
                 type="button"
@@ -862,7 +867,11 @@ export function ShiftPage({ embedded = false }: { embedded?: boolean } = {}) {
                 className="flex items-center gap-2 rounded-full bg-asio-accent px-5 py-2 text-xs font-semibold text-asio-accent-ink hover:brightness-110 disabled:opacity-40"
               >
                 <Check size={14} weight="bold" />
-                <span>{executing ? 'Aktarılıyor…' : `Onayla ve Aktar (${counts.ready} şarkı)`}</span>
+                <span>
+                  {executing
+                    ? 'Transferring…'
+                    : `Confirm and transfer (${counts.ready} ${counts.ready === 1 ? 'song' : 'songs'})`}
+                </span>
               </button>
             </div>
           </div>
@@ -921,7 +930,7 @@ export function ShiftPage({ embedded = false }: { embedded?: boolean } = {}) {
 
                       <div className="min-w-0 flex-1">
                         {item.status === 'skipped' ? (
-                          <div className="text-xs text-asio-faint">Atlandı (aktarılmayacak)</div>
+                          <div className="text-xs text-asio-faint">Skipped (will not be transferred)</div>
                         ) : item.matchedTrack ? (
                           <>
                             <div className="truncate text-sm font-medium text-asio-text">
@@ -934,13 +943,13 @@ export function ShiftPage({ embedded = false }: { embedded?: boolean } = {}) {
                                   item.status === 'matched' ? 'text-emerald-400' : 'text-amber-300'
                                 }
                               >
-                                {item.status === 'matched' ? 'Eşleşti' : 'Kontrol et'}
+                                {item.status === 'matched' ? 'Matched' : 'Review'}
                               </span>
                             </div>
                           </>
                         ) : (
                           <div className="text-xs text-rose-300">
-                            Bulunamadı — kendin arayabilirsin
+                            Not found — you can search manually
                           </div>
                         )}
                       </div>
@@ -952,14 +961,14 @@ export function ShiftPage({ embedded = false }: { embedded?: boolean } = {}) {
                         onClick={() => handleOpenRematch(item)}
                         className="rounded-full bg-white/[0.08] px-3 py-1.5 text-xs font-medium text-asio-text hover:bg-white/[0.15]"
                       >
-                        {isEditing ? 'Kapat' : 'Değiştir'}
+                        {isEditing ? 'Close' : 'Change'}
                       </button>
                       <button
                         type="button"
                         onClick={() => handleToggleSkip(item.id)}
                         className="rounded-full bg-white/[0.06] px-3 py-1.5 text-xs text-asio-muted hover:bg-white/[0.12] hover:text-white"
                       >
-                        {item.status === 'skipped' ? 'Dahil et' : 'Atla'}
+                        {item.status === 'skipped' ? 'Include' : 'Skip'}
                       </button>
                     </div>
                   </div>
@@ -973,7 +982,7 @@ export function ShiftPage({ embedded = false }: { embedded?: boolean } = {}) {
                           onKeyDown={(e) => {
                             if (e.key === 'Enter') void handleManualSearch();
                           }}
-                          placeholder={`${destinationLabel} üzerinde ara…`}
+                          placeholder={`Search on ${destinationLabel}…`}
                           className="flex-1 rounded-lg bg-asio-surface px-3 py-2 text-xs text-white placeholder-asio-faint outline-none focus:ring-1 focus:ring-white/40"
                         />
                         <button
@@ -983,7 +992,7 @@ export function ShiftPage({ embedded = false }: { embedded?: boolean } = {}) {
                           className="flex items-center gap-1.5 rounded-lg bg-asio-text px-3.5 py-2 text-xs font-semibold text-asio-bg hover:brightness-95 disabled:opacity-50"
                         >
                           <MagnifyingGlass size={13} weight="bold" />
-                          <span>{searchingManual ? 'Aranıyor…' : 'Ara'}</span>
+                          <span>{searchingManual ? 'Searching…' : 'Search'}</span>
                         </button>
                       </div>
 
@@ -1005,7 +1014,7 @@ export function ShiftPage({ embedded = false }: { embedded?: boolean } = {}) {
                                 </div>
                               </div>
                               <span className="shrink-0 rounded-full bg-asio-accent/15 px-2.5 py-1 text-[11px] font-semibold text-asio-accent">
-                                Seç
+                                Select
                               </span>
                             </button>
                           )
@@ -1020,16 +1029,16 @@ export function ShiftPage({ embedded = false }: { embedded?: boolean } = {}) {
         </div>
       )}
 
-      {/* ADIM 4: Tamamlandı */}
+      {/* STEP 4: Done */}
       {step === 4 && executeResult && (
         <section className="mx-auto max-w-xl rounded-2xl bg-asio-elevated p-8 text-center ring-1 ring-white/[0.06]">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-400">
             <CheckCircle size={34} weight="fill" />
           </div>
-          <h2 className="mt-4 text-xl font-bold text-asio-text">Aktarım Tamamlandı!</h2>
+          <h2 className="mt-4 text-xl font-bold text-asio-text">Transfer complete!</h2>
           <p className="mt-1 text-sm text-asio-muted">
-            <strong className="text-asio-text">{executeResult.playlistTitle}</strong> listesi{' '}
-            {destinationLabel} hedefine aktarıldı.
+            <strong className="text-asio-text">{executeResult.playlistTitle}</strong> has been
+            transferred to {destinationLabel}.
           </p>
 
           <div className="mt-6 grid grid-cols-3 gap-3 rounded-xl bg-asio-surface p-4">
@@ -1037,19 +1046,19 @@ export function ShiftPage({ embedded = false }: { embedded?: boolean } = {}) {
               <div className="text-2xl font-bold tabular-nums text-emerald-400">
                 {executeResult.transferredCount}
               </div>
-              <div className="text-xs text-asio-muted">Aktarıldı</div>
+              <div className="text-xs text-asio-muted">Transferred</div>
             </div>
             <div>
               <div className="text-2xl font-bold tabular-nums text-asio-text">
                 {executeResult.skippedCount}
               </div>
-              <div className="text-xs text-asio-muted">Atlandı</div>
+              <div className="text-xs text-asio-muted">Skipped</div>
             </div>
             <div>
               <div className="text-2xl font-bold tabular-nums text-amber-300">
                 {executeResult.failedCount}
               </div>
-              <div className="text-xs text-asio-muted">Başarısız</div>
+              <div className="text-xs text-asio-muted">Failed</div>
             </div>
           </div>
 
@@ -1061,7 +1070,7 @@ export function ShiftPage({ embedded = false }: { embedded?: boolean } = {}) {
                 className="flex items-center gap-2 rounded-full bg-asio-accent px-6 py-2.5 text-xs font-semibold text-asio-accent-ink hover:brightness-110"
               >
                 <Play size={14} weight="fill" />
-                <span>Listeyi Aç ve Dinle</span>
+                <span>Open and play playlist</span>
               </button>
             )}
             <button
@@ -1069,7 +1078,7 @@ export function ShiftPage({ embedded = false }: { embedded?: boolean } = {}) {
               onClick={resetWizard}
               className="rounded-full bg-white/[0.08] px-5 py-2.5 text-xs font-medium text-asio-text hover:bg-white/[0.14]"
             >
-              Yeni Aktarım Yap
+              Start another transfer
             </button>
           </div>
         </section>

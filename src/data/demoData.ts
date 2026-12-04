@@ -25,11 +25,11 @@ import { createArtworkDataUri } from './demoContent';
 export const DEMO_TRACKS: Track[] = [
   {
     canonicalId: 'demo:neon-horizon',
-    title: 'Gece Frekansı',
-    artists: [{ id: 'demo_artist:1', name: 'Kuzey Sinyali' }],
-    albumTitle: 'Turuncu Ufuk',
+    title: 'Night Frequency',
+    artists: [{ id: 'demo_artist:1', name: 'North Signal' }],
+    albumTitle: 'Amber Horizon',
     durationMs: 204_000,
-    artworkUrl: createArtworkDataUri('Gece Frekansı', '#2a0e4a', '#0f172a', '#ff7a59'),
+    artworkUrl: createArtworkDataUri('Night Frequency', '#2a0e4a', '#0f172a', '#ff7a59'),
     isrc: 'TRDM02600001',
     spotifyId: 'sp_demo_1',
     appleId: 'am_demo_1',
@@ -38,11 +38,11 @@ export const DEMO_TRACKS: Track[] = [
   },
   {
     canonicalId: 'demo:velvet-rain',
-    title: 'Kıyıdan Uzağa',
-    artists: [{ id: 'demo_artist:2', name: 'Mavi Dalga' }],
-    albumTitle: 'Kuzey Rüzgârı',
+    title: 'Far from Shore',
+    artists: [{ id: 'demo_artist:2', name: 'Blue Wave' }],
+    albumTitle: 'North Wind',
     durationMs: 248_000,
-    artworkUrl: createArtworkDataUri('Kıyıdan Uzağa', '#0f293a', '#090d16', '#38bdf8'),
+    artworkUrl: createArtworkDataUri('Far from Shore', '#0f293a', '#090d16', '#38bdf8'),
     isrc: 'TRDM02600002',
     spotifyId: 'sp_demo_2',
     appleId: 'am_demo_2',
@@ -64,25 +64,25 @@ export const DEMO_TRACKS: Track[] = [
   },
   {
     canonicalId: 'demo:midnight-tram',
-    title: 'Son Tramvay',
-    artists: [{ id: 'demo_artist:4', name: 'Lodos' }],
-    albumTitle: 'Şehir Işıkları',
+    title: 'Last Tram',
+    artists: [{ id: 'demo_artist:4', name: 'Southwind' }],
+    albumTitle: 'City Lights',
     durationMs: 219_000,
-    artworkUrl: createArtworkDataUri('Son Tramvay', '#381024', '#0b0b0f', '#fb7185'),
+    artworkUrl: createArtworkDataUri('Last Tram', '#381024', '#0b0b0f', '#fb7185'),
     spotifyId: 'sp_demo_4',
     ytVideoId: 'yt_demo_4',
     isOfficialTopicChannel: true
   },
   {
     canonicalId: 'demo:local-aurora',
-    title: 'Kuzey Işığı (Stüdyo Kaydı)',
+    title: 'Northern Light (Studio Session)',
     artists: [{ id: 'demo_artist:5', name: 'Atlas Ensemble' }],
-    albumTitle: 'Ahşap Salon Oturumları',
+    albumTitle: 'Timber Hall Sessions',
     durationMs: 262_000,
-    artworkUrl: createArtworkDataUri('Kuzey Işığı', '#0d2e26', '#0a0f12', '#34d399'),
+    artworkUrl: createArtworkDataUri('Northern Light', '#0d2e26', '#0a0f12', '#34d399'),
     isrc: 'TRDM02600005',
     ytVideoId: 'yt_demo_5',
-    localPath: 'D:\\Müzik\\Atlas Ensemble\\01 - Kuzey Işığı.flac',
+    localPath: 'D:\\Music\\Atlas Ensemble\\01 - Northern Light.flac',
     localFormat: 'FLAC',
     localSampleRate: 96_000,
     localBitDepth: 24,
@@ -92,12 +92,12 @@ export const DEMO_TRACKS: Track[] = [
   },
   {
     canonicalId: 'demo:local-amber',
-    title: 'Sabah Kahvesi (Akustik)',
-    artists: [{ id: 'demo_artist:6', name: ' Eylül Trio' }],
-    albumTitle: 'Balkon Kayıtları',
+    title: 'Morning Coffee (Acoustic)',
+    artists: [{ id: 'demo_artist:6', name: 'September Trio' }],
+    albumTitle: 'Balcony Recordings',
     durationMs: 194_000,
-    artworkUrl: createArtworkDataUri('Sabah Kahvesi', '#362110', '#0c0a09', '#fbbf24'),
-    localPath: 'D:\\Müzik\\Eylül Trio\\Sabah Kahvesi.mp3',
+    artworkUrl: createArtworkDataUri('Morning Coffee', '#362110', '#0c0a09', '#fbbf24'),
+    localPath: 'D:\\Music\\September Trio\\Morning Coffee.mp3',
     localFormat: 'MP3',
     localSampleRate: 44_100,
     localBitrateKbps: 320,
@@ -109,8 +109,8 @@ export const DEMO_TRACKS: Track[] = [
 export const DEMO_PLAYLISTS: Playlist[] = [
   {
     id: 'sp:demo-night-drive',
-    title: 'Gece Sürüşü',
-    description: 'Synthwave ve gece temposu — Spotify listesi',
+    title: 'Night Drive',
+    description: 'Synthwave and late-night grooves — Spotify playlist',
     artworkUrl: DEMO_TRACKS[0].artworkUrl,
     source: 'SPOTIFY',
     remoteId: 'demo-night-drive',
@@ -120,8 +120,8 @@ export const DEMO_PLAYLISTS: Playlist[] = [
   },
   {
     id: 'am:demo-apple-chill',
-    title: 'Sakin Akşamlar',
-    description: 'Apple Music kitaplığından eşitlenen liste',
+    title: 'Calm Evenings',
+    description: 'Playlist synced from Apple Music library',
     artworkUrl: DEMO_TRACKS[1].artworkUrl,
     source: 'APPLE_MUSIC',
     remoteId: 'p.demo-apple-chill',
@@ -131,8 +131,8 @@ export const DEMO_PLAYLISTS: Playlist[] = [
   },
   {
     id: 'local:demo-unified',
-    title: 'Ortak Seçki',
-    description: 'Spotify ve Apple Music listelerinin birleşimi',
+    title: 'Combined Mix',
+    description: 'Combined Spotify and Apple Music playlists',
     artworkUrl: DEMO_TRACKS[2].artworkUrl,
     source: 'LOCAL',
     linkedRemoteIds: {
@@ -154,7 +154,7 @@ export function createDemoSnapshot(): LibrarySnapshot {
     localTracks: structuredClone(localTracks),
     localFolders: [
       {
-        path: 'D:\\Müzik',
+        path: 'D:\\Music',
         trackCount: localTracks.length,
         addedAt: Date.now() - 86_400_000,
         lastScannedAt: Date.now() - 120_000
@@ -188,7 +188,7 @@ let realElectronBridge: AsioBridge | null = null;
 let demoBridgeInstance: AsioBridge | null = null;
 let demoModeActive = false;
 
-/** Geliştiricinin ayarlayabildiği demo köprüsü davranışı. */
+/** Developer-configurable demo bridge behavior. */
 export interface DemoSimulation {
   latencyMs: number;
   failPlayback: boolean;
@@ -200,7 +200,7 @@ export function setDemoSimulation(sim: DemoSimulation): void {
   demoSimulation = { ...sim };
 }
 
-/** Demo kütüphanesini ilk haline döndürür (bellek içi demo verisi). */
+/** Resets the demo library to its initial state (in-memory demo data). */
 export function resetDemoBridge(): void {
   demoBridgeInstance = createDemoBridge();
   if (!realElectronBridge && typeof window !== 'undefined') {
@@ -273,7 +273,7 @@ function createDemoBridge(): AsioBridge {
   let spAuth: SpotifyAuthState = {
     isConnected: true,
     clientId: 'demo-client-id',
-    displayName: 'Demo Kullanıcı',
+    displayName: 'Demo User',
     userId: 'asio_demo',
     product: 'premium',
     isPremium: true
@@ -319,7 +319,7 @@ function createDemoBridge(): AsioBridge {
       targets,
       syncedTargets: failed ? [] : [...targets],
       status: failed ? 'failed' : 'synced',
-      error: failed ? 'Simüle edilmiş senkronizasyon hatası (geliştirici ayarı)' : undefined,
+      error: failed ? 'Simulated sync error (developer setting)' : undefined,
       createdAt: Date.now()
     };
 
@@ -391,7 +391,7 @@ function createDemoBridge(): AsioBridge {
         spAuth = {
           isConnected: true,
           clientId: clientId || spAuth.clientId || 'demo-client-id',
-          displayName: 'Demo Kullanıcı',
+          displayName: 'Demo User',
           userId: 'asio_demo',
           product: 'premium',
           isPremium: true
@@ -402,7 +402,7 @@ function createDemoBridge(): AsioBridge {
         spAuth = {
           isConnected: true,
           clientId: spAuth.clientId || 'demo-client-id',
-          displayName: 'Demo Kullanıcı',
+          displayName: 'Demo User',
           userId: 'asio_demo',
           product: 'premium',
           isPremium: true
@@ -440,8 +440,8 @@ function createDemoBridge(): AsioBridge {
     shift: {
       previewUrl: async (url: string) => ({
         sourcePlatform: url.includes('spotify') ? 'SPOTIFY' : 'APPLE_MUSIC',
-        title: url.includes('spotify') ? 'Spotify Paylaşılan Liste' : 'Apple Music Paylaşılan Liste',
-        description: 'Demo modunda URL önizlemesi',
+        title: url.includes('spotify') ? 'Spotify Shared Playlist' : 'Apple Music Shared Playlist',
+        description: 'URL preview in demo mode',
         artworkUrl: DEMO_TRACKS[0].artworkUrl,
         sourceUrl: url,
         tracks: DEMO_TRACKS.slice(0, 4)
@@ -450,7 +450,7 @@ function createDemoBridge(): AsioBridge {
         if (playlistId === 'liked') {
           return {
             sourcePlatform: 'LOCAL',
-            title: 'Beğenilen Şarkılar',
+            title: 'Liked Songs',
             artworkUrl: snapshot.favorites[0]?.artworkUrl,
             tracks: snapshot.favorites
           };
@@ -490,7 +490,7 @@ function createDemoBridge(): AsioBridge {
         const created: Playlist = {
           id: `local:shift-${Date.now()}`,
           title: req.title,
-          description: req.description ?? 'Listeleri taşı ile aktarıldı',
+          description: req.description ?? 'Transferred with Transfer playlists',
           artworkUrl: req.artworkUrl ?? approved[0]?.artworkUrl,
           source:
             req.destination === 'SPOTIFY'
@@ -533,7 +533,7 @@ function createDemoBridge(): AsioBridge {
       }
     },
     catalog: (() => {
-      // Demo kataloğu: demo parçalarındaki sanatçı ve albümlerden türetilir
+      // Demo catalog: derived from artists and albums in demo tracks
       const albumId = (title: string) => `demo_album:${title.toLocaleLowerCase('tr').replace(/[^\p{L}\p{N}]+/gu, '-')}`;
       const albumsOf = (tracks: Track[]) => {
         const seen = new Map<string, { id: string; title: string; artistNames: string; year: number; type: string; artworkUrl?: string }>();
@@ -580,14 +580,14 @@ function createDemoBridge(): AsioBridge {
           await simulateLatency();
           const tracks = allKnownTracks().filter((t) => t.artists.some((a) => a.id === artistId));
           const name = tracks[0]?.artists.find((a) => a.id === artistId)?.name;
-          if (!name) throw new Error('Sanatçı bulunamadı.');
+          if (!name) throw new Error('Artist not found.');
           const others = artistsOf(allKnownTracks()).filter((a) => a.id !== artistId).slice(0, 4);
           return { id: artistId, name, imageUrl: tracks[0]?.artworkUrl, followers: 12840, monthlyListeners: 48210, isFollowing: followed.has(artistId), topTracks: tracks, albums: albumsOf(tracks), singles: [], related: others };
         },
         getAlbum: async (id: string) => {
           await simulateLatency();
           const tracks = allKnownTracks().filter((t) => t.albumTitle && albumId(t.albumTitle) === id);
-          if (tracks.length === 0) throw new Error('Albüm bulunamadı.');
+          if (tracks.length === 0) throw new Error('Album not found.');
           return { id, title: tracks[0].albumTitle!, artists: tracks[0].artists, artworkUrl: tracks[0].artworkUrl, year: 2025, label: 'ASIO Demo', type: 'ALBUM', isSaved: saved.has(id), tracks };
         },
         findArtist: async (name: string) => artistsOf(allKnownTracks()).find((a) => a.name.toLocaleLowerCase('tr') === name.trim().toLocaleLowerCase('tr'))?.id ?? null,
@@ -604,15 +604,15 @@ function createDemoBridge(): AsioBridge {
           sections: [
             {
               id: 'demo-sp-discover',
-              title: 'Spotify · Sana Özel Keşif',
-              subtitle: 'Bağlı Spotify hesabına göre',
+              title: 'Spotify · Made for you',
+              subtitle: 'Based on your connected Spotify account',
               source: 'SPOTIFY' as const,
               tracks: all.filter((t) => Boolean(t.spotifyId)).slice(0, 6)
             },
             {
               id: 'demo-yt-discover',
-              title: 'YouTube Music · Senkronize Seçki',
-              subtitle: 'Bağlı YouTube Music hesabına göre',
+              title: 'YouTube Music · Synced Mix',
+              subtitle: 'Based on your connected YouTube Music account',
               source: 'YOUTUBE_MUSIC' as const,
               tracks: all.filter((t) => Boolean(t.ytVideoId)).slice(0, 6)
             }
@@ -631,7 +631,7 @@ function createDemoBridge(): AsioBridge {
       syncAllPlatforms: async () => {
         await simulateLatency();
         if (demoSimulation.failSync) {
-          throw new Error('Simüle edilmiş senkronizasyon hatası (geliştirici ayarı).');
+          throw new Error('Simulated sync error (developer setting).');
         }
         snapshot = {
           ...snapshot,
@@ -678,8 +678,8 @@ function createDemoBridge(): AsioBridge {
         const tracks = Array.from(mergedMap.values());
         const unified: Playlist = {
           id: `local:merged-${Date.now()}`,
-          title: title.trim() || 'Ortak Liste',
-          description: `${selected.map((p) => p.title).join(' + ')} birleşimi`,
+          title: title.trim() || 'Merged playlist',
+          description: `Merged from ${selected.map((p) => p.title).join(' + ')}`,
           artworkUrl: tracks[0]?.artworkUrl ?? selected[0]?.artworkUrl,
           source: 'LOCAL',
           linkedRemoteIds: {
@@ -753,8 +753,8 @@ function createDemoBridge(): AsioBridge {
         const isYt = url.includes('youtube') || url.includes('youtu.be');
         const pl: Playlist = {
           id: `local:import-${Date.now()}`,
-          title: isSp ? 'Spotify Liste' : isYt ? 'YouTube Liste' : 'Apple Music Liste',
-          description: 'Bağlantıdan eklendi',
+          title: isSp ? 'Spotify Playlist' : isYt ? 'YouTube Playlist' : 'Apple Music Playlist',
+          description: 'Added from link',
           artworkUrl: DEMO_TRACKS[0].artworkUrl,
           source: 'LOCAL',
           trackCount: 4,
@@ -854,7 +854,7 @@ function createDemoBridge(): AsioBridge {
           const ext = file.name.includes('.') ? file.name.split('.').pop()!.toUpperCase() : 'MP3';
           const base = file.name.replace(/\.[^.]+$/, '');
           const parts = base.split(/\s+-\s+/);
-          const artist = parts.length >= 2 ? parts[0] : 'Bilgisayarım';
+          const artist = parts.length >= 2 ? parts[0] : 'My Computer';
           const title = parts.length >= 2 ? parts.slice(1).join(' - ') : base;
           const id = `local:browser-${Date.now()}-${idx}`;
           browserBlobUrls.set(id, URL.createObjectURL(file));
@@ -862,10 +862,10 @@ function createDemoBridge(): AsioBridge {
             canonicalId: id,
             title,
             artists: [{ id: `local_artist:${artist}`, name: artist }],
-            albumTitle: 'Bilgisayarım',
+            albumTitle: 'My Computer',
             durationMs: 180_000,
             artworkUrl: createArtworkDataUri(title, '#142822', '#0b0e12', '#34d399'),
-            localPath: `Bilgisayarım\\${file.name}`,
+            localPath: `My Computer\\${file.name}`,
             localFormat: ext,
             localFileSize: file.size
           };
@@ -879,19 +879,19 @@ function createDemoBridge(): AsioBridge {
       pickFolder: async () => {
         const sampleTrack: Track = {
           canonicalId: `demo:local-folder-${Date.now()}`,
-          title: 'Gece Yürüyüşü (Kayıpsız)',
+          title: 'Night Walk (Lossless)',
           artists: [{ id: 'demo_artist:7', name: 'Pera Quartet' }],
-          albumTitle: 'Konser Kayıtları',
+          albumTitle: 'Concert Recordings',
           durationMs: 215_000,
-          artworkUrl: createArtworkDataUri('Gece Yürüyüşü', '#1b2838', '#09090b', '#60a5fa'),
-          localPath: 'D:\\Arşiv\\Pera Quartet - Gece Yürüyüşü.flac',
+          artworkUrl: createArtworkDataUri('Night Walk', '#1b2838', '#09090b', '#60a5fa'),
+          localPath: 'D:\\Archive\\Pera Quartet - Night Walk.flac',
           localFormat: 'FLAC',
           localSampleRate: 48_000,
           localBitDepth: 24,
           localBitrateKbps: 1620,
           localFileSize: 43_500_000
         };
-        const folderPath = 'D:\\Arşiv';
+        const folderPath = 'D:\\Archive';
         if (!snapshot.localFolders.some((f) => f.path === folderPath)) {
           snapshot = {
             ...snapshot,
@@ -932,7 +932,7 @@ function createDemoBridge(): AsioBridge {
       prepareTrackUrl: async (track) => {
         await simulateLatency();
         if (demoSimulation.failPlayback) {
-          throw new Error('Simüle edilmiş oynatma hatası (geliştirici ayarı).');
+          throw new Error('Simulated playback error (developer setting).');
         }
         return browserBlobUrls.get(track.canonicalId) ?? demoAudioUrl;
       },
@@ -963,14 +963,14 @@ function createDemoBridge(): AsioBridge {
             canonicalId: track.canonicalId,
             activeSource: 'spotify',
             formatLabel: 'Spotify Premium (Demo)',
-            deviceName: 'Demo Bilgisayar',
+            deviceName: 'Demo Computer',
             availableLocalTrack: localMatch
           };
         }
         return {
           canonicalId: track.canonicalId,
           activeSource: 'demo',
-          formatLabel: 'Demo · Sessiz WAV',
+          formatLabel: 'Demo · Silent WAV',
           availableLocalTrack: localMatch
         };
       },
@@ -995,7 +995,7 @@ function createDemoBridge(): AsioBridge {
       bindLocalFile: async (track) => {
         const merged: Track = {
           ...track,
-          localPath: `Bilgisayarım\\${track.title}.flac`,
+          localPath: `My Computer\\${track.title}.flac`,
           localFormat: 'FLAC',
           localSampleRate: 48_000,
           localBitDepth: 24,
@@ -1011,13 +1011,13 @@ function createDemoBridge(): AsioBridge {
         {
           ...track,
           canonicalId: `yt:alt1-${track.canonicalId}`,
-          title: `${track.title} (Stüdyo Sürümü)`,
+          title: `${track.title} (Studio Version)`,
           ytVideoId: 'alt_official_1'
         },
         {
           ...track,
           canonicalId: `yt:alt2-${track.canonicalId}`,
-          title: `${track.title} (Canlı Kayıt)`,
+          title: `${track.title} (Live Recording)`,
           durationMs: track.durationMs + 14_000,
           ytVideoId: 'alt_live_2'
         }
@@ -1028,7 +1028,7 @@ function createDemoBridge(): AsioBridge {
         play: async (track) => ({
           ok: true,
           deviceId: 'demo-pc',
-          deviceName: 'Demo Bilgisayar',
+          deviceName: 'Demo Computer',
           spotifyId: track.spotifyId ?? 'sp_demo_1'
         }),
         pause: async () => {},
@@ -1038,7 +1038,7 @@ function createDemoBridge(): AsioBridge {
         getState: async () => null,
         getTrack: async (trackId: string) => allKnownTracks().find((t) => t.spotifyId === trackId) ?? null,
         getDevices: async () => [
-          { id: 'demo-pc', name: 'Demo Bilgisayar', type: 'Computer', isActive: true, volumePercent: 85 }
+          { id: 'demo-pc', name: 'Demo Computer', type: 'Computer', isActive: true, volumePercent: 85 }
         ],
         openClient: async () => {}
       },
@@ -1079,7 +1079,7 @@ function createDemoBridge(): AsioBridge {
     devices: {
       getInfo: async (): Promise<DeviceControlLocalInfo> => ({
         deviceId: 'demo-pc-1',
-        deviceName: 'ASIO Masaüstü (Demo)',
+        deviceName: 'ASIO Desktop (Demo)',
         platform: 'desktop',
         port: 43825,
         pin: '482910',
@@ -1087,7 +1087,7 @@ function createDemoBridge(): AsioBridge {
       }),
       regeneratePin: async (): Promise<DeviceControlLocalInfo> => ({
         deviceId: 'demo-pc-1',
-        deviceName: 'ASIO Masaüstü (Demo)',
+        deviceName: 'ASIO Desktop (Demo)',
         platform: 'desktop',
         port: 43825,
         pin: String(Math.floor(100_000 + Math.random() * 900_000)),

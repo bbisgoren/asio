@@ -14,8 +14,8 @@ import type { Track } from '../electron/types';
 
 const SAMPLE_TRACK: Track = {
   canonicalId: 'sp:track_1',
-  title: 'Gece Frekansı',
-  artists: [{ id: 'sp:a1', name: 'Kuzey Sinyali' }],
+  title: 'Night Frequency',
+  artists: [{ id: 'sp:a1', name: 'North Signal' }],
   durationMs: 204_000,
   spotifyId: 'track_1'
 };
@@ -27,7 +27,7 @@ function fakeEngine(
   let running = false;
   let deviceId: string | null = null;
   return {
-    // start null ise dahili motor yokmuş gibi davranır (harici Connect yolu test edilir)
+    // When start is null, behave as if there is no embedded engine (tests the external Connect path)
     isAvailable: () => start !== null,
     isRunning: () => running,
     getDeviceId: () => deviceId,
@@ -84,7 +84,7 @@ test('SpotifyService plays through the embedded engine without a user id or exte
     const res = await sp.playTrackForAsio(SAMPLE_TRACK, 1500, undefined, 40);
     assert.equal(res.ok, true);
     assert.equal(res.deviceId, 'asio-librespot');
-    assert.equal(res.deviceName, 'ASIO (Dahili)');
+    assert.equal(res.deviceName, 'ASIO (Built-in)');
     assert.ok(apiCalls.some((c) => c.url.includes('/me/player/play?device_id=web_dev_123')));
     assert.ok(apiCalls.some((c) => c.url.includes('/me/player/volume?volume_percent=40&device_id=web_dev_123')));
     assert.ok(log.includes('touch'));
@@ -134,7 +134,7 @@ test('SpotifyService never sends a superseded play command after volume preparat
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     if (url.includes('/connect-state/v1/connect/volume/') && ++volumeCalls === 1) {
-      // A isteğinin ses hazırlığı, test serbest bırakana kadar bekler
+      // Request A's volume preparation waits until the test releases it
       await new Promise<void>((resolve) => {
         releaseFirstVolume = resolve;
         markVolumeRequested();
@@ -151,11 +151,11 @@ test('SpotifyService never sends a superseded play command after volume preparat
       spotifyAuthMethod: 'web',
       spotifyClientToken: 'client_tok',
       spotifyUserId: 'user_1',
-      // Web oturumunda dahili motor sp_dc ister; testte Electron çerez deposu yoktur
+      // In web session mode, the embedded engine requires sp_dc; there is no Electron cookie store in tests
       spotifySpDc: 'sp_dc_test_cookie'
     });
     const sp = new SpotifyService(store, fakeEngine({ ok: true, deviceId: 'web_dev' }));
-    // Gerçek Connect WebSocket'i açılmaz
+    // Do not open a real Connect WebSocket
     const internals = sp as unknown as {
       ensureConnectObserver: () => Promise<{ spclient: string; cluster: null }>;
       waitUntilPlayingOn: () => Promise<boolean>;
@@ -164,9 +164,9 @@ test('SpotifyService never sends a superseded play command after volume preparat
     internals.waitUntilPlayingOn = async () => true;
 
     const first = sp.playTrackForAsio(SAMPLE_TRACK, 0, undefined, 40);
-    // A ses komutuna ulaşmadan biterse test beklemede kalmaz, nedeni raporlar
+    // If A finishes before reaching the volume command, fail fast and report why
     const earlyResult = await Promise.race([volumeRequested.then(() => null), first]);
-    assert.equal(earlyResult, null, `A ses komutundan önce bitti: ${JSON.stringify(earlyResult)}`);
+    assert.equal(earlyResult, null, `Request A finished before the volume command: ${JSON.stringify(earlyResult)}`);
     const second = await sp.playTrackForAsio(
       { ...SAMPLE_TRACK, canonicalId: 'sp:track_2', spotifyId: 'track_2' },
       0,
@@ -208,8 +208,8 @@ test('SpotifyService falls back to this computer’s Spotify app when embedded b
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     const url = String(input);
     if (url.endsWith('/me/player/devices')) {
-      // Uygulama açılana kadar yalnızca telefon görünür
-      const devices = [{ id: 'phone', name: 'Telefon', type: 'Smartphone', is_active: true }];
+      // Only the phone is visible until the desktop app launches
+      const devices = [{ id: 'phone', name: 'Phone', type: 'Smartphone', is_active: true }];
       if (launched) devices.push({ id: 'pc', name: 'PC', type: 'Computer', is_active: false });
       return new Response(JSON.stringify({ devices }), { status: 200 });
     }
@@ -229,7 +229,7 @@ test('SpotifyService falls back to this computer’s Spotify app when embedded b
       waitMs: 500,
       pollMs: 5
     });
-    // Kullanici secmeden Spotify uygulamasi acilmaz
+    // Do not launch the Spotify app without the user choosing it
     const asked = await sp.playTrackForAsio(SAMPLE_TRACK);
     assert.equal(asked.errorCode, 'FALLBACK_CHOICE_REQUIRED');
     assert.equal(launched, 0);
@@ -380,9 +380,9 @@ test('SpotifyService asks for a fallback when there is no browser engine and no 
     const sp = new SpotifyService(store, fakeEngine());
     const res = await sp.playTrackForAsio(SAMPLE_TRACK);
     assert.equal(res.ok, false);
-    // Tarayıcı motoru da yoksa hata yerine YouTube Music / Spotify uygulaması seçimi istenir
+    // Without a browser engine, ask the user to choose YouTube Music or the Spotify app instead of failing
     assert.equal(res.errorCode, 'FALLBACK_CHOICE_REQUIRED');
-    assert.match(res.message ?? '', /Edge veya Google Chrome/);
+    assert.match(res.message ?? '', /Edge or Google Chrome/);
   } finally {
     globalThis.fetch = origFetch;
     fs.rmSync(dir, { recursive: true, force: true });
@@ -403,8 +403,8 @@ test('SpotifyService playTrackForAsio selects active/computer device and starts 
       return new Response(
         JSON.stringify({
           devices: [
-            { id: 'dev_phone', name: 'Telefon', type: 'Smartphone', is_active: false },
-            { id: 'dev_pc', name: 'Masaüstü PC', type: 'Computer', is_active: true }
+            { id: 'dev_phone', name: 'Phone', type: 'Smartphone', is_active: false },
+            { id: 'dev_pc', name: 'Desktop PC', type: 'Computer', is_active: true }
           ]
         }),
         { status: 200, headers: { 'Content-Type': 'application/json' } }
@@ -425,7 +425,7 @@ test('SpotifyService playTrackForAsio selects active/computer device and starts 
 
     assert.equal(res.ok, true);
     assert.equal(res.deviceId, 'dev_pc');
-    assert.equal(res.deviceName, 'Masaüstü PC');
+    assert.equal(res.deviceName, 'Desktop PC');
     assert.equal(res.spotifyId, 'track_1');
 
     const playCall = calls.find((c) => c.url.includes('/me/player/play'));
@@ -487,7 +487,7 @@ test('SpotifyService PKCE syncUserPlaylists and likeTrack use Feb-2026 /items an
           items: [
             {
               id: 'pl_1',
-              name: 'Liste 2026',
+              name: 'Playlist 2026',
               snapshot_id: 'snap_1',
               items: { total: 1 }
             }
@@ -503,9 +503,9 @@ test('SpotifyService PKCE syncUserPlaylists and likeTrack use Feb-2026 /items an
             {
               item: {
                 id: 'tr_1',
-                name: 'Yıldız Tozu',
+                name: 'Stardust',
                 duration_ms: 190_000,
-                artists: [{ id: 'a1', name: 'Sanatçı' }]
+                artists: [{ id: 'a1', name: 'Artist' }]
               }
             }
           ]
@@ -527,7 +527,7 @@ test('SpotifyService PKCE syncUserPlaylists and likeTrack use Feb-2026 /items an
     const sp = new SpotifyService(store);
     const pls = await sp.syncUserPlaylists();
     assert.equal(pls.length, 1);
-    assert.equal(pls[0].tracks[0]?.title, 'Yıldız Tozu');
+    assert.equal(pls[0].tracks[0]?.title, 'Stardust');
 
     await sp.likeTrack('tr_1');
     assert.ok(calledUrls.some((u) => u.includes('PUT https://api.spotify.com/v1/me/library?uris=')));
@@ -563,10 +563,10 @@ test('SpotifyService Web mode syncs liked songs, playlists, and searches via Pat
                         data: {
                           __typename: 'Track',
                           uri: 'spotify:track:web_tr_1',
-                          name: 'Beğenilen Parça',
+                          name: 'Liked Track',
                           duration: { totalMilliseconds: 210_000 },
-                          artists: { items: [{ uri: 'spotify:artist:a1', profile: { name: 'Sanatçı A' } }] },
-                          albumOfTrack: { name: 'Albüm', coverArt: { sources: [{ url: 'https://img/1.jpg', width: 300 }] } }
+                          artists: { items: [{ uri: 'spotify:artist:a1', profile: { name: 'Artist A' } }] },
+                          albumOfTrack: { name: 'Album', coverArt: { sources: [{ url: 'https://img/1.jpg', width: 300 }] } }
                         }
                       }
                     }
@@ -593,7 +593,7 @@ test('SpotifyService Web mode syncs liked songs, playlists, and searches via Pat
                       data: {
                         __typename: 'Playlist',
                         uri: 'spotify:playlist:web_pl_1',
-                        name: 'Web Listem',
+                        name: 'My Web Playlist',
                         revisionId: 'rev_1'
                       }
                     }
@@ -611,7 +611,7 @@ test('SpotifyService Web mode syncs liked songs, playlists, and searches via Pat
         JSON.stringify({
           data: {
             playlistV2: {
-              name: 'Web Listem',
+              name: 'My Web Playlist',
               content: {
                 totalCount: 1,
                 items: [
@@ -621,9 +621,9 @@ test('SpotifyService Web mode syncs liked songs, playlists, and searches via Pat
                       data: {
                         __typename: 'Track',
                         uri: 'spotify:track:web_tr_2',
-                        name: 'Liste Parçası',
+                        name: 'Playlist Track',
                         trackDuration: { totalMilliseconds: 185_000 },
-                        artists: { items: [{ uri: 'spotify:artist:a2', profile: { name: 'Sanatçı B' } }] }
+                        artists: { items: [{ uri: 'spotify:artist:a2', profile: { name: 'Artist B' } }] }
                       }
                     }
                   }
@@ -647,9 +647,9 @@ test('SpotifyService Web mode syncs liked songs, playlists, and searches via Pat
                       data: {
                         __typename: 'Track',
                         uri: 'spotify:track:web_tr_3',
-                        name: 'Arama Sonucu',
+                        name: 'Search Result',
                         duration: { totalMilliseconds: 200_000 },
-                        artists: { items: [{ uri: 'spotify:artist:a3', profile: { name: 'Sanatçı C' } }] }
+                        artists: { items: [{ uri: 'spotify:artist:a3', profile: { name: 'Artist C' } }] }
                       }
                     }
                   }
@@ -676,7 +676,7 @@ test('SpotifyService Web mode syncs liked songs, playlists, and searches via Pat
     const sp = new SpotifyService(store);
     const liked = await sp.syncLikedSongs();
     const pls = await sp.syncUserPlaylists();
-    const searched = await sp.searchTracks('arama');
+    const searched = await sp.searchTracks('search');
 
     assert.equal(liked.length, 1);
     assert.equal(liked[0].spotifyId, 'web_tr_1');
@@ -717,14 +717,14 @@ test('SpotifyService Web mode renames and deletes remote playlists via spclient'
       spotifyProduct: 'premium'
     });
     const sp = new SpotifyService(store);
-    await sp.renameRemotePlaylist('pl_123', 'Yeni Liste Adı');
+    await sp.renameRemotePlaylist('pl_123', 'New Playlist Name');
     await sp.deleteRemotePlaylist('pl_123');
 
     const renameCall = calls.find((c) => c.url.includes('/playlist/v2/playlist/pl_123/changes'));
     assert.ok(renameCall);
     assert.equal(renameCall.method, 'POST');
 
-    // Silme: listeyi kök listeden çıkaran REM işlemi
+    // Delete: REM operation removing the playlist from the rootlist
     const deleteCall = calls.find((c) => c.url.includes('/rootlist/changes'));
     assert.ok(deleteCall);
     const [op] = (deleteCall.body as { deltas: Array<{ ops: Array<{ kind: string; rem: { items: Array<{ uri: string }> } }> }> })
@@ -754,10 +754,10 @@ test('SpotifyService stops the engine and asks for a fallback when Spotify denie
 
     const first = await sp.playTrackForAsio(SAMPLE_TRACK);
     assert.equal(first.errorCode, 'FALLBACK_CHOICE_REQUIRED');
-    assert.match(first.message ?? '', /Edge veya Google Chrome/);
+    assert.match(first.message ?? '', /Edge or Google Chrome/);
     assert.ok(log.includes('stop'));
 
-    // Reddedilen tarayıcı bir sonraki şarkıda yeniden denenmez
+    // The rejected browser is not retried on the next track
     const second = await sp.playTrackForAsio({ ...SAMPLE_TRACK, canonicalId: 'sp:t2', spotifyId: 't2' });
     assert.equal(second.errorCode, 'FALLBACK_CHOICE_REQUIRED');
     assert.equal(starts, 1);
@@ -773,8 +773,8 @@ test('SpotifyService reports a rejected session instead of showing it as connect
   try {
     const store = new LocalDataStore(dir);
     store.updateSecrets({
-      spotifyAccessToken: 'eski',
-      spotifyRefreshToken: 'iptal',
+      spotifyAccessToken: 'old',
+      spotifyRefreshToken: 'revoked',
       spotifyClientId: 'cid',
       spotifyExpiresAt: Date.now() - 1000
     });
@@ -782,21 +782,21 @@ test('SpotifyService reports a rejected session instead of showing it as connect
     let changes = 0;
     sp.onAuthChanged = () => void changes++;
 
-    // Ağ hatası oturumu düşürmez
+    // Network errors do not drop the session
     globalThis.fetch = (async () => {
       throw new Error('offline');
     }) as typeof fetch;
     await sp.verifySession();
     assert.equal(sp.getAuthState().isConnected, true);
 
-    // Sunucunun reddetmesi düşürür
+    // Server rejection drops the session
     globalThis.fetch = (async () => new Response('{"error":"invalid_grant"}', { status: 400 })) as typeof fetch;
     await sp.verifySession();
     assert.equal(sp.getAuthState().isConnected, false);
     assert.equal(sp.getAuthState().needsReconnect, true);
     assert.equal(changes, 1);
 
-    // Çıkış yapınca uyarı da temizlenir
+    // Disconnecting also clears the warning
     assert.equal(sp.disconnect().needsReconnect, false);
     sp.dispose();
   } finally {

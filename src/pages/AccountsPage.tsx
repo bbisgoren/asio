@@ -44,14 +44,14 @@ import type {
 const ShiftPage = lazy(() => import('./ShiftPage').then((m) => ({ default: m.ShiftPage })));
 
 const QUALITY_OPTIONS: Array<{ val: AudioQuality; label: string }> = [
-  { val: 'low', label: 'Düşük' },
+  { val: 'low', label: 'Low' },
   { val: 'medium', label: 'Normal' },
-  { val: 'high', label: 'Yüksek' },
-  { val: 'best', label: 'En iyi' }
+  { val: 'high', label: 'High' },
+  { val: 'best', label: 'Best' }
 ];
 
 const CODEC_OPTIONS: Array<{ val: PreferredAudioCodec; label: string }> = [
-  { val: 'auto', label: 'Otomatik' },
+  { val: 'auto', label: 'Auto' },
   { val: 'opus', label: 'Opus' },
   { val: 'aac', label: 'AAC' }
 ];
@@ -59,34 +59,34 @@ const CODEC_OPTIONS: Array<{ val: PreferredAudioCodec; label: string }> = [
 const SPEED_OPTIONS: PlaybackRate[] = [0.75, 1, 1.25, 1.5];
 
 const SYNC_OPTIONS = [
-  { val: 0, label: 'Kapalı' },
-  { val: 2, label: '2 dk' },
-  { val: 5, label: '5 dk' },
-  { val: 15, label: '15 dk' },
-  { val: 30, label: '30 dk' }
+  { val: 0, label: 'Off' },
+  { val: 2, label: '2 min' },
+  { val: 5, label: '5 min' },
+  { val: 15, label: '15 min' },
+  { val: 30, label: '30 min' }
 ];
 
 const GOOGLE_SETUP_STEPS = [
-  { text: 'Bir proje oluştur.', url: 'https://console.cloud.google.com/projectcreate' },
+  { text: 'Create a project.', url: 'https://console.cloud.google.com/projectcreate' },
   {
-    text: '“YouTube Data API v3” için Etkinleştir’e bas.',
+    text: 'Click Enable for “YouTube Data API v3”.',
     url: 'https://console.cloud.google.com/apis/library/youtube.googleapis.com'
   },
   {
-    text: 'İzin ekranını doldur (Hedef kitle: Harici).',
+    text: 'Complete the consent screen (Audience: External).',
     url: 'https://console.cloud.google.com/auth/overview'
   },
   {
-    text: '“Uygulamayı yayınla”ya bas; yoksa giriş 7 günde bir düşer.',
+    text: 'Click “Publish app”; otherwise sign-in expires every 7 days.',
     url: 'https://console.cloud.google.com/auth/audience'
   },
   {
-    text: 'Türü “Masaüstü uygulaması” olan istemci oluştur ve JSON dosyasını indir.',
+    text: 'Create a client of type “Desktop app” and download the JSON file.',
     url: 'https://console.cloud.google.com/auth/clients/create'
   }
 ];
 
-/** Google Cloud'dan indirilen masaüstü istemci dosyasını okur. */
+/** Parses the desktop client file downloaded from Google Cloud. */
 function parseGoogleClientFile(content: string): { clientId: string; clientSecret: string } {
   let installed: { client_id?: unknown; client_secret?: unknown } | undefined;
   try {
@@ -97,17 +97,17 @@ function parseGoogleClientFile(content: string): { clientId: string; clientSecre
   const { client_id: clientId, client_secret: clientSecret } = installed ?? {};
   if (typeof clientId !== 'string' || typeof clientSecret !== 'string') {
     throw new Error(
-      'Bu dosya “Masaüstü uygulaması” istemci dosyası değil. İndirdiğin client_secret….json dosyasını seç.'
+      'This file is not a “Desktop app” client file. Select the client_secret….json file you downloaded.'
     );
   }
   return { clientId, clientSecret };
 }
 
 function youTubeErrorMessage(err: Error): string {
-  return `YouTube bağlantısı tamamlanamadı: ${err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')}`;
+  return `YouTube connection could not be completed: ${err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')}`;
 }
 
-/** Ayarlar: Bağlantılar / Listeleri taşı / Dinleme / Kitaplık / Gelişmiş */
+/** Settings: Connections / Transfer playlists / Playback / Library / Advanced */
 export function AccountsPage({ initialTab }: { initialTab?: AccountsTabId }) {
   const [tab, setTab] = useState<AccountsTabId>(initialTab ?? 'accounts');
 
@@ -116,20 +116,20 @@ export function AccountsPage({ initialTab }: { initialTab?: AccountsTabId }) {
   }, [initialTab]);
 
   const tabs: Array<{ id: AccountsTabId; label: string; icon: typeof PlugsConnected }> = [
-    { id: 'accounts', label: 'Bağlantılar', icon: PlugsConnected },
-    { id: 'appearance', label: 'Görünüm', icon: Palette },
-    { id: 'shift', label: 'Listeleri taşı', icon: ArrowsLeftRight },
-    { id: 'playback', label: 'Dinleme', icon: Waveform },
-    { id: 'library', label: 'Kitaplık', icon: Books },
-    { id: 'app', label: 'Uygulama', icon: Desktop },
-    { id: 'advanced', label: 'Gelişmiş', icon: SlidersHorizontal }
+    { id: 'accounts', label: 'Connections', icon: PlugsConnected },
+    { id: 'appearance', label: 'Appearance', icon: Palette },
+    { id: 'shift', label: 'Transfer playlists', icon: ArrowsLeftRight },
+    { id: 'playback', label: 'Playback', icon: Waveform },
+    { id: 'library', label: 'Library', icon: Books },
+    { id: 'app', label: 'App', icon: Desktop },
+    { id: 'advanced', label: 'Advanced', icon: SlidersHorizontal }
   ];
 
   return (
     <div className="flex min-h-full w-full flex-col sm:grid sm:grid-cols-[220px_minmax(0,1fr)]">
-      <nav aria-label="Ayarlar" className="flex flex-col border-white/[0.06] px-3 pt-5 sm:border-r sm:pb-6 sm:pt-8">
+      <nav aria-label="Settings" className="flex flex-col border-white/[0.06] px-3 pt-5 sm:border-r sm:pb-6 sm:pt-8">
         <h1 className="px-2.5 pb-3 text-xl font-semibold tracking-[-0.02em] text-asio-text sm:pb-4">
-          Ayarlar
+          Settings
         </h1>
         <div className="flex flex-wrap gap-1 pb-2 sm:flex-col sm:flex-nowrap sm:gap-0.5 sm:pb-0">
           {tabs.map((t) => {
@@ -177,7 +177,7 @@ export function AccountsPage({ initialTab }: { initialTab?: AccountsTabId }) {
   );
 }
 
-/* ---------------- Bağlantılar ---------------- */
+/* ---------------- Connections ---------------- */
 
 type AccountProvider = 'spotify' | 'apple' | 'ytmusic';
 
@@ -222,7 +222,7 @@ function AccountsTab({ onOpenShift }: { onOpenShift: () => void }) {
       await fn();
     } catch (err) {
       logDev(
-        `Hesap bağlantı hatası (${which}): ${err instanceof Error ? err.message : String(err)}`,
+        `Account connection error (${which}): ${err instanceof Error ? err.message : String(err)}`,
         'error'
       );
       setAccountErrors((prev) => ({
@@ -230,7 +230,7 @@ function AccountsTab({ onOpenShift }: { onOpenShift: () => void }) {
         [which]:
           which === 'ytmusic' && err instanceof Error
             ? youTubeErrorMessage(err)
-            : 'Bağlantı tamamlanamadı. Giriş penceresinden hesabınla oturum açıp tekrar dene.'
+            : 'Connection could not be completed. Sign in with your account in the login window and try again.'
       }));
     } finally {
       setBusy(null);
@@ -247,13 +247,13 @@ function AccountsTab({ onOpenShift }: { onOpenShift: () => void }) {
       setConfirmDisconnect(null);
     } catch (err) {
       logDev(
-        `Hesap bağlantı kesme hatası (${which}): ${err instanceof Error ? err.message : String(err)}`,
+        `Account disconnect error (${which}): ${err instanceof Error ? err.message : String(err)}`,
         'error'
       );
       setConfirmDisconnect(null);
       setAccountErrors((prev) => ({
         ...prev,
-        [which]: 'Bağlantı kesilemedi. Tekrar dene.'
+        [which]: 'Could not disconnect. Try again.'
       }));
     } finally {
       setBusy(null);
@@ -273,7 +273,7 @@ function AccountsTab({ onOpenShift }: { onOpenShift: () => void }) {
           disabled={busy !== null}
           onClick={() => void runConnect(which, onConnect)}
         >
-          {busy === which && busyAction === 'connect' ? 'Giriş bekleniyor…' : 'Bağlan'}
+          {busy === which && busyAction === 'connect' ? 'Waiting for sign-in…' : 'Connect'}
         </PrimaryButton>
       );
     }
@@ -281,18 +281,18 @@ function AccountsTab({ onOpenShift }: { onOpenShift: () => void }) {
       const disconnecting = busy === which && busyAction === 'disconnect';
       return (
         <>
-          <span className="text-[12.5px] text-asio-muted">Emin misin?</span>
+          <span className="text-[12.5px] text-asio-muted">Are you sure?</span>
           <SecondaryButton
             disabled={busy !== null}
             onClick={() => void runDisconnect(which, onDisconnect)}
           >
-            {disconnecting ? 'Kesiliyor…' : 'Evet'}
+            {disconnecting ? 'Disconnecting…' : 'Yes'}
           </SecondaryButton>
           <SecondaryButton
             disabled={busy !== null}
             onClick={() => setConfirmDisconnect(null)}
           >
-            Vazgeç
+            Cancel
           </SecondaryButton>
         </>
       );
@@ -305,7 +305,7 @@ function AccountsTab({ onOpenShift }: { onOpenShift: () => void }) {
           setConfirmDisconnect(which);
         }}
       >
-        Bağlantıyı kes
+        Disconnect
       </SecondaryButton>
     );
   };
@@ -322,7 +322,7 @@ function AccountsTab({ onOpenShift }: { onOpenShift: () => void }) {
   };
 
   const handleSpotifyConnect = () => {
-    // Client ID yalnızca kullanıcı Gelişmiş sekmesinden kaydederse dolu olur.
+    // Client ID is only set if the user saves one in the Advanced tab.
     if (spotifyAuth.clientId.trim()) {
       return connectSpotify(spotifyAuth.clientId);
     }
@@ -338,7 +338,7 @@ function AccountsTab({ onOpenShift }: { onOpenShift: () => void }) {
       await importPlaylistUrl(trimmed);
       setPlaylistUrl('');
     } catch (err) {
-      setImportError(err instanceof Error ? err.message : 'Liste bağlantısı okunamadı.');
+      setImportError(err instanceof Error ? err.message : 'Could not read playlist link.');
     } finally {
       setImporting(false);
     }
@@ -347,18 +347,18 @@ function AccountsTab({ onOpenShift }: { onOpenShift: () => void }) {
   return (
     <>
       <Header
-        title="Bağlantılar"
-        subtitle="Hesabını tek tıkla bağla ya da giriş yapmadan bir çalma listesi linki ekle."
+        title="Connections"
+        subtitle="Connect your account in one click, or add a playlist link without signing in."
       />
 
-      <Label>Giriş yapmadan liste ekle</Label>
+      <Label>Add a playlist without signing in</Label>
       <div className="rounded-xl bg-asio-elevated p-4">
         <div className="flex items-center gap-2.5">
           <SpotifyBadge size={28} />
           <YouTubeMusicBadge size={28} />
           <AppleMusicBadge size={28} />
           <div className="text-[13px] font-medium text-asio-text">
-            Spotify, YouTube Music veya Apple Music bağlantısı yapıştır
+            Paste a Spotify, YouTube Music, or Apple Music link
           </div>
         </div>
         <div className="mt-3 flex flex-col gap-2 sm:flex-row">
@@ -371,12 +371,12 @@ function AccountsTab({ onOpenShift }: { onOpenShift: () => void }) {
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && playlistUrl.trim()) void handleImportUrl();
               }}
-              placeholder="https://open.spotify.com/playlist/... veya https://music.youtube.com/playlist?list=..."
+              placeholder="https://open.spotify.com/playlist/... or https://music.youtube.com/playlist?list=..."
               className="h-9 w-full rounded-lg bg-asio-surface pl-9 pr-3 text-[13px] text-white placeholder-asio-faint outline-none focus:ring-1 focus:ring-white/50"
             />
           </div>
           <PrimaryButton disabled={importing || !playlistUrl.trim()} onClick={() => void handleImportUrl()}>
-            <span>{importing ? 'Ekleniyor…' : 'Kitaplığıma Ekle'}</span>
+            <span>{importing ? 'Adding…' : 'Add to library'}</span>
             <ArrowRight size={13} weight="bold" />
           </PrimaryButton>
         </div>
@@ -388,19 +388,19 @@ function AccountsTab({ onOpenShift }: { onOpenShift: () => void }) {
         )}
       </div>
 
-      <Label>Hesaplarını bağla (tek tıkla giriş)</Label>
+      <Label>Connect your accounts (one-click sign-in)</Label>
       <Group>
         <Row
           icon={<SpotifyBadge size={38} />}
           title="Spotify"
           subtitle={
             spotifyAuth.isConnected
-              ? `Bağlı · ${spotifyAuth.displayName ?? spotifyAuth.userId ?? ''} · ${
-                  spotifyAuth.isPremium ? 'Premium' : 'Ücretsiz (Spotify çalmak için Premium gerekir)'
+              ? `Connected · ${spotifyAuth.displayName ?? spotifyAuth.userId ?? ''} · ${
+                  spotifyAuth.isPremium ? 'Premium' : 'Free (Spotify Premium required for playback)'
                 }`
               : spotifyAuth.needsReconnect
-                ? 'Oturumun süresi doldu, yeniden giriş yap'
-                : 'Listelerin ve beğenilen şarkıların otomatik gelir'
+                ? 'Session expired, sign in again'
+                : 'Your playlists and liked songs sync automatically'
           }
           footer={renderAccountError('spotify')}
         >
@@ -412,8 +412,8 @@ function AccountsTab({ onOpenShift }: { onOpenShift: () => void }) {
           title="YouTube Music"
           subtitle={
             ytMusicAuth.isConnected
-              ? `Bağlı · ${ytMusicAuth.accountName ?? 'YouTube Music'} · Listelerin, beğenilerin ve Keşfet önerilerin gelir`
-              : 'Tek tıkla YouTube Music hesabınla giriş yap · Listelerin, beğenilerin ve Keşfet önerilerin gelir'
+              ? `Connected · ${ytMusicAuth.accountName ?? 'YouTube Music'} · Syncs your playlists, likes, and Discover picks`
+              : 'Sign in with your YouTube Music account in one click · Syncs your playlists, likes, and Discover picks'
           }
           footer={renderAccountError('ytmusic')}
         >
@@ -429,7 +429,7 @@ function AccountsTab({ onOpenShift }: { onOpenShift: () => void }) {
           icon={<AppleMusicBadge size={38} />}
           title="Apple Music"
           subtitle={
-            appleAuth.isConnected ? 'Bağlı' : 'Apple hesabınla giriş yaparak kitaplığını getir'
+            appleAuth.isConnected ? 'Connected' : 'Sign in with your Apple account to import your library'
           }
           footer={renderAccountError('apple')}
         >
@@ -442,7 +442,7 @@ function AccountsTab({ onOpenShift }: { onOpenShift: () => void }) {
         </Row>
       </Group>
 
-      <Label>Platformlar arası liste taşıma</Label>
+      <Label>Cross-platform playlist transfer</Label>
       <Group>
         <Row
           icon={
@@ -450,12 +450,12 @@ function AccountsTab({ onOpenShift }: { onOpenShift: () => void }) {
               <ArrowsLeftRight size={18} weight="bold" />
             </div>
           }
-          title="Listeleri platformlar arasında taşı"
-          subtitle="Spotify, YouTube Music ve Apple Music listelerini tek adımda aktar."
+          title="Transfer playlists between platforms"
+          subtitle="Transfer Spotify, YouTube Music, and Apple Music playlists in one step."
         >
           <SecondaryButton onClick={onOpenShift}>
             <ArrowsLeftRight size={14} />
-            <span>Aktarımı aç</span>
+            <span>Open transfer</span>
           </SecondaryButton>
         </Row>
       </Group>
@@ -463,7 +463,7 @@ function AccountsTab({ onOpenShift }: { onOpenShift: () => void }) {
   );
 }
 
-/* ---------------- Dinleme ---------------- */
+/* ---------------- Playback ---------------- */
 
 type SimpleSourceMode = 'auto' | 'spotify' | 'ytmusic' | 'local';
 
@@ -492,12 +492,12 @@ function PlaybackTab() {
   const setSourceMode = async (mode: SimpleSourceMode) => {
     if (mode === 'spotify' && !settings.demoMode) {
       if (!spotifyAuth.isConnected) {
-        showToast('Spotify üzerinden dinlemek için önce Bağlantılar sekmesinden hesabını bağla.');
+        showToast('Connect your account in the Connections tab first to play via Spotify.');
         return;
       }
       const ok = await ensureSpotifyPremiumReady();
       if (!ok) {
-        showToast('Spotify üzerinden dinlemek için Spotify Premium hesabı zorunludur.');
+        showToast('A Spotify Premium account is required to play via Spotify.');
         return;
       }
     }
@@ -510,28 +510,28 @@ function PlaybackTab() {
 
   return (
     <>
-      <Header title="Dinleme" subtitle="Müzik dinleme deneyimini ve varsayılan ses kaynağını seç." />
+      <Header title="Playback" subtitle="Customize your listening experience and default audio source." />
       <Group>
         <Row
-          title="Varsayılan ses kaynağı"
-          subtitle="Otomatik önerilir; ayar yapman gerekmez."
+          title="Default audio source"
+          subtitle="Auto is recommended; no setup needed."
         >
           <Segmented<SimpleSourceMode>
-            ariaLabel="Varsayılan ses kaynağı"
+            ariaLabel="Default audio source"
             options={[
-              { val: 'auto', label: 'Otomatik' },
+              { val: 'auto', label: 'Auto' },
               { val: 'spotify', label: 'Spotify (Premium)' },
               { val: 'ytmusic', label: 'YouTube Music' },
-              { val: 'local', label: 'Bilgisayarım' }
+              { val: 'local', label: 'My Computer' }
             ]}
             value={sourceMode}
             onChange={(m) => void setSourceMode(m)}
           />
         </Row>
         {spotifyAuth.isConnected && sourceMode === 'spotify' && spotifyDevices.length > 0 && (
-          <Row title="Spotify cihazı" subtitle="ASIO (Dahili) önerilir; başka cihaz seçersen ses oradan gelir.">
+          <Row title="Spotify device" subtitle="ASIO (Built-in) is recommended; choosing another device routes audio there.">
             <Segmented<string>
-              ariaLabel="Spotify cihazı"
+              ariaLabel="Spotify device"
               options={spotifyDevices.map((d) => ({ val: d.id, label: d.name }))}
               value={selectedDevice ?? spotifyDevices[0].id}
               onChange={(v) => setSelectedDevice(v)}
@@ -539,50 +539,50 @@ function PlaybackTab() {
           </Row>
         )}
         <Row
-          title="Spotify, ASIO içinde çalamazsa"
-          subtitle="YouTube Music ASIO içinde çalar. Spotify uygulaması daha fazla bellek kullanır ama dinlemen Spotify'a işlenir."
+          title="If Spotify cannot play inside ASIO"
+          subtitle="YouTube Music plays inside ASIO. The Spotify app uses more memory, but your listens count toward Spotify."
         >
           <Segmented<SpotifyFallback>
-            ariaLabel="Spotify yedek kaynağı"
+            ariaLabel="Spotify fallback source"
             options={[
-              { val: 'ask', label: 'Sor' },
+              { val: 'ask', label: 'Ask' },
               { val: 'ytmusic', label: 'YouTube Music' },
-              { val: 'app', label: 'Spotify uygulaması' }
+              { val: 'app', label: 'Spotify app' }
             ]}
             value={settings.spotifyFallback}
             onChange={(v) => void updateSettings({ spotifyFallback: v })}
           />
         </Row>
-        <Row title="Ses kalitesi" subtitle="Yüksek kalite daha fazla internet kullanır.">
+        <Row title="Audio quality" subtitle="Higher quality uses more data.">
           <Segmented
             options={QUALITY_OPTIONS}
             value={settings.audioQuality}
             onChange={(v) => void updateSettings({ audioQuality: v })}
           />
         </Row>
-        <Row title="Otomatik devam" subtitle="Sıra bitince benzer şarkılar çalmaya devam eder.">
+        <Row title="Autoplay" subtitle="Keeps playing similar songs when the queue ends.">
           <Toggle
-            label="Otomatik devam"
+            label="Autoplay"
             checked={settings.autoplay}
             onChange={() => void updateSettings({ autoplay: !settings.autoplay })}
           />
         </Row>
-        <Row title="Oynatma hızı" subtitle="Spotify'dan çalarken uygulanmaz.">
+        <Row title="Playback speed" subtitle="Does not apply when playing from Spotify.">
           <Segmented
-            ariaLabel="Oynatma hızı"
+            ariaLabel="Playback speed"
             options={SPEED_OPTIONS.map((r) => ({ val: r, label: `${r}x` }))}
             value={settings.playbackRate}
             onChange={(v) => void updateSettings({ playbackRate: v })}
           />
         </Row>
-        <Row title="Uyku zamanlayıcısı" subtitle="Süre dolunca çalma duraklar.">
+        <Row title="Sleep timer" subtitle="Pauses playback when the timer ends.">
           <Segmented<number>
-            ariaLabel="Uyku zamanlayıcısı süresi"
+            ariaLabel="Sleep timer duration"
             options={[
-              { val: 0, label: 'Kapalı' },
-              { val: 15, label: '15 dk' },
-              { val: 30, label: '30 dk' },
-              { val: 60, label: '60 dk' }
+              { val: 0, label: 'Off' },
+              { val: 15, label: '15 min' },
+              { val: 30, label: '30 min' },
+              { val: 60, label: '60 min' }
             ]}
             value={sleepMinutes}
             onChange={(v) => {
@@ -591,9 +591,9 @@ function PlaybackTab() {
             }}
           />
         </Row>
-        <Row title="Şarkı sözlerini otomatik göster" subtitle="Çalan şarkının sözleri varsa getirilir.">
+        <Row title="Automatically show lyrics" subtitle="Fetches lyrics when available for the current song.">
           <Toggle
-            label="Şarkı sözlerini otomatik göster"
+            label="Automatically show lyrics"
             checked={settings.autoFetchLyrics}
             onChange={() => void updateSettings({ autoFetchLyrics: !settings.autoFetchLyrics })}
           />
@@ -603,7 +603,7 @@ function PlaybackTab() {
   );
 }
 
-/* ---------------- Kitaplık ---------------- */
+/* ---------------- Library ---------------- */
 
 function LibraryTab() {
   const library = useAppStore((s) => s.library);
@@ -626,13 +626,13 @@ function LibraryTab() {
 
   return (
     <>
-      <Header title="Kitaplık" subtitle="Kitaplığında hangi müziklerin görüneceğini seç." />
+      <Header title="Library" subtitle="Choose which music appears in your library." />
 
-      <Label>Bağlı hesaplar</Label>
+      <Label>Connected accounts</Label>
       <Group>
         <Row
-          title="Kitaplığı otomatik güncelle"
-          subtitle="Açılışta, pencereye döndüğünde ve arka planda otomatik eşitler."
+          title="Auto-sync library"
+          subtitle="Syncs automatically on launch, when returning to the window, and in the background."
         >
           <Segmented
             options={SYNC_OPTIONS}
@@ -641,46 +641,46 @@ function LibraryTab() {
           />
         </Row>
         <Row
-          title="Hesaplar arası otomatik yaz ve eşitle"
-          subtitle="ASIO'da veya bağlı bir hesabında beğendiğin şarkıları ve oluşturduğun listeleri diğer bağlı hesaplarına otomatik yazar."
+          title="Auto-write and sync across accounts"
+          subtitle="Automatically writes songs you like and playlists you create in ASIO or a connected account to your other connected accounts."
         >
           <Toggle
-            label="Hesaplar arası otomatik yaz ve eşitle"
+            label="Auto-write and sync across accounts"
             checked={settings.crossPlatformSync}
             onChange={() => void updateSettings({ crossPlatformSync: !settings.crossPlatformSync })}
           />
         </Row>
         <Row
-          title="Şimdi güncelle"
-          subtitle={`${library.playlists.length} liste · ${library.favorites.length} beğeni`}
+          title="Sync now"
+          subtitle={`${library.playlists.length} ${library.playlists.length === 1 ? 'playlist' : 'playlists'} · ${library.favorites.length} ${library.favorites.length === 1 ? 'like' : 'likes'}`}
         >
           <SecondaryButton
             disabled={!anyConnected || isSyncingAll}
             onClick={() => void syncAllPlatforms()}
           >
             <ArrowsClockwise size={14} className={isSyncingAll ? 'animate-spin' : ''} />
-            {isSyncingAll ? 'Güncelleniyor…' : 'Güncelle'}
+            {isSyncingAll ? 'Syncing…' : 'Sync'}
           </SecondaryButton>
         </Row>
         {failed > 0 && (
           <Row
-            title="Bazı değişiklikler kaydedilemedi"
-            subtitle={`${failed} değişiklik diğer uygulamalara gönderilemedi.`}
+            title="Some changes could not be saved"
+            subtitle={`${failed} ${failed === 1 ? 'change' : 'changes'} could not be sent to other apps.`}
           >
-            <SecondaryButton onClick={() => void retryFailedSync()}>Tekrar dene</SecondaryButton>
+            <SecondaryButton onClick={() => void retryFailedSync()}>Retry</SecondaryButton>
           </Row>
         )}
       </Group>
 
-      <Label>Bilgisayarım</Label>
+      <Label>My Computer</Label>
       <Group>
         <Row
           icon={<LocalMusicBadge size={34} />}
-          title="Bilgisayarımdaki müzikleri göster"
-          subtitle="Seçtiğin klasörlerdeki şarkılar kitaplığına eklenir. Dosyaların yerinde kalır."
+          title="Show music from My Computer"
+          subtitle="Songs in selected folders are added to your library. Your files stay where they are."
         >
           <Toggle
-            label="Bilgisayarımdaki müzikleri göster"
+            label="Show music from My Computer"
             checked={settings.localFilesEnabled}
             onChange={() => void updateSettings({ localFilesEnabled: !settings.localFilesEnabled })}
           />
@@ -688,21 +688,21 @@ function LibraryTab() {
         {settings.localFilesEnabled && (
           <>
             <Row
-              title="Müzik klasörleri ve dosyaları"
-              subtitle={`${library.localTracks.length} yerel şarkı · ${library.localFolders.length} klasör`}
+              title="Music folders and files"
+              subtitle={`${library.localTracks.length} local ${library.localTracks.length === 1 ? 'song' : 'songs'} · ${library.localFolders.length} ${library.localFolders.length === 1 ? 'folder' : 'folders'}`}
             >
               <SecondaryButton onClick={() => void pickLocalFolder()}>
                 <FolderOpen size={14} />
-                Klasör ekle
+                Add folder
               </SecondaryButton>
               <SecondaryButton onClick={() => void pickLocalFiles()}>
                 <FileAudio size={14} />
-                Dosya seç
+                Choose files
               </SecondaryButton>
               {library.localFolders.length > 0 && (
                 <SecondaryButton onClick={() => void rescanLocalFolders()}>
                   <ArrowsClockwise size={14} />
-                  Yeniden tara
+                  Rescan
                 </SecondaryButton>
               )}
             </Row>
@@ -711,11 +711,11 @@ function LibraryTab() {
                 key={folder.path}
                 icon={<FolderOpen size={18} className="text-asio-muted" />}
                 title={folder.path}
-                subtitle={`${folder.trackCount} şarkı`}
+                subtitle={`${folder.trackCount} ${folder.trackCount === 1 ? 'song' : 'songs'}`}
               >
                 <SecondaryButton onClick={() => void removeLocalFolder(folder.path)}>
                   <Trash size={13} />
-                  Kaldır
+                  Remove
                 </SecondaryButton>
               </Row>
             ))}
@@ -726,22 +726,22 @@ function LibraryTab() {
   );
 }
 
-/* ---------------- Gelişmiş ---------------- */
+/* ---------------- Advanced ---------------- */
 
 function ApplicationTab() {
   const settings = useAppStore((s) => s.settings);
   const updateSettings = useAppStore((s) => s.updateSettings);
   const openShortcuts = useAppStore((s) => s.toggleShortcutsModal);
   const rows: Array<{ key: 'closeToTray' | 'launchAtLogin' | 'globalMediaKeys' | 'lanControl'; title: string; subtitle: string }> = [
-    { key: 'closeToTray', title: 'Kapatınca tepside çalmaya devam et', subtitle: 'Pencereyi kapatınca ASIO saat yanındaki simgede açık kalır.' },
-    { key: 'launchAtLogin', title: 'Windows açılınca ASIO başlasın', subtitle: 'Kurulu sürümde geçerlidir.' },
-    { key: 'globalMediaKeys', title: 'Klavyedeki medya tuşları', subtitle: 'ASIO arka plandayken de oynat, ileri ve geri tuşları çalışır.' },
-    { key: 'lanControl', title: 'Yerel ağdan cihaz kontrolü', subtitle: 'Aynı ağdaki diğer ASIO cihazları bağlanabilir. Bağlantı şifresizdir; kullanmıyorsan kapat.' }
+    { key: 'closeToTray', title: 'Keep playing in tray when closed', subtitle: 'Closing the window keeps ASIO running in the system tray.' },
+    { key: 'launchAtLogin', title: 'Launch ASIO when Windows starts', subtitle: 'Available in the installed version.' },
+    { key: 'globalMediaKeys', title: 'Keyboard media keys', subtitle: 'Play, next, and previous keys work even when ASIO is in the background.' },
+    { key: 'lanControl', title: 'Local network device control', subtitle: 'Allows other ASIO devices on the same network to connect. Connection is unencrypted; turn off if unused.' }
   ];
 
   return (
     <>
-      <Header title="Uygulama" subtitle="ASIO'nun Windows'taki davranışı." />
+      <Header title="App" subtitle="How ASIO behaves on Windows." />
       <Group>
         {rows.map((row) => (
           <Row key={row.key} title={row.title} subtitle={row.subtitle}>
@@ -752,19 +752,19 @@ function ApplicationTab() {
             />
           </Row>
         ))}
-        <Row title="Mini oynatıcı" subtitle="Küçük ve hep üstte duran pencere. Üst çubuktaki düğmeyle de açılır.">
-          <SecondaryButton onClick={() => void getAsioBridge().window.toggleMini()}>Aç / kapat</SecondaryButton>
+        <Row title="Mini player" subtitle="Small always-on-top window. Also accessible from the top bar button.">
+          <SecondaryButton onClick={() => void getAsioBridge().window.toggleMini()}>Toggle</SecondaryButton>
         </Row>
-        <Row title="Klavye kısayolları" subtitle="Tüm kısayolların listesi (? tuşu).">
-          <SecondaryButton onClick={() => openShortcuts(true)}>Göster</SecondaryButton>
+        <Row title="Keyboard shortcuts" subtitle="Full list of shortcuts (? key).">
+          <SecondaryButton onClick={() => openShortcuts(true)}>Show</SecondaryButton>
         </Row>
       </Group>
 
-      <Label>Cihazlar</Label>
+      <Label>Devices</Label>
       {settings.lanControl ? (
         <DeviceControlPopover inline />
       ) : (
-        <p className="text-[12.5px] text-asio-faint">Yerel ağdan cihaz kontrolü kapalı.</p>
+        <p className="text-[12.5px] text-asio-faint">Local network device control is off.</p>
       )}
     </>
   );
@@ -776,22 +776,22 @@ function AppearanceTab() {
 
   return (
     <>
-      <Header title="Görünüm" subtitle="ASIO'yu kendine göre ayarla. Değişiklikler hemen uygulanır." />
+      <Header title="Appearance" subtitle="Make ASIO yours. Changes apply immediately." />
       <Group>
-        <Row title="Tema" subtitle="Sistem seçilirse Windows ayarını izler.">
+        <Row title="Theme" subtitle="System follows your Windows setting.">
           <Segmented<ThemeMode>
-            ariaLabel="Tema"
+            ariaLabel="Theme"
             options={[
-              { val: 'dark', label: 'Koyu' },
-              { val: 'light', label: 'Açık' },
-              { val: 'system', label: 'Sistem' }
+              { val: 'dark', label: 'Dark' },
+              { val: 'light', label: 'Light' },
+              { val: 'system', label: 'System' }
             ]}
             value={settings.theme}
             onChange={(v) => void updateSettings({ theme: v })}
           />
         </Row>
-        <Row title="Vurgu rengi" subtitle="Düğmeler ve seçili öğeler bu renkte görünür.">
-          <div role="radiogroup" aria-label="Vurgu rengi" className="flex flex-wrap gap-2">
+        <Row title="Accent color" subtitle="Buttons and active items use this color.">
+          <div role="radiogroup" aria-label="Accent color" className="flex flex-wrap gap-2">
             {(Object.keys(ACCENTS) as AccentColor[]).map((key) => (
               <button
                 key={key}
@@ -809,16 +809,16 @@ function AppearanceTab() {
             ))}
           </div>
         </Row>
-        <Row title="Sıkı liste" subtitle="Şarkı satırları kısalır, ekrana daha çok şarkı sığar.">
+        <Row title="Compact list" subtitle="Shorter song rows so more songs fit on screen.">
           <Toggle
-            label="Sıkı liste"
+            label="Compact list"
             checked={settings.compactRows}
             onChange={() => void updateSettings({ compactRows: !settings.compactRows })}
           />
         </Row>
-        <Row title="Animasyonları azalt" subtitle="Geçişleri kapatır; zayıf bilgisayarda daha akıcıdır.">
+        <Row title="Reduce motion" subtitle="Disables transitions for smoother performance on older hardware.">
           <Toggle
-            label="Animasyonları azalt"
+            label="Reduce motion"
             checked={settings.reduceMotion}
             onChange={() => void updateSettings({ reduceMotion: !settings.reduceMotion })}
           />
@@ -835,16 +835,16 @@ function AdvancedTab() {
 
   return (
     <>
-      <Header title="Gelişmiş" subtitle="Bağlantı, motor, tanılama ve geliştirici ayarları." />
+      <Header title="Advanced" subtitle="Connection, engine, diagnostics, and developer settings." />
 
-      <Label>Bağlantı ayarları</Label>
+      <Label>Connection settings</Label>
       <div className="space-y-3">
         <ConnectionSettings />
       </div>
 
-      <Label>Ses ve motor</Label>
+      <Label>Audio and engine</Label>
       <Group>
-        <Row title="Dosya biçimi tercihi" subtitle="Otomatik çoğu durumda en iyisidir.">
+        <Row title="Preferred audio format" subtitle="Auto is best in most cases.">
           <Segmented
             options={CODEC_OPTIONS}
             value={settings.preferredAudioCodec}
@@ -853,10 +853,10 @@ function AdvancedTab() {
         </Row>
       </Group>
 
-      <Label>Depolama</Label>
+      <Label>Storage</Label>
       <Group>
-        <Row title="Geçici dosyalar" subtitle="Daha hızlı başlatma için saklanan ses parçaları.">
-          <SecondaryButton onClick={() => void clearAudioCache()}>Temizle</SecondaryButton>
+        <Row title="Temporary files" subtitle="Cached audio chunks for faster playback startup.">
+          <SecondaryButton onClick={() => void clearAudioCache()}>Clear</SecondaryButton>
         </Row>
       </Group>
 
@@ -885,57 +885,57 @@ function DeveloperOptions() {
 
   return (
     <>
-      <Label>Geliştirici seçenekleri</Label>
+      <Label>Developer options</Label>
       <Group>
         <Row
-          title="Geliştirici modu"
-          subtitle="Sağ alttaki DEV panelini, sessiz kilidi ve demo araçlarını açar (Ctrl+Shift+G)."
+          title="Developer mode"
+          subtitle="Enables the bottom-right DEV panel, silent lock, and demo tools (Ctrl+Shift+G)."
         >
           <Toggle
-            label="Geliştirici modu"
+            label="Developer mode"
             checked={settings.developerMode}
             onChange={() => void updateSettings({ developerMode: !settings.developerMode })}
           />
         </Row>
         {settings.developerMode && (
           <>
-            <Row title="Sessiz kilit" subtitle="Geliştirici modu açıkken ses çıkışını tamamen kapatır.">
+            <Row title="Silent lock" subtitle="Completely mutes audio output while developer mode is on.">
               <Toggle
-                label="Sessiz kilit"
+                label="Silent lock"
                 checked={settings.devSilentLock}
                 onChange={() => void updateSettings({ devSilentLock: !settings.devSilentLock })}
               />
             </Row>
             <Row
-              title="Teknik bilgileri göster"
-              subtitle="Listelerde dosya biçimini ve platform ikonlarını gösterir."
+              title="Show technical info"
+              subtitle="Shows file format and platform icons in lists."
             >
               <Toggle
-                label="Teknik bilgileri göster"
+                label="Show technical info"
                 checked={settings.showQualityBadge}
                 onChange={() => void updateSettings({ showQualityBadge: !settings.showQualityBadge })}
               />
             </Row>
             <Row
-              title="Ayrıntılı teknik görünüm"
-              subtitle="Şarkı bilgisi ve kaynak menüsünde ayrıntıları gösterir; liste taşımada inceleme adımını zorunlu kılar."
+              title="Detailed technical view"
+              subtitle="Shows extra details in song info and source menu; requires the review step when transferring playlists."
             >
               <Toggle
-                label="Ayrıntılı teknik görünüm"
+                label="Detailed technical view"
                 checked={settings.advancedMode}
                 onChange={() => void updateSettings({ advancedMode: !settings.advancedMode })}
               />
             </Row>
             <Row
-              title="Demo modu"
+              title="Demo mode"
               subtitle={
                 !isElectron
-                  ? 'Önizlemede demo daima açık.'
-                  : 'Örnek kitaplık, gerçek şarkı çalınmaz (Ctrl+Shift+D).'
+                  ? 'Demo mode is always on in preview.'
+                  : 'Sample library, no real audio plays (Ctrl+Shift+D).'
               }
             >
               <Toggle
-                label="Demo modu"
+                label="Demo mode"
                 checked={settings.demoMode}
                 disabled={!isElectron}
                 tone="amber"
@@ -948,45 +948,45 @@ function DeveloperOptions() {
 
       {settings.developerMode && (
         <>
-          <Label>Demo simülasyonu</Label>
+          <Label>Demo simulation</Label>
           <Group>
             <Row
-              title="Yapay ağ gecikmesi"
+              title="Simulated network latency"
               subtitle={
                 simulationOff
-                  ? 'Geliştirici modu ve demo modu açıkken değiştirilebilir.'
-                  : 'Demo köprüsünün yanıtlarını geciktirir.'
+                  ? 'Can be changed when developer mode and demo mode are on.'
+                  : 'Delays responses from the demo bridge.'
               }
             >
               <Segmented<DemoLatency>
-                ariaLabel="Demo gecikmesi"
+                ariaLabel="Demo latency"
                 options={LATENCY_OPTIONS}
                 value={settings.demoLatencyMs}
                 disabled={simulationOff}
                 onChange={(v) => void updateSettings({ demoLatencyMs: v })}
               />
             </Row>
-            <Row title="Çalma hatası simülasyonu">
+            <Row title="Simulate playback failure">
               <Toggle
-                label="Çalma hatası simülasyonu"
+                label="Simulate playback failure"
                 checked={settings.demoFailPlayback}
                 disabled={simulationOff}
                 tone="amber"
                 onChange={() => void updateSettings({ demoFailPlayback: !settings.demoFailPlayback })}
               />
             </Row>
-            <Row title="Senkronizasyon hatası simülasyonu">
+            <Row title="Simulate sync failure">
               <Toggle
-                label="Senkronizasyon hatası simülasyonu"
+                label="Simulate sync failure"
                 checked={settings.demoFailSync}
                 disabled={simulationOff}
                 tone="amber"
                 onChange={() => void updateSettings({ demoFailSync: !settings.demoFailSync })}
               />
             </Row>
-            <Row title="Demo verisi" subtitle="Örnek kitaplığı ilk haline döndürür.">
+            <Row title="Demo data" subtitle="Resets the sample library to its initial state.">
               <SecondaryButton disabled={simulationOff} onClick={() => void resetDemoData()}>
-                Demo verisini sıfırla
+                Reset demo data
               </SecondaryButton>
             </Row>
           </Group>
@@ -1020,40 +1020,40 @@ function DeveloperTools() {
           devLog
         })
       );
-      showToast('Geliştirici durumu panoya kopyalandı');
+      showToast('Developer diagnostics copied to clipboard');
     } catch {
-      showToast('Panoya kopyalanamadı.');
+      showToast('Could not copy to clipboard.');
     }
   };
 
   return (
     <>
-      <Label>Araçlar ve son olaylar</Label>
+      <Label>Tools and recent events</Label>
       <Group>
         <Row
           title="Electron DevTools"
           subtitle={
             !isElectron
-              ? 'Yalnızca masaüstü uygulamasında kullanılabilir.'
-              : 'Geliştirici modu açıkken kullanılabilir.'
+              ? 'Only available in the desktop app.'
+              : 'Available when developer mode is on.'
           }
         >
           <SecondaryButton
             disabled={!isElectron || !settings.developerMode}
             onClick={() => void getAsioBridge().window.toggleDevTools()}
           >
-            DevTools aç
+            Open DevTools
           </SecondaryButton>
         </Row>
-        <Row title="Tanılama bilgisi" subtitle="Ayarları, oynatıcı durumunu ve son olayları kopyalar.">
+        <Row title="Diagnostics" subtitle="Copies settings, player state, and recent events.">
           <SecondaryButton onClick={() => void copyDiagnostics()}>
             <Copy size={13} />
-            Durumu kopyala
+            Copy diagnostics
           </SecondaryButton>
         </Row>
-        <Row title="Son olaylar" subtitle={`${devLog.length} kayıt`}>
+        <Row title="Recent events" subtitle={`${devLog.length} ${devLog.length === 1 ? 'entry' : 'entries'}`}>
           <SecondaryButton disabled={devLog.length === 0} onClick={clearDevLog}>
-            Temizle
+            Clear
           </SecondaryButton>
         </Row>
         {devLog.length > 0 && (
@@ -1086,22 +1086,22 @@ function SyncQueue() {
 
   return (
     <>
-      <Label>Senkronizasyon kuyruğu</Label>
+      <Label>Sync queue</Label>
       <div className="space-y-3">
         <Group>
           <Row
-            title={`${syncStatus.pendingCount} bekleyen · ${syncStatus.failedCount} başarısız`}
+            title={`${syncStatus.pendingCount} pending · ${syncStatus.failedCount} failed`}
             subtitle={
               syncStatus.lastSyncedAt
-                ? `Son eşitleme: ${new Date(syncStatus.lastSyncedAt).toLocaleString('tr-TR')}`
-                : 'Henüz eşitleme yapılmadı.'
+                ? `Last synced: ${new Date(syncStatus.lastSyncedAt).toLocaleString('en-US')}`
+                : 'Not synced yet.'
             }
           >
             <SecondaryButton
               disabled={syncStatus.failedCount === 0}
               onClick={() => void retryFailedSync()}
             >
-              Başarısızları dene
+              Retry failed
             </SecondaryButton>
           </Row>
         </Group>
@@ -1112,13 +1112,13 @@ function SyncQueue() {
 }
 
 const ENGINE_LABELS = {
-  html5: 'Dahili ses (HTML5)',
+  html5: 'Built-in audio (HTML5)',
   spotify: 'Spotify',
-  ytmusic: 'YouTube Music web oynatıcı',
-  remote: 'Uzak cihaz'
+  ytmusic: 'YouTube Music web player',
+  remote: 'Remote device'
 } as const;
 
-/** Salt okunur ortam özeti. Eşleşme kodu ve yerel ağ adresi burada gösterilmez. */
+/** Read-only runtime summary. Pairing code and local network address are not shown here. */
 function RuntimeInfo() {
   const isElectron = useAppStore((s) => s.isElectron);
   const demoMode = useAppStore((s) => s.settings.demoMode);
@@ -1145,21 +1145,21 @@ function RuntimeInfo() {
 
   const paired = remoteDevices.filter((d) => d.isPaired);
   const rows: Array<[string, string]> = [
-    ['Çalışma ortamı', isElectron ? 'Electron (masaüstü)' : 'Tarayıcı önizlemesi'],
-    ['Köprü', demoMode ? 'Demo köprüsü' : 'Canlı masaüstü köprüsü'],
-    ['Etkin oynatma motoru', ENGINE_LABELS[activeEngine]],
-    ['Ses akışı', streamLabel ?? 'Çalan şarkı yok'],
+    ['Runtime', isElectron ? 'Electron (desktop)' : 'Browser preview'],
+    ['Bridge', demoMode ? 'Demo bridge' : 'Live desktop bridge'],
+    ['Active playback engine', ENGINE_LABELS[activeEngine]],
+    ['Audio stream', streamLabel ?? 'Nothing playing'],
     [
-      'Cihaz kontrol sunucusu',
+      'Device control server',
       serverPort === null
-        ? 'Bilgi alınamadı'
-        : `${demoMode ? 'Demo · ' : ''}Port ${serverPort} · ${paired.length} eşleşmiş, ${paired.filter((d) => d.isOnline).length} çevrimiçi`
+        ? 'Unavailable'
+        : `${demoMode ? 'Demo · ' : ''}Port ${serverPort} · ${paired.length} paired, ${paired.filter((d) => d.isOnline).length} online`
     ]
   ];
 
   return (
     <>
-      <Label>Çalışma ortamı</Label>
+      <Label>Runtime</Label>
       <Group>
         {rows.map(([title, value]) => (
           <Row key={title} title={title}>
@@ -1195,7 +1195,7 @@ function ConnectionSettings() {
   const saveClientId = async () => {
     await getAsioBridge().auth.setSpotifyClientId(clientId.trim());
     await refreshAuth();
-    showToast('Spotify uygulama kimliği kaydedildi.');
+    showToast('Spotify Client ID saved.');
   };
 
   const connectManualApple = async () => {
@@ -1206,10 +1206,10 @@ function ConnectionSettings() {
       setUserToken('');
     } catch (err) {
       logDev(
-        `Apple manuel bağlantı hatası: ${err instanceof Error ? err.message : String(err)}`,
+        `Manual Apple connection error: ${err instanceof Error ? err.message : String(err)}`,
         'error'
       );
-      showToast('Apple Music bağlanamadı. Bilgileri kontrol et.');
+      showToast('Could not connect Apple Music. Check your credentials.');
     } finally {
       setAppleBusy(false);
     }
@@ -1220,46 +1220,46 @@ function ConnectionSettings() {
 
   return (
     <Disclosure
-      title="Özel API bağlantıları"
-      subtitle="İsteğe bağlı: Spotify Client ID, Google OAuth istemcisi veya elle Apple token girişi"
+      title="Custom API connections"
+      subtitle="Optional: Spotify Client ID, Google OAuth client, or manual Apple token entry"
     >
       <GoogleClientSetup />
       <div className="space-y-3 px-[18px] py-4">
         <div className="text-[12.5px] font-semibold text-asio-text">Spotify (OAuth PKCE)</div>
         <label className="block text-[12px] text-asio-faint" htmlFor="sp-client">
-          Uygulama kimliği (Client ID — boş bırakırsan tek tıkla web girişi kullanılır)
+          Client ID (leave blank to use one-click web sign-in)
         </label>
         <div className="flex gap-2">
           <input
             id="sp-client"
             value={clientId}
             onChange={(e) => setClientId(e.target.value)}
-            placeholder="İsteğe bağlı Client ID"
+            placeholder="Optional Client ID"
             className={inputCls}
           />
           <SecondaryButton
             disabled={clientId.trim() === spotifyAuth.clientId}
             onClick={() => void saveClientId()}
           >
-            Kaydet
+            Save
           </SecondaryButton>
         </div>
         <div className="flex items-center justify-between gap-2 rounded-lg bg-asio-surface px-3 py-2">
-          <span className="truncate text-[12px] text-asio-muted">Yönlendirme adresi: {redirectUri}</span>
+          <span className="truncate text-[12px] text-asio-muted">Redirect URI: {redirectUri}</span>
           <button
             type="button"
             onClick={() => {
               void navigator.clipboard.writeText(redirectUri);
-              showToast('Adres kopyalandı');
+              showToast('URI copied');
             }}
             className="flex shrink-0 items-center gap-1 rounded-md bg-white/[0.08] px-2 py-1 text-[11.5px] text-white hover:bg-white/[0.14]"
           >
             <Copy size={12} />
-            Kopyala
+            Copy
           </button>
         </div>
 
-        <div className="pt-2 text-[12.5px] font-semibold text-asio-text">Apple Music (elle giriş)</div>
+        <div className="pt-2 text-[12.5px] font-semibold text-asio-text">Apple Music (manual entry)</div>
         <input
           type="password"
           value={devToken}
@@ -1280,8 +1280,8 @@ function ConnectionSettings() {
           <input
             value={storefront}
             onChange={(e) => setStorefront(e.target.value)}
-            placeholder="tr"
-            aria-label="Bölge"
+            placeholder="us"
+            aria-label="Region"
             className={inputCls}
           />
         </div>
@@ -1289,14 +1289,14 @@ function ConnectionSettings() {
           disabled={appleBusy || !devToken.trim() || !userToken.trim()}
           onClick={() => void connectManualApple()}
         >
-          {appleBusy ? 'Bağlanıyor…' : 'Elle bağlan'}
+          {appleBusy ? 'Connecting…' : 'Connect manually'}
         </SecondaryButton>
       </div>
     </Disclosure>
   );
 }
 
-/** İsteğe bağlı: YouTube Music için resmi Google Cloud OAuth istemcisi. */
+/** Optional: official Google Cloud OAuth client for YouTube Music. */
 function GoogleClientSetup() {
   const isConnected = useAppStore((s) => s.ytMusicAuth.isConnected);
   const connectYouTubeMusicWeb = useAppStore((s) => s.connectYouTubeMusicWeb);
@@ -1312,11 +1312,11 @@ function GoogleClientSetup() {
       await connectYouTubeMusicWeb(clientId, clientSecret);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      logDev(`Hesap bağlantı hatası (ytmusic): ${message}`, 'error');
+      logDev(`Account connection error (ytmusic): ${message}`, 'error');
       setError(
         err instanceof Error
           ? youTubeErrorMessage(err)
-          : 'Bağlantı tamamlanamadı. Giriş penceresinden hesabınla oturum açıp tekrar dene.'
+          : 'Connection could not be completed. Sign in with your account in the login window and try again.'
       );
     } finally {
       setBusy(false);
@@ -1325,18 +1325,17 @@ function GoogleClientSetup() {
 
   return (
     <div className="space-y-3 px-[18px] py-4 text-[12.5px] text-asio-muted">
-      <div className="font-semibold text-asio-text">YouTube Music (Google OAuth istemcisi)</div>
+      <div className="font-semibold text-asio-text">YouTube Music (Google OAuth client)</div>
       {isConnected ? (
         <p>
-          YouTube Music bağlı. Farklı bir istemci kullanmak için önce Bağlantılar sekmesinden
-          bağlantıyı kes.
+          YouTube Music is connected. To use a different client, disconnect it first from the
+          Connections tab.
         </p>
       ) : (
         <>
           <p>
-            Yalnızca bir liste eklemek istiyorsan kurulum gerekmez: Bağlantılar sekmesine listenin
-            linkini yapıştır. Resmi Google istemcisi kullanmak istersen bir kereye mahsus kurulum
-            gerekir:
+            If you only want to add a playlist, no setup is needed: paste the playlist link in the
+            Connections tab. To use an official Google client, a one-time setup is required:
           </p>
           <ol className="list-decimal space-y-1.5 pl-5">
             {GOOGLE_SETUP_STEPS.map((step) => (
@@ -1348,7 +1347,7 @@ function GoogleClientSetup() {
                   rel="noreferrer"
                   className="font-medium text-asio-text underline underline-offset-2"
                 >
-                  Sayfayı aç
+                  Open page
                 </a>
               </li>
             ))}
@@ -1358,7 +1357,7 @@ function GoogleClientSetup() {
               busy ? 'pointer-events-none opacity-40' : ''
             }`}
           >
-            {busy ? 'Giriş bekleniyor…' : 'İndirdiğin JSON dosyasını seç ve giriş yap'}
+            {busy ? 'Waiting for sign-in…' : 'Select downloaded JSON file and sign in'}
             <input
               type="file"
               accept=".json,application/json"
@@ -1387,21 +1386,21 @@ function SyncHistory() {
   const jobs = useAppStore((s) => s.library.syncStatus.recentJobs);
   const label = (type: string) =>
     type === 'LIKE'
-      ? 'Beğenildi'
+      ? 'Liked'
       : type === 'UNLIKE'
-        ? 'Beğeni kaldırıldı'
+        ? 'Unliked'
         : type === 'ADD_TO_PLAYLIST'
-          ? 'Listeye eklendi'
-          : 'Listeden çıkarıldı';
+          ? 'Added to playlist'
+          : 'Removed from playlist';
 
   return (
     <Disclosure
-      title="Değişiklik geçmişi"
-      subtitle="Spotify ve Apple Music'e gönderilen son değişiklikler"
+      title="Change history"
+      subtitle="Recent changes sent to Spotify and Apple Music"
     >
       <div className="space-y-1 px-[18px] py-3">
         {jobs.length === 0 ? (
-          <div className="py-2 text-[12.5px] text-asio-faint">Henüz kayıt yok.</div>
+          <div className="py-2 text-[12.5px] text-asio-faint">No entries yet.</div>
         ) : (
           jobs.slice(0, 8).map((job) => (
             <div key={job.id} className="flex items-center gap-2.5 py-1.5 text-[12.5px]">
@@ -1420,7 +1419,7 @@ function SyncHistory() {
   );
 }
 
-/* ---------------- Ortak parçalar ---------------- */
+/* ---------------- Shared components ---------------- */
 
 function Header({ title, subtitle }: { title: string; subtitle: string }) {
   return (

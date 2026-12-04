@@ -5,8 +5,8 @@ import { useAppStore } from '../store/useAppStore';
 const TICK_MS = 100;
 
 /**
- * Spotify ve YouTube Music konumu saniyede bir bildirir; şarkı sözü vurgusu gecikmesin diye
- * iki bildirim arasındaki konum tahmin edilir. Yalnız çalarken ve `enabled` iken sayaç çalışır.
+ * Spotify and YouTube Music report position once per second; to keep lyric highlights responsive,
+ * the position between reports is estimated. The timer runs only while playing and `enabled`.
  */
 export function useLiveTimeMs(enabled: boolean): number {
   const reportedMs = useAppStore((s) => s.currentTimeMs);
@@ -19,7 +19,7 @@ export function useLiveTimeMs(enabled: boolean): number {
 
   useEffect(() => {
     if (!enabled || !isPlaying) return;
-    // Duraklatmadan dönünce eski an üzerinden ileri atlanmaz
+    // Avoid jumping forward from an old timestamp when resuming from pause
     reportedAt.current = { ms: reportedAt.current.ms, at: performance.now() };
     const timer = setInterval(() => setTick((n) => n + 1), TICK_MS);
     return () => clearInterval(timer);

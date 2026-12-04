@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-/** Sanatçı ve albüm sayfaları, genişletilmiş arama ve menüden geçişler (demo köprüsü). */
+/** Artist and album pages, expanded search, and menu navigation (demo bridge). */
 
 const errors: string[] = [];
 
@@ -18,58 +18,58 @@ test.afterEach(() => {
   expect(errors, errors.join('\n')).toEqual([]);
 });
 
-test('arama sanatçı ve albüm sonuçlarını gösterir, kartlar sayfaları açar', async ({ page }) => {
-  await page.getByTitle('Keşfet', { exact: true }).first().click();
-  await page.getByRole('banner').getByRole('textbox').fill('Kuzey');
+test('search shows artist and album results, and cards open their pages', async ({ page }) => {
+  await page.getByTitle('Discover', { exact: true }).first().click();
+  await page.getByRole('banner').getByRole('textbox').fill('North');
 
-  const artists = page.getByRole('region', { name: 'Sanatçılar' });
-  const albums = page.getByRole('region', { name: 'Albümler' });
-  await expect(artists.getByRole('button', { name: 'Kuzey Sinyali sanatçı sayfasını aç' })).toBeVisible();
-  await expect(albums.getByRole('button', { name: /albümünü aç$/ }).first()).toBeVisible();
+  const artists = page.getByRole('region', { name: 'Artists' });
+  const albums = page.getByRole('region', { name: 'Albums' });
+  await expect(artists.getByRole('button', { name: 'Open North Signal artist page' })).toBeVisible();
+  await expect(albums.getByRole('button', { name: /^Open .* album$/ }).first()).toBeVisible();
 
-  await artists.getByRole('button', { name: 'Kuzey Sinyali sanatçı sayfasını aç' }).click();
+  await artists.getByRole('button', { name: 'Open North Signal artist page' }).click();
   const main = page.getByRole('main');
-  await expect(main.getByRole('heading', { level: 1, name: 'Kuzey Sinyali' })).toBeVisible();
-  await expect(main.getByText(/Aylık .* dinleyici/)).toBeVisible();
-  await expect(main.getByRole('region', { name: 'Popüler' }).getByText('Gece Frekansı')).toBeVisible();
+  await expect(main.getByRole('heading', { level: 1, name: 'North Signal' })).toBeVisible();
+  await expect(main.getByText(/.+ monthly listeners/)).toBeVisible();
+  await expect(main.getByRole('region', { name: 'Popular' }).getByText('Night Frequency')).toBeVisible();
 
-  // Takip et düğmesi durumu değiştirir
-  const follow = main.getByRole('button', { name: 'Takip et' });
+  // Follow button toggles state
+  const follow = main.getByRole('button', { name: 'Follow' });
   await follow.click();
-  await expect(main.getByRole('button', { name: 'Takip ediliyor' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(main.getByRole('button', { name: 'Following' })).toHaveAttribute('aria-pressed', 'true');
 
-  // Sanatçı sayfasındaki albüm kartı albüm sayfasını açar
-  await main.getByRole('region', { name: 'Albümler' }).getByRole('button', { name: /albümünü aç$/ }).first().click();
-  await expect(main.getByRole('heading', { level: 1, name: 'Turuncu Ufuk' })).toBeVisible();
-  await expect(main.getByRole('button', { name: 'Kitaplığa kaydet' })).toBeVisible();
-  await main.getByRole('button', { name: 'Kitaplığa kaydet' }).click();
-  await expect(main.getByRole('button', { name: 'Kitaplıktan çıkar' })).toHaveAttribute('aria-pressed', 'true');
+  // Album card on the artist page opens the album page
+  await main.getByRole('region', { name: 'Albums' }).getByRole('button', { name: /^Open .* album$/ }).first().click();
+  await expect(main.getByRole('heading', { level: 1, name: 'Amber Horizon' })).toBeVisible();
+  await expect(main.getByRole('button', { name: 'Save to library' })).toBeVisible();
+  await main.getByRole('button', { name: 'Save to library' }).click();
+  await expect(main.getByRole('button', { name: 'Remove from library' })).toHaveAttribute('aria-pressed', 'true');
 
-  // Albümdeki sanatçı adı sanatçı sayfasına geri götürür
-  await main.getByRole('button', { name: 'Kuzey Sinyali', exact: true }).click();
-  await expect(main.getByRole('heading', { level: 1, name: 'Kuzey Sinyali' })).toBeVisible();
+  // Artist name on the album page navigates back to the artist page
+  await main.getByRole('button', { name: 'North Signal', exact: true }).click();
+  await expect(main.getByRole('heading', { level: 1, name: 'North Signal' })).toBeVisible();
 });
 
-test('şarkı menüsünden sanatçıya ve albüme gidilir, bağlantı kopyalanır', async ({ page, context }) => {
+test('song menu navigates to artist and album and copies link', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-  await page.getByTitle('Gece Sürüşü', { exact: true }).first().click();
-  await expect(page.getByText('Gece Frekansı').first()).toBeVisible();
+  await page.getByTitle('Night Drive', { exact: true }).first().click();
+  await expect(page.getByText('Night Frequency').first()).toBeVisible();
 
-  const menu = page.getByRole('menu', { name: 'Şarkı menüsü' });
-  await page.getByText('Gece Frekansı').first().click({ button: 'right' });
-  await menu.getByRole('menuitem', { name: 'Sanatçıya git' }).click();
+  const menu = page.getByRole('menu', { name: 'Song menu' });
+  await page.getByText('Night Frequency').first().click({ button: 'right' });
+  await menu.getByRole('menuitem', { name: 'Go to artist' }).click();
   const main = page.getByRole('main');
-  await expect(main.getByRole('heading', { level: 1, name: 'Kuzey Sinyali' })).toBeVisible();
+  await expect(main.getByRole('heading', { level: 1, name: 'North Signal' })).toBeVisible();
 
-  await main.getByRole('region', { name: 'Popüler' }).getByText('Gece Frekansı').click({ button: 'right' });
-  await menu.getByRole('menuitem', { name: 'Albüme git' }).click();
-  await expect(main.getByRole('heading', { level: 1, name: 'Turuncu Ufuk' })).toBeVisible();
+  await main.getByRole('region', { name: 'Popular' }).getByText('Night Frequency').click({ button: 'right' });
+  await menu.getByRole('menuitem', { name: 'Go to album' }).click();
+  await expect(main.getByRole('heading', { level: 1, name: 'Amber Horizon' })).toBeVisible();
 
-  await main.getByText('Gece Frekansı').first().click({ button: 'right' });
-  const copy = menu.getByRole('menuitem', { name: 'Bağlantıyı kopyala' });
+  await main.getByText('Night Frequency').first().click({ button: 'right' });
+  const copy = menu.getByRole('menuitem', { name: 'Copy link' });
   if (await copy.count()) {
     await copy.click();
-    await expect(page.getByText('Bağlantı kopyalandı')).toBeVisible();
+    await expect(page.getByText('Link copied')).toBeVisible();
     const copied = await page.evaluate(() => navigator.clipboard.readText());
     expect(copied).toMatch(/^https:\/\/(open\.spotify\.com\/track|music\.youtube\.com\/watch)/);
   } else {
@@ -77,10 +77,10 @@ test('şarkı menüsünden sanatçıya ve albüme gidilir, bağlantı kopyalanı
   }
 });
 
-test('oynatıcı çubuğunda sanatçı adı sanatçı sayfasını açar', async ({ page }) => {
-  await page.getByTitle('Gece Sürüşü', { exact: true }).first().click();
-  await page.getByRole('button', { name: 'Gece Frekansı çal' }).first().click();
+test('artist name in player bar opens the artist page', async ({ page }) => {
+  await page.getByTitle('Night Drive', { exact: true }).first().click();
+  await page.getByRole('button', { name: 'Play Night Frequency' }).first().click();
   const bar = page.getByRole('contentinfo');
-  await bar.getByRole('button', { name: 'Kuzey Sinyali', exact: true }).click();
-  await expect(page.getByRole('main').getByRole('heading', { level: 1, name: 'Kuzey Sinyali' })).toBeVisible();
+  await bar.getByRole('button', { name: 'North Signal', exact: true }).click();
+  await expect(page.getByRole('main').getByRole('heading', { level: 1, name: 'North Signal' })).toBeVisible();
 });

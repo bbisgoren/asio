@@ -38,7 +38,7 @@ export type CdpSession = Pick<CdpClient, 'send' | 'onEvent' | 'close'>;
 export interface BrowserLaunch {
   child: ChildProcess;
   connect(): Promise<CdpSession>;
-  /** Süreç ağacı ölçülemeyen (ASIO içi) oynatıcının bellek ölçümü. */
+  /** Memory measurement for the in-app player, whose process tree cannot be measured externally. */
   memory?: () => SpotifyEngineMemory;
 }
 
@@ -54,16 +54,16 @@ export const STARTUP_TIMEOUT_MS = 25_000;
 const BROWSER_EXIT_TIMEOUT_MS = 3000;
 
 export interface SpotifyEngineMemory {
-  /** Windows'ta özel bellek (PrivateMemorySize64) toplamı, MB. */
+  /** Total private memory (PrivateMemorySize64) on Windows, in MB. */
   mb: number;
   processCount: number;
-  /** ASIO içi oynatıcıda bu bellek ASIO süreçlerinin ölçümüne zaten dahildir. */
+  /** For the in-app player, this memory is already included in ASIO's process measurements. */
   includedInApp?: boolean;
 }
 
 /**
- * Yalnızca ASIO'nun başlattığı kök sürecin ağacındaki süreçlerin özel belleğini ölçer.
- * CreationDate şartı, yeniden kullanılan PID'lerin ağaca girmesini önler.
+ * Measures private memory only for processes in the tree rooted at the process ASIO spawned.
+ * The CreationDate check prevents reused PIDs from entering the tree.
  */
 export function buildEngineMemoryScript(rootPid: number): string {
   const root = Math.trunc(rootPid);
@@ -164,7 +164,7 @@ export const AUDIO_ONLY_DOM_SCRIPT = `(() => {
   } catch {}
 })();`;
 
-/** Castlabs Electron varsa Spotify ASIO'nun içinde çalar; yoksa Edge/Chrome aranır. */
+/** Plays Spotify inside ASIO if Castlabs Electron is available; otherwise looks for Edge/Chrome. */
 function defaultResolveBrowser(): string | null {
   return hasInternalWidevine() ? INTERNAL_PLAYER : resolveChromiumBrowser('edge-first');
 }
@@ -183,12 +183,12 @@ function defaultLaunchBrowser(
       const targetsResp = await fetch(`http://127.0.0.1:${port}/json/list`, {
         signal: AbortSignal.timeout(5000)
       });
-      if (!targetsResp.ok) throw new Error(`CDP hedef listesi HTTP ${targetsResp.status}`);
+      if (!targetsResp.ok) throw new Error(`CDP target list HTTP ${targetsResp.status}`);
       const targets = (await targetsResp.json()) as CdpTarget[];
       const pageTarget =
         targets.find((t) => t.type === 'page' && t.webSocketDebuggerUrl) ??
         targets.find((t) => Boolean(t.webSocketDebuggerUrl));
-      if (!pageTarget?.webSocketDebuggerUrl) throw new Error('CDP sayfa hedefi bulunamadı.');
+      if (!pageTarget?.webSocketDebuggerUrl) throw new Error('CDP page target not found.');
       return connectCdpSocket(pageTarget.webSocketDebuggerUrl);
     }
   };
@@ -205,14 +205,14 @@ function consoleText(params: Record<string, unknown>): string {
 
 class SdkStartError extends Error {
   constructor(reason: SdkPageError | 'ready_timeout') {
-    super(`Spotify Web Playback SDK başlatılamadı (${reason}).`);
+    super(`Could not start Spotify Web Playback SDK (${reason}).`);
   }
 }
 
 /**
- * Spotify Premium parçalarını harici Spotify.exe açmadan, gizli (--headless=new)
- * Edge/Chrome Widevine oturumu üzerinden doğrudan ASIO içinde çalan motor.
- * 5 dakika boşta kaldığında 0 MB bellek tüketmek için kendini kapatır.
+ * Engine that plays Spotify Premium tracks directly inside ASIO via a hidden (--headless=new)
+ * Edge/Chrome Widevine session without launching external Spotify.exe.
+ * Shuts itself down after being idle to consume 0 MB of memory.
  */
 export class SpotifyWebEngine {
   private readonly profileDir: string;
@@ -223,22 +223,22 @@ export class SpotifyWebEngine {
   private proc: ChildProcess | null = null;
   private cdp: CdpSession | null = null;
   private sdkServer: SdkPlayerServer | null = null;
-  /** Kapatılan tarayıcı profili bırakmadan aynı profille yenisi açılmaz. */
+  /** Do not launch a new browser with the same profile until the closing browser releases it. */
   private browserExit: Promise<void> | null = null;
-  /** Çıkışta istenen profil silme henüz başarılmadıysa yeni tarayıcı açılmaz. */
+  /** Do not launch a new browser if a profile wipe requested on disconnect has not succeeded yet. */
   private profileWipePending = false;
   private activePath: 'sdk-pkce' | 'full' | null = null;
   private launchMemory: (() => SpotifyEngineMemory) | null = null;
   private internalPlayer = false;
   private deviceId: string | null = null;
   private lastError = '';
-  /** Şarkı lisansı (POST + authorization) yanıtları; sertifika isteği ve ön kontrol sayılmaz. */
+  /** Track license (POST + authorization) responses; certificate requests and preflight checks are excluded. */
   private licenseResults: Array<'ok' | 'denied'> = [];
   private stopLicenseWatch: (() => void) | null = null;
   private generation = 0;
   private startPromise: Promise<SpotifyWebEngineStartResult> | null = null;
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
-  /** Süren cihaz kaydı beklemeleri; kapatmada zamanlayıcı ve dinleyicileri hemen bırakılır. */
+  /** In-flight device registration waits; timers and listeners are released immediately on stop. */
   private readonly pendingWaits = new Set<() => void>();
   private memoryQuery: { promise: Promise<SpotifyEngineMemory>; cancel: () => void } | null = null;
 
@@ -272,8 +272,8 @@ export class SpotifyWebEngine {
   }
 
   /**
-   * `afterCount`tan sonraki ilk şarkı lisansı sonucunu bekler. Spotify lisansı reddederse
-   * (HTTP 4xx) web oynatıcı şarkıyı atlar ve kendi önerilerine geçer; bunu yakalamak için kullanılır.
+   * Waits for the first track license result after `afterCount`. If Spotify denies the license
+   * (HTTP 4xx), the web player skips the track and plays its own recommendations; this detects that.
    */
   async waitForLicenseResult(afterCount: number, timeoutMs: number): Promise<'ok' | 'denied' | 'unknown'> {
     const deadline = Date.now() + timeoutMs;
@@ -299,7 +299,7 @@ export class SpotifyWebEngine {
         pending.delete(requestId);
         const status = Number((params.response as { status?: number } | undefined)?.status ?? 0);
         this.licenseResults.push(status >= 400 && status < 500 ? 'denied' : 'ok');
-        if (status >= 400) console.warn(`[spotify-engine] Widevine lisansı reddedildi (HTTP ${status})`);
+        if (status >= 400) console.warn(`[spotify-engine] Widevine license denied (HTTP ${status})`);
       }
     });
   }
@@ -332,7 +332,7 @@ export class SpotifyWebEngine {
     if (!this.isRunning() || !rootPid || process.platform !== 'win32') {
       return Promise.resolve(empty);
     }
-    // Üst üste gelen panel sorguları tek bir PowerShell sürecini paylaşır
+    // Concurrent panel queries share a single PowerShell process
     if (this.memoryQuery) return this.memoryQuery.promise;
 
     let cancel = () => {};
@@ -379,7 +379,7 @@ export class SpotifyWebEngine {
 
     const gen = this.generation;
     const promise = this.startInternal(auth, gen).finally(() => {
-      // Eski başlatmanın bitişi daha yeni olanın kaydını silmez
+      // Finishing an older start does not clear the promise of a newer one
       if (this.startPromise === promise) this.startPromise = null;
     });
     this.startPromise = promise;
@@ -392,23 +392,23 @@ export class SpotifyWebEngine {
   ): Promise<SpotifyWebEngineStartResult> {
     const browserPath = this.resolveBrowser();
     if (!browserPath) {
-      this.lastError = 'Widevine destekli Microsoft Edge veya Google Chrome bulunamadı.';
+      this.lastError = 'Could not find Microsoft Edge or Google Chrome with Widevine support.';
       return { ok: false, reason: 'BINARY_MISSING', detail: this.lastError };
     }
 
     if (auth.mode === 'web' && !auth.spDc) {
-      this.lastError = 'Spotify web oturum çerezi (sp_dc) bulunamadı.';
+      this.lastError = 'Spotify web session cookie (sp_dc) not found.';
       return { ok: false, reason: 'AUTH_MISSING', detail: this.lastError };
     }
 
     this.cleanupHandles();
 
-    // stop() bu denemenin kaynaklarını zaten kapatır; burada ortak temizlik çağrılmaz,
-    // yoksa eskimiş deneme daha yeni başlatmanın sürecini kapatabilir.
+    // stop() already closes this attempt's resources; do not call shared cleanup here,
+    // or a stale attempt could kill a newer start's process.
     const cancelled: SpotifyWebEngineStartResult = {
       ok: false,
       reason: 'CANCELLED',
-      detail: 'Başlatma iptal edildi.'
+      detail: 'Startup canceled.'
     };
     if (this.profileWipePending && !this.browserExit) this.queueProfileWipe();
     if (this.browserExit) {
@@ -416,7 +416,7 @@ export class SpotifyWebEngine {
       if (gen !== this.generation) return cancelled;
     }
     if (this.profileWipePending) {
-      this.lastError = 'Önceki Spotify oturum profili silinemedi.';
+      this.lastError = 'Could not delete the previous Spotify session profile.';
       return { ok: false, reason: 'START_FAILED', detail: this.lastError };
     }
     fs.mkdirSync(this.profileDir, { recursive: true });
@@ -439,7 +439,7 @@ export class SpotifyWebEngine {
       '--disable-notifications',
       '--disable-component-extensions-with-background-pages',
       '--js-flags=--max-old-space-size=96',
-      // Yalnızca ASIO'nun özel profilindeki bu süreci etkiler
+      // Only affects this process in ASIO's dedicated profile
       '--renderer-process-limit=1',
       '--disk-cache-size=1',
       '--media-cache-size=1',
@@ -462,7 +462,7 @@ export class SpotifyWebEngine {
     }
 
     const { child } = launch;
-    const exitedError = 'Spotify tarayıcı süreci beklenmedik şekilde kapandı.';
+    const exitedError = 'Spotify browser process exited unexpectedly.';
     const assertOwned = () => {
       if (this.proc !== child) throw new Error(exitedError);
     };
@@ -514,11 +514,11 @@ export class SpotifyWebEngine {
 
   getPathDiagnostic(): string {
     if (!this.deviceId) return '';
-    const host = this.internalPlayer ? 'ASIO içi' : 'Edge/Chrome';
-    return `${this.activePath === 'sdk-pkce' ? 'Web Playback SDK (PKCE)' : 'Tam web oynatıcı'} · ${host}`;
+    const host = this.internalPlayer ? 'Built-in' : 'Edge/Chrome';
+    return `${this.activePath === 'sdk-pkce' ? 'Web Playback SDK (PKCE)' : 'Full web player'} · ${host}`;
   }
 
-  /** Süresi sınırlı ve stop() ile hemen iptal edilebilen bekleme. */
+  /** Time-bounded wait that can be canceled immediately by stop(). */
   private cancellableWait<T>(
     timeoutMs: number,
     timeoutError: () => Error,
@@ -534,7 +534,7 @@ export class SpotifyWebEngine {
         if (err) reject(err);
         else resolve(value as T);
       };
-      const abort = () => done(new Error('İptal edildi.'));
+      const abort = () => done(new Error('Canceled.'));
       this.pendingWaits.add(abort);
       const timer = setTimeout(() => done(timeoutError()), timeoutMs);
       setup(done);
@@ -549,9 +549,9 @@ export class SpotifyWebEngine {
     let cancel = () => {};
     const promise = this.cancellableWait<void>(
       timeoutMs,
-      () => new Error('Spotify sayfa gezintisi zaman aşımına uğradı.'),
+      () => new Error('Spotify page navigation timed out.'),
       (done) => {
-        cancel = () => done(new Error('İptal edildi.'));
+        cancel = () => done(new Error('Canceled.'));
         cdp.send('Page.navigate', { url }).then(
           () => done(null),
           (err: Error) => done(err)
@@ -562,12 +562,12 @@ export class SpotifyWebEngine {
   }
 
   private async startWebPlayer(cdp: CdpSession, spDc: string, gen: number): Promise<string> {
-    if (gen !== this.generation) throw new Error('İptal edildi.');
+    if (gen !== this.generation) throw new Error('Canceled.');
     await cdp.send('Network.setBlockedURLs', { urls: BLOCKED_NON_AUDIO_URLS }).catch(() => {});
     await cdp
       .send('Page.addScriptToEvaluateOnNewDocument', { source: AUDIO_ONLY_DOM_SCRIPT })
       .catch(() => {});
-    if (gen !== this.generation) throw new Error('İptal edildi.');
+    if (gen !== this.generation) throw new Error('Canceled.');
     await cdp.send('Network.setCookie', {
       name: 'sp_dc',
       value: spDc,
@@ -578,7 +578,7 @@ export class SpotifyWebEngine {
       sameSite: 'None'
     });
 
-    if (gen !== this.generation) throw new Error('İptal edildi.');
+    if (gen !== this.generation) throw new Error('Canceled.');
     let cancelDeviceWait = () => {};
     const deviceIdPromise = new Promise<string>((resolve, reject) => {
       let settled = false;
@@ -593,18 +593,18 @@ export class SpotifyWebEngine {
         if (err) reject(err);
         else resolve(id!);
       };
-      const abort = () => done(new Error('İptal edildi.'));
+      const abort = () => done(new Error('Canceled.'));
       cancelDeviceWait = abort;
       this.pendingWaits.add(abort);
 
       const timer = setTimeout(
-        () => done(new Error('Spotify Web Player cihaz kaydı zaman aşımına uğradı.')),
+        () => done(new Error('Spotify Web Player device registration timed out.')),
         STARTUP_TIMEOUT_MS
       );
 
       const unsub = cdp.onEvent((method, params) => {
         if (gen !== this.generation) {
-          done(new Error('İptal edildi.'));
+          done(new Error('Canceled.'));
           return;
         }
         if (method === 'Network.requestWillBeSent') {
@@ -632,7 +632,7 @@ export class SpotifyWebEngine {
     try {
       [deviceId] = await Promise.all([deviceIdPromise, navigation.promise]);
     } catch (err) {
-      // Yalnızca bu denemenin beklemeleri bırakılır
+      // Only release waits belonging to this attempt
       cancelDeviceWait();
       navigation.cancel();
       throw err;
@@ -641,7 +641,7 @@ export class SpotifyWebEngine {
     return deviceId;
   }
 
-  /** SDK sayfasını açıp 'ready' bekler; token sunucusu motor kapanana dek açık kalır. */
+  /** Opens the SDK page and waits for 'ready'; the token server stays open until the engine stops. */
   private async startPkcePlayer(
     cdp: CdpSession,
     getAccessToken: () => Promise<string | null>,
@@ -650,7 +650,7 @@ export class SpotifyWebEngine {
     const server = await startSdkPlayerServer(getAccessToken);
     if (gen !== this.generation) {
       server.close();
-      throw new Error('İptal edildi.');
+      throw new Error('Canceled.');
     }
     this.sdkServer = server;
 
@@ -660,7 +660,7 @@ export class SpotifyWebEngine {
       STARTUP_TIMEOUT_MS,
       () => new SdkStartError('ready_timeout'),
       (done) => {
-        cancelReady = () => done(new Error('İptal edildi.'));
+        cancelReady = () => done(new Error('Canceled.'));
         unsubscribe = cdp.onEvent((method, params) => {
           if (gen !== this.generation) return;
           if (method !== 'Runtime.consoleAPICalled') return;
@@ -673,7 +673,7 @@ export class SpotifyWebEngine {
           if (!text.startsWith(SDK_ERROR_PREFIX)) return;
           const raw = text.slice(SDK_ERROR_PREFIX.length).trim();
           const code = SDK_PAGE_ERRORS.find((c) => c === raw);
-          // Oynatma/token olayları başlatmayı bozmaz
+          // Playback/token events do not fail startup
           if (
             !code ||
             code === 'playback_error' ||
@@ -694,7 +694,7 @@ export class SpotifyWebEngine {
     } catch (err) {
       cancelReady();
       navigation.cancel();
-      // Eskimiş denemenin kaynaklarını stop() zaten bıraktı; yenisine dokunulmaz
+      // stop() already released stale attempt resources; leave the newer one untouched
       if (gen === this.generation && this.sdkServer === server) this.closeSdk();
       throw err;
     } finally {
@@ -724,7 +724,7 @@ export class SpotifyWebEngine {
     if (this.proc) {
       const child = this.proc;
       this.proc = null;
-      // Kapanmış kök sürecin PID'i başka bir sürece verilmiş olabilir
+      // An already-exited root process's PID may have been reused by another process
       if (child.pid && !hasExited(child)) {
         this.trackBrowserExit(child);
         killPidTree(child.pid);
@@ -732,10 +732,10 @@ export class SpotifyWebEngine {
     }
   }
 
-  /** Kendi kapatmalarımız `proc`u önceden boşaltır; eski sürecin çıkışı yenisine dokunmaz. */
+  /** Our own shutdowns clear `proc` first; an old process exiting will not affect a new one. */
   private handleUnexpectedExit(child: ChildProcess): void {
     if (this.proc !== child) return;
-    this.lastError = 'Spotify tarayıcı süreci beklenmedik şekilde kapandı.';
+    this.lastError = 'Spotify browser process exited unexpectedly.';
     for (const abort of [...this.pendingWaits]) abort();
     this.cleanupHandles();
   }
@@ -779,11 +779,11 @@ export class SpotifyWebEngine {
     }
   }
 
-  /** Tarayıcı çıkışından sonra siler; `browserExit` bitene kadar yeni başlatma bekler. */
+  /** Deletes the profile after browser exit; new starts wait until `browserExit` settles. */
   private queueProfileWipe(): void {
     const wipe: Promise<void> = (this.browserExit ?? Promise.resolve()).then(async () => {
       try {
-        // Windows'ta alt süreçler dosya kilitlerini kısa süre daha tutabilir
+        // On Windows, child processes may hold file locks briefly after exit
         await fs.promises.rm(this.profileDir, {
           recursive: true,
           force: true,
@@ -792,7 +792,7 @@ export class SpotifyWebEngine {
         });
         this.profileWipePending = false;
       } catch {
-        // Bekleyen işaret kalır; sonraki başlatma yeniden dener
+        // Pending flag remains set; the next start will retry
       }
       if (this.browserExit === wipe) this.browserExit = null;
     });

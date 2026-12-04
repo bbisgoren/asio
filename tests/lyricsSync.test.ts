@@ -10,7 +10,7 @@ import { findActiveLyricIndex, parseLrc } from '../src/data/demoContent';
 import { fetchLrclibLyrics } from '../src/lib/lrclib';
 
 const SERVER_NOW = Date.UTC(2026, 11, 1, 9, 0, 0);
-const SKEW_MS = 2_570; // yerel saat sunucudan ileride
+const SKEW_MS = 2_570; // local clock is ahead of server
 
 test('Spotify Connect position is not pushed ahead by a fast local clock', () => {
   const state = {
@@ -24,8 +24,8 @@ test('Spotify Connect position is not pushed ahead by a fast local clock', () =>
   assert.equal(offset, -SKEW_MS);
   assert.equal(connectProgressMs(state, localNow + offset), 15_000);
 
-  // Düzeltme olmadan sonraki satır erken seçilir
-  const lines = parseLrc('[00:10.00] bir\n[00:17.00] iki');
+  // Without correction, the next line is selected too early
+  const lines = parseLrc('[00:10.00] one\n[00:17.00] two');
   assert.equal(findActiveLyricIndex(lines, connectProgressMs(state, localNow)), 1);
   assert.equal(findActiveLyricIndex(lines, connectProgressMs(state, localNow + offset)), 0);
 });
@@ -53,10 +53,10 @@ test('clock offset samples ignore missing data and Date header rounding noise', 
 test('parseLrc applies the offset tag and expands repeated timestamps', () => {
   assert.deepEqual(parseLrc('[offset:-500]\n[00:10.00] a'), [{ timeMs: 10_500, text: 'a' }]);
   assert.deepEqual(parseLrc('[offset:+500]\n[00:10.00] a'), [{ timeMs: 9_500, text: 'a' }]);
-  assert.deepEqual(parseLrc('[00:05.00][01:05.00] nakarat\n[00:30.00] kıta'), [
-    { timeMs: 5_000, text: 'nakarat' },
-    { timeMs: 30_000, text: 'kıta' },
-    { timeMs: 65_000, text: 'nakarat' }
+  assert.deepEqual(parseLrc('[00:05.00][01:05.00] chorus\n[00:30.00] verse'), [
+    { timeMs: 5_000, text: 'chorus' },
+    { timeMs: 30_000, text: 'verse' },
+    { timeMs: 65_000, text: 'chorus' }
   ]);
 });
 

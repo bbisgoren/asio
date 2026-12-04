@@ -18,19 +18,19 @@ export type ThemeMode = 'dark' | 'light' | 'system';
 export type AccentColor = 'coral' | 'green' | 'blue' | 'purple' | 'pink' | 'amber';
 
 export interface AppSettings {
-  /** Görünüm kişiselleştirmesi */
+  /** Appearance customization. */
   theme: ThemeMode;
-  /** Pencere kapatılınca tepside çalmaya devam et */
-  /** Premium Spotify varsayılan kaynak olarak bir kez uygulandı mı */
+  /** Keep playing in the tray when the window is closed. */
+  /** Whether Spotify Premium has been applied once as the default source. */
   spotifyDefaultApplied: boolean;
   closeToTray: boolean;
-  /** Windows oturumu açılınca ASIO'yu başlat (yalnız paketli sürüm) */
+  /** Start ASIO when the Windows session starts (packaged version only). */
   launchAtLogin: boolean;
-  /** Klavyedeki medya tuşlarını sistem genelinde dinle */
+  /** Listen for media keys system-wide. */
   globalMediaKeys: boolean;
-  /** Yerel ağdan cihaz kontrolü sunucusu */
+  /** Device control server on the local network. */
   lanControl: boolean;
-  /** Sıra bitince benzer şarkılarla devam et */
+  /** Continue with similar songs when the queue ends. */
   autoplay: boolean;
   accentColor: AccentColor;
   reduceMotion: boolean;
@@ -40,41 +40,41 @@ export interface AppSettings {
   preferredAudioCodec: PreferredAudioCodec;
   playbackRate: PlaybackRate;
   autoFetchLyrics: boolean;
-  /** "Teknik bilgileri göster": kaynak/format ayrıntıları ve arama kaynak filtresi. */
+  /** "Show technical details": source/format details and search source filter. */
   showQualityBadge: boolean;
-  /** Bulunamazsa diğer kaynağı dene (otomatik kaynak seçimi). */
+  /** Try another source if unavailable (automatic source selection). */
   autoSourceSelect: boolean;
-  /** Otomatik seçimde öncelikli çalma kaynağı ('local' = Bilgisayarım → YT Music). */
+  /** Preferred playback source for automatic selection ('local' = My Computer → YT Music). */
   preferredPrimarySource: PlaybackSource;
-  /** Spotify ASIO içinde çalamazsa: sor, YouTube Music'ten çal ya da Spotify uygulamasını kullan. */
+  /** If Spotify cannot play in ASIO: ask, play from YouTube Music, or use the Spotify app. */
   spotifyFallback: SpotifyFallback;
-  /** Bilgisayarımdaki müzikleri kitaplıkta ve eşleştirmede kullan. */
+  /** Use music on My Computer in the library and for matching. */
   localFilesEnabled: boolean;
-  /** Kalıcı ses yüksekliği (0–1). */
+  /** Persistent volume (0–1). */
   volume: number;
-  /** Kalıcı sessize alma durumu. */
+  /** Persistent mute state. */
   isMuted: boolean;
-  /** Kalıcı karıştırma durumu. */
+  /** Persistent shuffle state. */
   isShuffled: boolean;
-  /** Kalıcı tekrar modu. */
+  /** Persistent repeat mode. */
   repeatMode: RepeatModeSetting;
-  /** Hesaplar arası otomatik yazma ve beğeni/liste yansıtma. */
+  /** Automatic writes and liked song/playlist mirroring across accounts. */
   crossPlatformSync: boolean;
-  /** Ayrıntılı teknik görünüm: şarkı/kaynak ayrıntıları ve liste taşımada inceleme adımı. */
+  /** Detailed technical view: song/source details and a review step when transferring playlists. */
   advancedMode: boolean;
-  /** Geliştirici modu: hata ayıklama paneli, olay günlüğü ve DevTools kısayolu. */
+  /** Developer mode: debug panel, event log, and DevTools shortcut. */
   developerMode: boolean;
-  /** Geliştirici modunda ses çıkışını zorla kapatır (gerçek şarkı duyulmaz). */
+  /** Force audio output off in developer mode (real songs cannot be heard). */
   devSilentLock: boolean;
-  /** Demo köprüsü yapay ağ gecikmesi (ms). Yalnızca geliştirici + demo modunda. */
+  /** Artificial network latency for the demo bridge (ms). Developer and demo modes only. */
   demoLatencyMs: DemoLatency;
-  /** Demo köprüsünde oynatma hatası simülasyonu. */
+  /** Simulate a playback error in the demo bridge. */
   demoFailPlayback: boolean;
-  /** Demo köprüsünde senkronizasyon hatası simülasyonu. */
+  /** Simulate a synchronization error in the demo bridge. */
   demoFailSync: boolean;
 }
 
-/** Spotify dahili oynatıcıya ses vermezse ne yapılacağı. */
+/** What to do if the Spotify internal player produces no audio. */
 export type SpotifyFallback = 'ask' | 'ytmusic' | 'app';
 
 export type DemoLatency = 0 | 300 | 1500;
@@ -128,28 +128,28 @@ export interface Track {
   isrc?: string;
   isExplicit?: boolean;
   spotifyId?: string;
-  /** Spotify albüm kimliği ("Albüme git" için). */
+  /** Spotify album ID (for "Go to album"). */
   spotifyAlbumId?: string;
   appleId?: string;
   ytVideoId?: string;
   isOfficialTopicChannel?: boolean;
-  /** Yerel ses dosyası tam yolu (Bilgisayarım). */
+  /** Full path to the local audio file (My Computer). */
   localPath?: string;
-  /** Yerel dosya biçimi (FLAC, MP3, M4A, WAV, OGG, OPUS). */
+  /** Local file format (FLAC, MP3, M4A, WAV, OGG, OPUS). */
   localFormat?: string;
-  /** Örnekleme hızı (Hz, ör. 44100, 96000). */
+  /** Sample rate (Hz, for example, 44100 or 96000). */
   localSampleRate?: number;
-  /** Bit derinliği (ör. 16, 24). */
+  /** Bit depth (for example, 16 or 24). */
   localBitDepth?: number;
-  /** Yaklaşık bit hızı (kbps). */
+  /** Approximate bit rate (kbps). */
   localBitrateKbps?: number;
-  /** Dosya boyutu (bayt). */
+  /** File size (bytes). */
   localFileSize?: number;
-  /** Dosya içinde gömülü kapak görseli var mı? */
+  /** Whether the file contains embedded cover art. */
   hasLocalArtwork?: boolean;
-  /** Kullanıcı bu parça için belirli bir ses kaynağı seçtiyse. */
+  /** Whether the user selected a specific audio source for this track. */
   preferredSource?: PlaybackSource;
-  /** LAN Cihaz Kontrol Sistemi üzerinden eş cihazdan aktarılan yerel dosya akış adresi. */
+  /** Local file stream URL transferred from a paired device through the LAN Device Control System. */
   remoteStreamUrl?: string;
 }
 
@@ -188,11 +188,11 @@ export interface Playlist {
   artworkUrl?: string;
   source: Platform;
   remoteId?: string;
-  /** Kişiselleştirme: yalnız ASIO'da saklanır, eşitleme korur. */
+  /** Customization: stored only in ASIO and preserved during sync. */
   customArtworkUrl?: string;
   color?: string;
   pinned?: boolean;
-  /** Uzak sağlayıcıdan bilinen parça ekleme izni. */
+  /** Permission to add tracks known from a remote provider. */
   canAddTracks?: boolean;
   linkedRemoteIds?: {
     spotify?: string;
@@ -231,7 +231,7 @@ export interface SpotifyAuthState {
   avatarUrl?: string;
   product?: string;
   isPremium?: boolean;
-  /** Kayıtlı oturum Spotify tarafından kabul edilmiyor; yeniden giriş gerekir. */
+  /** Spotify rejected the saved session; sign in again. */
   needsReconnect?: boolean;
 }
 
@@ -262,7 +262,7 @@ export interface SpotifyPlayResult {
   spotifyId?: string;
   errorCode?: SpotifyPlaybackErrorCode;
   message?: string;
-  /** Geliştirici günlüğü (DevPanel) için ham teknik neden. */
+  /** Raw technical reason for the developer log (DevPanel). */
   detail?: string;
 }
 
@@ -283,7 +283,7 @@ export interface AppleMusicAuthState {
 
 export interface YouTubeMusicAuthState {
   isConnected: boolean;
-  /** Google OAuth istemci bilgileri daha önce kaydedildi mi */
+  /** Whether Google OAuth client credentials have been saved before. */
   hasClient?: boolean;
   accountName?: string;
 }
@@ -309,7 +309,7 @@ export interface SystemMemoryUsage {
   spotifyEngineMb: number;
   spotifyProcessCount: number;
   totalMb: number;
-  /** Kullanılan Spotify oynatıcı yolu ve nedeni (kimlik bilgisi içermez). */
+  /** Spotify player path used and the reason (contains no credentials). */
   spotifyEnginePath?: string;
 }
 
@@ -408,7 +408,7 @@ export interface ShiftExecuteResult {
   snapshot: LibrarySnapshot;
 }
 
-// --- ASIO Cihaz Kontrol Sistemi v1 ---
+// --- ASIO Device Control System v1 ---
 
 export type RemoteDevicePlatform = 'desktop' | 'android';
 
@@ -499,7 +499,7 @@ export interface LanLibraryBundle {
   mappings: TrackMapping[];
 }
 
-/** Spotify kataloğundaki albüm/single (sanatçı sayfası, arama). */
+/** Album/single from the Spotify catalog (artist page, search). */
 export interface CatalogAlbumSummary {
   id: string;
   title: string;

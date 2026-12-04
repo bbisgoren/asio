@@ -6,12 +6,12 @@ export interface LrclibLyrics {
 
 type FetchLike = (url: string) => Promise<{ ok: boolean; json(): Promise<unknown> }>;
 
-/** Bundan fazla süre farkı olan sürümün zaman damgaları bu kayda uymaz. */
+/** Versions differing by more than this duration will not have matching timestamps. */
 export const LYRICS_DURATION_TOLERANCE_SEC = 5;
 
 /**
- * Önce süreyle birlikte birebir eşleşme istenir. Senkron söz gelmezse arama
- * sonuçlarından süresi en yakın senkron sürüm seçilir.
+ * Requests an exact match with duration first. If synced lyrics are missing,
+ * picks the synced search result whose duration is closest.
  */
 export async function fetchLrclibLyrics(
   query: { title: string; artist: string; durationMs: number },

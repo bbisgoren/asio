@@ -6,7 +6,7 @@ import type { PlaylistTarget } from '../types/asio';
 
 const COVER_SIZE = 300;
 
-/** Seçilen görseli küçük bir kareye indirir; kitaplık dosyası şişmez. */
+/** Resizes the chosen image to a small square so the library file stays compact. */
 async function readCover(file: File): Promise<string> {
   const bitmap = await createImageBitmap(file);
   const side = Math.min(bitmap.width, bitmap.height);
@@ -31,7 +31,7 @@ export function PlaylistDialog() {
 
   const playlist = dialog?.mode === 'edit' ? library.playlists.find((p) => p.id === dialog.playlistId) : undefined;
   const isEdit = dialog?.mode === 'edit';
-  // Ad ve açıklama yalnız ASIO listelerinde değişir; uzak listelerde kapak, renk ve sabitleme kişiseldir
+  // Title and description can only change on ASIO playlists; cover, color, and pin are local overrides on remote playlists
   const canRename = !isEdit || playlist?.source === 'LOCAL';
 
   const [title, setTitle] = useState(playlist?.title ?? '');
@@ -53,20 +53,20 @@ export function PlaylistDialog() {
   if (!dialog) return null;
 
   const targets: Array<{ id: PlaylistTarget; label: string; hint: string; disabled?: boolean }> = [
-    { id: 'ASIO', label: 'ASIO listesi', hint: 'Spotify, YouTube Music ve bilgisayarındaki şarkıları birlikte tutar.' },
+    { id: 'ASIO', label: 'ASIO playlist', hint: 'Holds songs from Spotify, YouTube Music, and your computer together.' },
     {
       id: 'SPOTIFY',
       label: 'Spotify',
-      hint: spotifyConnected ? 'Liste Spotify hesabında da oluşturulur.' : 'Önce Spotify hesabını bağla.',
+      hint: spotifyConnected ? 'Also created in your Spotify account.' : 'Connect your Spotify account first.',
       disabled: !spotifyConnected
     },
     {
       id: 'APPLE_MUSIC',
       label: 'Apple Music',
-      hint: appleConnected ? 'Liste Apple Music hesabında da oluşturulur.' : 'Önce Apple Music hesabını bağla.',
+      hint: appleConnected ? 'Also created in your Apple Music account.' : 'Connect your Apple Music account first.',
       disabled: !appleConnected
     },
-    { id: 'YOUTUBE_MUSIC', label: 'YouTube Music', hint: 'YouTube Music hesabına yazma henüz desteklenmiyor.', disabled: true }
+    { id: 'YOUTUBE_MUSIC', label: 'YouTube Music', hint: 'Writing to YouTube Music is not supported yet.', disabled: true }
   ];
 
   const submit = async () => {
@@ -86,7 +86,7 @@ export function PlaylistDialog() {
       }
       close();
     } catch {
-      setError('Kaydedilemedi. Tekrar dene.');
+      setError('Could not save. Try again.');
       setBusy(false);
     }
   };
@@ -100,13 +100,13 @@ export function PlaylistDialog() {
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={isEdit ? 'Listeyi kişiselleştir' : 'Yeni çalma listesi'}
+        aria-label={isEdit ? 'Customize playlist' : 'New playlist'}
         onMouseDown={(e) => e.stopPropagation()}
         className="asio-modal-enter max-h-full w-[460px] max-w-full overflow-y-auto rounded-2xl bg-asio-popover p-5 shadow-2xl ring-1 ring-white/10"
       >
         <div className="flex items-center justify-between">
-          <h2 className="text-[17px] font-bold text-asio-text">{isEdit ? 'Listeyi kişiselleştir' : 'Yeni çalma listesi'}</h2>
-          <button type="button" aria-label="Kapat" onClick={close} className="rounded-full p-1.5 text-asio-muted hover:text-white">
+          <h2 className="text-[17px] font-bold text-asio-text">{isEdit ? 'Customize playlist' : 'New playlist'}</h2>
+          <button type="button" aria-label="Close" onClick={close} className="rounded-full p-1.5 text-asio-muted hover:text-white">
             <X size={16} />
           </button>
         </div>
@@ -115,11 +115,11 @@ export function PlaylistDialog() {
           <button
             type="button"
             onClick={() => fileRef.current?.click()}
-            aria-label="Kapak görseli seç"
+            aria-label="Choose cover image"
             style={!preview && color ? { backgroundColor: color } : undefined}
             className="relative h-28 w-28 shrink-0 overflow-hidden rounded-xl bg-white/[0.06] text-[11.5px] text-asio-muted"
           >
-            {preview ? <img src={preview} alt="" className="h-full w-full object-cover" /> : 'Kapak seç'}
+            {preview ? <img src={preview} alt="" className="h-full w-full object-cover" /> : 'Choose cover'}
           </button>
           <input
             ref={fileRef}
@@ -129,7 +129,7 @@ export function PlaylistDialog() {
             onChange={(e) => {
               const file = e.target.files?.[0];
               e.target.value = '';
-              if (file) readCover(file).then(setCover, () => setError('Görsel okunamadı.'));
+              if (file) readCover(file).then(setCover, () => setError('Could not read image.'));
             }}
           />
           <div className="min-w-0 flex-1 space-y-2">
@@ -140,7 +140,7 @@ export function PlaylistDialog() {
               maxLength={100}
               onChange={(e) => setTitle(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && void submit()}
-              placeholder="Liste adı"
+              placeholder="Playlist name"
               className={field}
             />
             <textarea
@@ -149,19 +149,19 @@ export function PlaylistDialog() {
               maxLength={300}
               rows={2}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Açıklama (isteğe bağlı)"
+              placeholder="Description (optional)"
               className={`${field} resize-none`}
             />
           </div>
         </div>
         {cover && (
           <button type="button" onClick={() => setCover('')} className="mt-1.5 text-[12px] text-asio-muted underline">
-            Kapağı kaldır
+            Remove cover
           </button>
         )}
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <div role="radiogroup" aria-label="Liste rengi" className="flex gap-2">
+          <div role="radiogroup" aria-label="Playlist color" className="flex gap-2">
             {PLAYLIST_COLORS.map((c) => (
               <button
                 key={c.value || 'none'}
@@ -187,14 +187,14 @@ export function PlaylistDialog() {
             }`}
           >
             <PushPin size={13} weight={pinned ? 'fill' : 'regular'} />
-            {pinned ? 'Sabitlendi' : 'En üste sabitle'}
+            {pinned ? 'Pinned' : 'Pin to top'}
           </button>
         </div>
 
         {!isEdit && (
           <fieldset className="mt-4">
-            <legend className="mb-1.5 text-[12px] font-semibold text-asio-muted">Nerede oluşturulsun?</legend>
-            <div role="radiogroup" aria-label="Nerede oluşturulsun" className="space-y-1.5">
+            <legend className="mb-1.5 text-[12px] font-semibold text-asio-muted">Where should it be created?</legend>
+            <div role="radiogroup" aria-label="Where to create" className="space-y-1.5">
               {targets.map((t) => (
                 <button
                   key={t.id}
@@ -224,7 +224,7 @@ export function PlaylistDialog() {
 
         <div className="mt-5 flex justify-end gap-2">
           <button type="button" onClick={close} className="rounded-full px-4 py-2 text-[13px] text-asio-muted hover:text-white">
-            Vazgeç
+            Cancel
           </button>
           <button
             type="button"
@@ -232,7 +232,7 @@ export function PlaylistDialog() {
             onClick={() => void submit()}
             className="rounded-full bg-asio-accent px-5 py-2 text-[13px] font-semibold text-asio-accent-ink disabled:opacity-40"
           >
-            {isEdit ? 'Kaydet' : 'Oluştur'}
+            {isEdit ? 'Save' : 'Create'}
           </button>
         </div>
       </div>

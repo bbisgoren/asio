@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 /**
- * Süre çubuğu sürüklemesi: sürüklerken yalnızca yerel önizleme gösterilir,
- * bırakınca tek bir seek gönderilir. Klavye değişiklikleri hemen uygulanır.
+ * Seek bar scrubbing: shows a local preview while dragging,
+ * and sends a single seek on release. Keyboard changes apply immediately.
  */
 export function useSeekScrub(
   positionMs: number,
@@ -26,13 +26,13 @@ export function useSeekScrub(
     if (commit && value !== null) onSeekRef.current(value);
   }, []);
 
-  // Sürüklerken şarkı değişirse eski konum yeni şarkıya uygulanmaz
+  // If the track changes while dragging, do not apply the old position to the new track
   useEffect(() => () => finish(false), [trackKey, finish]);
 
   const onPointerDown = () => {
     finish(false);
     draggingRef.current = true;
-    // Bırakma çubuğun dışında da olabilir
+    // Pointer release may happen outside the bar
     const up = () => finish(true);
     const cancel = () => finish(false);
     window.addEventListener('pointerup', up);

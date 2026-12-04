@@ -10,17 +10,17 @@ import type {
 } from '../types';
 
 /**
- * Spotify web oynatıcısının pathfinder yanıtlarını (sanatçı, albüm, katalog araması)
- * ASIO tiplerine çevirir. Spotify alanları zaman zaman değiştirdiği için her alan isteğe bağlı
- * okunur; eksik kayıtlar atlanır, sayfa bütünüyle bozulmaz.
+ * Converts Spotify web player pathfinder responses (artist, album, catalog search)
+ * into ASIO types. Because Spotify occasionally changes fields, every field is read
+ * optionally; missing entries are skipped so the page does not break as a whole.
  */
 
-/** Spotify kimlikleri 22 karakterlik base62 dizgisidir. */
+/** Spotify IDs are 22-character base62 strings. */
 export function isSpotifyId(value: string | undefined): value is string {
   return typeof value === 'string' && /^[0-9A-Za-z]{22}$/.test(value);
 }
 
-/** `sp:<id>` biçimindeki ASIO sanatçı kimliğinden Spotify kimliğini çıkarır. */
+/** Extracts the Spotify ID from an ASIO artist ID in `sp:<id>` format. */
 export function spotifyIdFromAsioId(asioId: string | undefined): string | null {
   const id = asioId?.startsWith('sp:') ? asioId.slice(3) : undefined;
   return isSpotifyId(id) ? id : null;
@@ -35,7 +35,7 @@ function idFromUri(uri: unknown, kind: string): string | null {
 
 type Source = { url?: string; width?: number | null; maxWidth?: number | null };
 
-/** En büyük görsel (liste kapakları 300 px, sanatçı görselleri 640 px gelir). */
+/** Largest image (playlist covers are 300 px, artist images are 640 px). */
 function bestImage(sources: unknown): string | undefined {
   if (!Array.isArray(sources)) return undefined;
   const sorted = [...(sources as Source[])]
@@ -56,10 +56,10 @@ function mapArtists(items: unknown): ArtistSummary[] {
       return { id: id ? `sp:${id}` : `sp:${name}`, name };
     })
     .filter((a): a is ArtistSummary => a !== null);
-  return artists.length > 0 ? artists : [{ id: 'sp:unknown', name: 'Bilinmeyen Sanatçı' }];
+  return artists.length > 0 ? artists : [{ id: 'sp:unknown', name: 'Unknown artist' }];
 }
 
-/** Pathfinder parça verisini Track'e çevirir; albüm bilgisi parça içinde yoksa `album` kullanılır. */
+/** Converts pathfinder track data into a Track; uses `album` if album info is missing from the track. */
 export function mapCatalogTrack(
   raw: Raw | undefined,
   album?: { id?: string; title?: string; artworkUrl?: string }
@@ -123,7 +123,7 @@ function compact<T>(values: Array<T | null>): T[] {
   return values.filter((v): v is T => v !== null);
 }
 
-/** Sanatçı diskografisinde her öğe `releases.items[0]` içinde gelir. */
+/** In an artist's discography, each entry comes inside `releases.items[0]`. */
 function releases(group: Raw | undefined): CatalogAlbumSummary[] {
   const items = Array.isArray(group?.items) ? (group!.items as Raw[]) : [];
   return compact(items.map((item) => mapAlbumSummary(item?.releases?.items?.[0] ?? item)));
@@ -146,7 +146,7 @@ export function parseArtistOverview(response: unknown, artistId: string): Artist
       : {}),
     isFollowing: artist.saved === true,
     topTracks: compact(topItems.map((item) => mapCatalogTrack(item?.track))),
-    // Albüm listesi boşsa popüler çıkışlar gösterilir
+    // If the albums list is empty, show popular releases
     albums: albums.length > 0 ? albums : releases(discography?.popularReleasesAlbums),
     singles: releases(discography?.singles),
     related: compact(
@@ -176,7 +176,7 @@ export function parseAlbum(response: unknown, albumId: string): AlbumPageData | 
   };
 }
 
-/** Tek parça yanıtı: sanatçılar `firstArtist` + `otherArtists` içinde gelir. */
+/** Single-track response: artists come inside `firstArtist` + `otherArtists`. */
 export function parseTrackUnion(response: unknown): Track | null {
   const raw = (response as Raw)?.data?.trackUnion as Raw | undefined;
   if (!raw) return null;
@@ -184,13 +184,13 @@ export function parseTrackUnion(response: unknown): Track | null {
   return mapCatalogTrack({ ...raw, artists: { items: artists.length ? artists : raw.artists?.items } });
 }
 
-/** Katalog aramasında öğeler `items[].data` (bazı sürümlerde `items[].item.data`) içinde gelir. */
+/** In catalog search, items come inside `items[].data` (or `items[].item.data` in some versions). */
 function searchItems(group: Raw | undefined): Raw[] {
   const items = Array.isArray(group?.items) ? (group!.items as Raw[]) : [];
   return items.map((item) => item?.data ?? item?.item?.data ?? item).filter(Boolean);
 }
 
-/** `libraryV3` yanıtından kaydedilen albümler ve takip edilen sanatçılar. */
+/** Saved albums and followed artists from a `libraryV3` response. */
 export function parseSavedLibrary(response: unknown): {
   albums: CatalogAlbumSummary[];
   artists: CatalogArtistSummary[];

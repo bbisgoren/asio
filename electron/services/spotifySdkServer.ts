@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import http from 'node:http';
 
-/** Sayfanın bildirebildiği sabit hata kodları; SDK'nın ham hata metni hiçbir yere aktarılmaz. */
+/** Fixed error codes the page can report; raw SDK error text is never forwarded anywhere. */
 export const SDK_PAGE_ERRORS = [
   'initialization_error',
   'authentication_error',
@@ -51,15 +51,15 @@ const PLAYER_PAGE = `<!doctype html>
 </html>`;
 
 export interface SdkPlayerServer {
-  /** Nonce içeren oynatıcı sayfası adresi; bearer token hiçbir adrese yazılmaz. */
+  /** Player page URL containing a nonce; bearer tokens are never written to any URL. */
   url: string;
   close(): void;
 }
 
 /**
- * Web Playback SDK sayfasını ve token ucunu yalnızca bu başlatmaya özel, tahmin edilemez
- * bir yol altında sunar. Token ucu yalnızca sayfanın kendi aynı kaynaklı isteğine yanıt verir;
- * CORS başlığı gönderilmez.
+ * Serves the Web Playback SDK page and token endpoint under an unpredictable path
+ * unique to this launch. The token endpoint only responds to same-origin requests from
+ * the page itself; no CORS headers are sent.
  */
 export async function startSdkPlayerServer(
   getAccessToken: () => Promise<string | null>
@@ -97,7 +97,7 @@ export async function startSdkPlayerServer(
     const origin = req.headers.origin;
     const site = req.headers['sec-fetch-site'];
     const sameOrigin = origin === undefined || origin === `http://${host}`;
-    // Sayfa CDP gezinmesiyle ('none') açılır; token yalnızca sayfanın kendisinden istenebilir
+    // The page is opened via CDP navigation ('none'); the token can only be requested by the page itself
     const siteAllowed = isPage
       ? site === undefined || site === 'none' || site === 'same-origin'
       : site === 'same-origin';
@@ -129,7 +129,7 @@ export async function startSdkPlayerServer(
   const address = server.address();
   if (!address || typeof address === 'string') {
     server.close();
-    throw new Error('Spotify oynatıcı sunucusu başlatılamadı.');
+    throw new Error('Could not start the Spotify player server.');
   }
   host = `127.0.0.1:${address.port}`;
 

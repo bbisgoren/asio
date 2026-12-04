@@ -1,43 +1,43 @@
 import type { DevLogEntry } from '../store/useAppStore';
 import type { AppSettings, SystemMemoryUsage } from '../types/asio';
 
-const MASK = '[gizli]';
+const MASK = '[redacted]';
 
-/** Sıra önemli: geniş kapsamlı kurallar (URL kimliği, çerez) önce uygulanır. */
+/** Order matters: broader rules (URL credentials, cookies) run first. */
 const REDACTIONS: Array<[RegExp, string]> = [
-  // URL içindeki kullanıcı adı/parola
+  // Username/password inside a URL
   [/\b([a-z][a-z0-9+.-]*:\/\/)[^\/\s?#"']+@/gi, `$1${MASK}@`],
-  // Cookie / Set-Cookie değeri: satırın kalanı
+  // Cookie / Set-Cookie value: rest of the line
   [/([\w-]*cookies?["']?\s*[:=]\s*)[^\r\n]+/gi, `$1${MASK}`],
-  // Yetkilendirme şemaları
+  // Authorization schemes
   [/\b(Bearer|Basic|SAPISID(?:1P|3P)?HASH)\s+[^\s"',;]+/gi, `$1 ${MASK}`],
-  // Tek başına geçen JWT
+  // Standalone JWT
   [/\beyJ[\w-]+\.[\w-]+\.[\w-]+/g, MASK],
-  // token=..., client_secret: "...", Spotify çerez adları vb.
+  // token=..., client_secret: "...", Spotify cookie names, etc.
   [
     /([\w-]*(?:token|secret|password|passwd|api[_-]?key|authorization|sapisid|sp_dc|sp_key)["']?\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s&,;}"']+)/gi,
     `$1${MASK}`
   ],
-  // URL sorgusundaki anahtar, OAuth kodu ve akış imzaları
+  // Keys, OAuth codes, and stream signatures in URL query params
   [/([?&](?:key|code|sig|signature|lsig|pot)=)[^&\s"']+/gi, `$1${MASK}`],
-  // 6 haneli eşleşme kodu (etiket önde veya arkada)
-  [/(\b(?:pin|eşle(?:şme|ştirme) kodu)(?![a-z])\D{0,12})\d{6}(?!\d)/gi, `$1${MASK}`],
+  // 6-digit pairing code (label before or after)
+  [/(\b(?:pin|pairing code|eşle(?:şme|ştirme) kodu)(?![a-z])\D{0,12})\d{6}(?!\d)/gi, `$1${MASK}`],
   [/(?<!\d)\d{6}(?=\s*pin\b)/gi, MASK],
-  // Yerel ağ IPv4 adresi ve portu (127.0.0.1 tanılama için korunur)
+  // Local network IPv4 address and port (127.0.0.1 is kept for diagnostics)
   [
     /\b(?:10(?:\.\d{1,3}){3}|(?:192\.168|169\.254|172\.(?:1[6-9]|2\d|3[01]))(?:\.\d{1,3}){2})(?::\d{1,5})?\b/g,
-    '[yerel-ağ]'
+    '[local-network]'
   ]
 ];
 
-/** Serbest metindeki olası hassas örüntüleri maskeler. */
+/** Redacts likely sensitive patterns from free-form text. */
 export function redactSensitive(text: string): string {
   return REDACTIONS.reduce((out, [pattern, replacement]) => out.replace(pattern, replacement), text);
 }
 
 /**
- * "Durumu kopyala" çıktısı. Hesap durumu, token alanları ve eşleşme kodu ayrıca eklenmez.
- * Hata ve günlük metinleri maskelenir; örüntü tabanlı olduğu için paylaşmadan önce gözden geçirilmeli.
+ * Output for "Copy state". Account state, token fields, and pairing codes are never included.
+ * Error and log text are redacted; because redaction is pattern-based, review before sharing.
  */
 export function buildDevDiagnostics(input: {
   isElectron: boolean;

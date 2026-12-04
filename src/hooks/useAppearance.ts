@@ -2,17 +2,17 @@ import { useEffect } from 'react';
 import { useAppStore } from '../store/useAppStore';
 import type { AccentColor } from '../types/asio';
 
-/** [koyu tema rengi, açık tema rengi, üzerindeki yazı koyu tema, açık tema] */
+/** [dark theme color, light theme color, ink color for dark/light themes] */
 export const ACCENTS: Record<AccentColor, { label: string; dark: string; light: string }> = {
-  coral: { label: 'Mercan', dark: '#ff7a59', light: '#d9481f' },
-  green: { label: 'Yeşil', dark: '#34d399', light: '#047857' },
-  blue: { label: 'Mavi', dark: '#60a5fa', light: '#1d4ed8' },
-  purple: { label: 'Mor', dark: '#a78bfa', light: '#6d28d9' },
-  pink: { label: 'Pembe', dark: '#f472b6', light: '#be185d' },
-  amber: { label: 'Kehribar', dark: '#fbbf24', light: '#b45309' }
+  coral: { label: 'Coral', dark: '#ff7a59', light: '#d9481f' },
+  green: { label: 'Green', dark: '#34d399', light: '#047857' },
+  blue: { label: 'Blue', dark: '#60a5fa', light: '#1d4ed8' },
+  purple: { label: 'Purple', dark: '#a78bfa', light: '#6d28d9' },
+  pink: { label: 'Pink', dark: '#f472b6', light: '#be185d' },
+  amber: { label: 'Amber', dark: '#fbbf24', light: '#b45309' }
 };
 
-/** Tema, vurgu rengi, animasyon ve sıklık ayarlarını kök öğeye uygular. */
+/** Applies theme, accent color, motion, and density settings to the root element. */
 export function useAppearance(): void {
   const theme = useAppStore((s) => s.settings.theme);
   const accent = useAppStore((s) => s.settings.accentColor);

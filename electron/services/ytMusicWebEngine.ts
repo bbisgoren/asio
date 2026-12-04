@@ -45,9 +45,9 @@ export function isBlockedYouTubeAssetUrl(rawUrl: string): boolean {
 }
 
 /**
- * Sayfa düzeni/boyamayı devre dışı bırakıp yalnızca ses akışını açık tutar.
- * YouTube Premium olmayan hesaplarda reklam çıktığında otomatik sessize alır,
- * Atla düğmesini tıklar ve reklam bitince hedef ses seviyesini geri yükler.
+ * Disables page layout and painting while keeping the audio stream active.
+ * For accounts without YouTube Premium, automatically mutes ads,
+ * clicks the Skip button, and restores the target volume when the ad ends.
  */
 export const YTM_AUDIO_ONLY_SCRIPT = `(() => {
   try {
@@ -93,9 +93,9 @@ export const YTM_AUDIO_ONLY_SCRIPT = `(() => {
 })();`;
 
 /**
- * YouTube Music parçalarını ASIO içinde gizli, düşük RAM'li bir Electron
- * BrowserWindow (`persist:asio-ytmusic`) üzerinden doğrudan çalan motor.
- * 90 saniye boşta kaldığında kendini yok ederek 0 MB bellek tüketir.
+ * Playback engine that plays YouTube Music tracks directly in a hidden, low-memory
+ * Electron BrowserWindow (`persist:asio-ytmusic`) inside ASIO.
+ * Destroys itself after 90 seconds of inactivity to use no memory.
  */
 export class YouTubeMusicWebEngine {
   private win: BrowserWindow | null = null;
@@ -207,7 +207,7 @@ export class YouTubeMusicWebEngine {
   ): Promise<YouTubeWebPlayResult> {
     const cleanId = videoId.trim();
     if (!cleanId) {
-      return { ok: false, errorCode: 'TRACK_NOT_FOUND', message: 'YouTube video kimliği bulunamadı.' };
+      return { ok: false, errorCode: 'TRACK_NOT_FOUND', message: 'YouTube video ID not found.' };
     }
 
     const seq = ++this.playSeq;
@@ -352,7 +352,7 @@ export class YouTubeMusicWebEngine {
       .catch(() => {});
   }
 
-  /** false: sürdürülecek oynatıcı yok (ör. boşta kapandı); parça yeniden yüklenmeli. */
+  /** false: no player to resume (for example, it closed while idle); reload the track. */
   async resume(): Promise<boolean> {
     if (!this.isRunning() || !this.win) return false;
     this.touchActivity();

@@ -39,7 +39,7 @@ export interface AsioBridge {
     minimize: () => Promise<void>;
     maximize: () => Promise<void>;
     close: () => Promise<void>;
-    /** Mini oynatıcıyı açıp kapatır; açık olup olmadığını döndürür. */
+    /** Toggles the mini player and returns whether it is open. */
     toggleMini: () => Promise<boolean>;
     toggleDevTools: () => Promise<void>;
     onTrayMediaAction: (cb: (action: 'toggle' | 'next' | 'prev') => void) => () => void;
@@ -83,7 +83,7 @@ export interface AsioBridge {
     getSaved: () => Promise<Pick<CatalogSearchResult, 'albums' | 'artists'>>;
     getArtist: (artistId: string) => Promise<ArtistPageData>;
     getAlbum: (albumId: string) => Promise<AlbumPageData>;
-    /** Kimliği bilinmeyen sanatçı/albüm için Spotify kimliği (bulunamazsa null). */
+    /** Spotify ID for an artist or album with an unknown ID (null if unavailable). */
     findArtist: (name: string) => Promise<string | null>;
     findAlbum: (title: string, artistName: string) => Promise<string | null>;
     setArtistFollowed: (artistId: string, follow: boolean) => Promise<void>;
@@ -206,7 +206,7 @@ const api: AsioBridge = {
     close: () => ipcRenderer.invoke('window:close'),
     toggleMini: async () => {
       const mini = await ipcRenderer.invoke('window:toggleMini');
-      // Gizli ya da kaplanmış pencere boyut olayı göndermeyebilir; düzen yine de güncellensin
+      // A hidden or covered window may not emit a resize event; update the layout anyway.
       setTimeout(() => window.dispatchEvent(new Event('resize')), 150);
       return mini;
     },

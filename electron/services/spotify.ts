@@ -40,7 +40,7 @@ import {
   offsetFromServerTimestamp
 } from './spotifyClock';
 
-/** SpotifyService'in dahili motordan kullandığı yüzey (testlerde sahte motor verilebilir). */
+/** Surface of the embedded engine used by SpotifyService (tests can inject a mock engine). */
 export type EmbeddedSpotifyEngine = Pick<
   SpotifyWebEngine,
   | 'isAvailable'
@@ -62,11 +62,11 @@ export type EmbeddedSpotifyEngine = Pick<
 const LICENSE_DENIED = 'LICENSE_DENIED';
 const LICENSE_WAIT_MS = 4000;
 
-const EMBEDDED_NOT_PLAYING = 'Dahili Spotify oynatıcısı çalmaya başlamadı.';
+const EMBEDDED_NOT_PLAYING = 'Built-in Spotify player did not start playing.';
 
 /**
- * Electron 34'ün ana süreci Node 20 kullanır ve global WebSocket yoktur; testlerin
- * koştuğu yeni Node'da ise vardır. Her iki ortamda aynı kodun çalışması için `ws`.
+ * Electron 34's main process runs on Node 20 without global WebSocket, whereas newer Node
+ * used in tests provides it. Use `ws` so the same code works in both environments.
  */
 const SpotifySocket = (globalThis.WebSocket ?? NodeWebSocket) as unknown as typeof WebSocket;
 
@@ -86,7 +86,7 @@ const PF_HASH = {
   removeFromLibrary: '896ebcb47815681340860d121cb5d494e157e2a78d3950385cd54e0393c67148',
   addToPlaylist: 'b907ad6b088d5bf7680fa81198996d58398c2d55dfcdf59fcc959e0be98a418a',
   removeFromPlaylist: 'b907ad6b088d5bf7680fa81198996d58398c2d55dfcdf59fcc959e0be98a418a',
-  // 2026-12-03'te open.spotify.com web oynatıcı paketinden alındı
+  // Captured from the open.spotify.com web player bundle on 2026-12-03
   queryArtistOverview: 'eafb1620d783ece118e72fbfede2b0064483e029d3c1aafafa1c2de0e25a89e7',
   getTrack: 'e7b1bf4e95cb3d733d48b442f93006e9712fd504e8b88d7a82e6e3bac9306a6b',
   getAlbum: '0b6ce3511e1b02e4a40fa95440f992acbe85080eb308af9194322d708fc1914f',
@@ -95,7 +95,7 @@ const PF_HASH = {
 
 const ALBUM_PAGE_SIZE = 50;
 const WEB_LOGIN_REQUIRED =
-  'Bu özellik için Spotify ile web üzerinden giriş gerekli. Ayarlar › Hesaplar bölümünden yeniden bağlan.';
+  'This feature requires signing in to Spotify via web login. Reconnect in Settings › Connections.';
 
 interface AppServerConfig {
   isAnonymous?: boolean;
@@ -150,7 +150,7 @@ const SCOPES = [
 ].join(' ');
 
 export interface SpotifyDesktopLauncher {
-  /** Resmi Spotify uygulamasını açmayı dener */
+  /** Attempts to launch the official Spotify desktop app */
   launch(): Promise<boolean>;
   waitMs: number;
   pollMs: number;
@@ -169,7 +169,7 @@ const defaultDesktopLauncher: SpotifyDesktopLauncher = {
   pollMs: 1000
 };
 
-/** Bu bilgisayardaki Spotify: önce bilgisayar adıyla eşleşen, yoksa tek bilgisayar cihazı. */
+/** Spotify on this computer: first matching the hostname, otherwise the only computer device. */
 export function pickThisComputer(
   devices: SpotifyDevice[],
   hostname = os.hostname()
@@ -183,12 +183,16 @@ export function pickThisComputer(
 
 function browserRefusalMessage(refusal: string): string {
   if (refusal === LICENSE_DENIED) {
-    return 'Spotify bu bilgisayardaki tarayıcı bileşenine ses anahtarı vermedi. ASIO içinde çalmak için Microsoft Edge veya Google Chrome kurulu olmalı.';
+    return 'Spotify did not grant an audio license to the browser component on this computer. Microsoft Edge or Google Chrome must be installed to play inside ASIO.';
   }
-  if (refusal.startsWith('BINARY_MISSING') || refusal.includes('Edge veya Google Chrome')) {
-    return 'ASIO içinde Spotify çalmak için Microsoft Edge veya Google Chrome gerekli.';
+  if (
+    refusal.startsWith('BINARY_MISSING') ||
+    refusal.includes('Edge or Google Chrome') ||
+    refusal.includes('Edge veya Google Chrome')
+  ) {
+    return 'Microsoft Edge or Google Chrome is required to play Spotify inside ASIO.';
   }
-  return 'Spotify bu şarkıyı ASIO içinde çalmaya izin vermiyor.';
+  return 'Spotify does not allow playing this song inside ASIO.';
 }
 
 function supersededPlayResult(): SpotifyPlayResult {
@@ -204,14 +208,14 @@ function embeddedFailureResult(
     return {
       ok: false,
       errorCode: 'ENGINE_AUTH_REQUIRED',
-      message: 'Spotify oturumu yenilenemedi. Ayarlar › Bağlantılar üzerinden tekrar giriş yap.',
+      message: 'Could not refresh your Spotify session. Sign in again in Settings › Connections.',
       detail
     };
   }
   return {
     ok: false,
     errorCode: 'ENGINE_FAILED',
-    message: `Dahili Spotify oynatıcısı başlatılamadı: ${failure.detail.slice(0, 160)}`,
+    message: `Could not start the built-in Spotify player: ${failure.detail.slice(0, 160)}`,
     detail
   };
 }
@@ -229,35 +233,35 @@ export class SpotifyService {
   private dealerReadyPromise: Promise<void> | null = null;
   private readonly observerId = crypto.randomBytes(20).toString('hex');
   private lastCluster: ConnectCluster | null = null;
-  /** Spotify sunucu saati - bilgisayar saati (ms). */
+  /** Spotify server clock minus local clock (ms). */
   private serverClockOffsetMs = 0;
-  /** Küme mesajı sunucu anını taşıdıysa saniye hassasiyetli `Date` başlığı kullanılmaz. */
+  /** If a cluster message carried a server timestamp, the second-precision `Date` header is not used. */
   private hasPreciseClockOffset = false;
   private readonly clusterWaiters = new Set<() => void>();
   private lastTargetDeviceId: string | null = null;
   private activePlaybackMode: 'embedded' | 'connect' = 'connect';
   /**
-   * En son istenen dahili parça; yükleme sırasındaki seek de buraya yazılır. Boşta kapanan
-   * motor buradan sürdürülür. `deviceId` parçanın yüklendiği aygıttır.
+   * Most recently requested embedded track; seeks during loading are also recorded here.
+   * An engine shut down while idle resumes from this state. `deviceId` is the device the track is loaded on.
    */
   private lastEmbedded: { spotifyId: string; positionMs: number; deviceId: string | null } | null =
     null;
   private lastEmbeddedVolume: number | null = null;
-  /** Süren dahili isteğin ses hedefi; yükleme sırasındaki değişiklik de uygulanır. */
+  /** Target volume for an in-flight embedded request; changes during loading are also applied. */
   private requestedEmbeddedVolume: number | undefined;
-  /** Çıkış yapıldığında süren token istekleri geçersizleşir. */
+  /** Incremented on disconnect to invalidate in-flight token requests. */
   private authEpoch = 0;
-  /** Reddedilen erişim anahtarı; yeni bir giriş farklı anahtar yazınca uyarı kendiliğinden kalkar. */
+  /** Rejected access token; the warning clears automatically once a new login writes a different token. */
   private rejectedToken: string | null = null;
-  /** Oturum durumu arayüz isteği olmadan değiştiğinde çağrılır. */
+  /** Invoked when auth state changes without a UI request. */
   onAuthChanged?: () => void;
   private embeddedPlaysInFlight = 0;
-  /** Motor hazırlanırken gelen yeni oynat/duraklat istekleri eskisini geçersiz kılar. */
+  /** New play/pause requests arriving while the engine is starting supersede older ones. */
   private playSeq = 0;
 
   /**
-   * Sistemde Widevine destekli Edge/Chrome yoksa veya dahili oynatıcı kullanılamıyorsa
-   * çalma resmi Spotify uygulamasına yönlendirilir.
+   * If Widevine-capable Edge/Chrome is unavailable or the embedded player cannot be used,
+   * playback is routed to the official Spotify app.
    */
   private embeddedRefusal = '';
 
@@ -272,7 +276,7 @@ export class SpotifyService {
     this.releaseEmbeddedEngine();
   }
 
-  /** Başka ses kaynağına geçildiğinde dahili motoru tamamen kapatır (boşta 0 MB). */
+  /** Completely shuts down the embedded engine when switching to another audio source (0 MB idle). */
   releaseEmbeddedEngine(): void {
     this.playSeq++;
     this.embedded.stop();
@@ -281,7 +285,7 @@ export class SpotifyService {
     this.activePlaybackMode = 'connect';
   }
 
-  /** İlk çalma öncesi yalnızca hafif Connect WebSocket bağlantısını (<1 MB) ısıtır. */
+  /** Pre-warms only the lightweight Connect WebSocket connection (<1 MB) before first playback. */
   prewarmConnectObserver(): void {
     if (this.isWebAuth() && this.getAuthState().isConnected) {
       void this.ensureConnectObserver().catch(() => {});
@@ -292,7 +296,7 @@ export class SpotifyService {
     return this.embedded.getMemoryUsageMb?.() ?? Promise.resolve({ mb: 0, processCount: 0 });
   }
 
-  /** Kullanılan oynatıcı yolunu anlatan, kimlik bilgisi içermeyen metin. */
+  /** Credential-free diagnostic text describing the active player path. */
   getEmbeddedEnginePath(): string {
     return this.embedded.getPathDiagnostic?.() ?? '';
   }
@@ -303,7 +307,7 @@ export class SpotifyService {
     try {
       const ses = session.fromPartition(SPOTIFY_WEB_PARTITION);
       const cookies = await ses.cookies.get({ name: 'sp_dc' });
-      // Okuma sürerken çıkış yapıldıysa eski çerez depoya geri yazılmaz
+      // If disconnected while reading, do not write the old cookie back to the store
       if (epoch !== this.authEpoch) return null;
       const spDc = cookies.find((c) => c.value && c.value.length > 10)?.value;
       if (spDc) {
@@ -351,7 +355,7 @@ export class SpotifyService {
     };
   }
 
-  /** Süresi dolmuş oturumu açılışta yenilemeyi dener; reddedilirse durum güncellenir. */
+  /** Attempts to refresh an expired session on startup; updates state if rejected. */
   async verifySession(): Promise<void> {
     await this.getValidAccessToken().catch(() => null);
   }
@@ -423,7 +427,7 @@ export class SpotifyService {
       const loginWin = new BrowserWindow({
         width: 520,
         height: 720,
-        title: 'Spotify ile Giriş Yap — ASIO',
+        title: 'Sign in with Spotify — ASIO',
         backgroundColor: '#121212',
         autoHideMenuBar: true,
         webPreferences: {
@@ -547,7 +551,7 @@ export class SpotifyService {
 
       loginWin.on('closed', () => {
         if (!settled) {
-          finish(new Error('Spotify giriş penceresi kapatıldı.'));
+          finish(new Error('Spotify login window was closed.'));
         }
       });
 
@@ -572,7 +576,7 @@ export class SpotifyService {
     }
     const clientId = this.store.getSecrets().spotifyClientId;
     if (!clientId) {
-      throw new Error('Lütfen önce Spotify Client ID değerini girin.');
+      throw new Error('Please enter your Spotify Client ID first.');
     }
 
     const codeVerifier = base64Url(crypto.randomBytes(64));
@@ -600,7 +604,7 @@ export class SpotifyService {
     return new Promise((resolve, reject) => {
       const timeout = setTimeout(() => {
         server.close();
-        reject(new Error('Spotify giriş zaman aşımına uğradı.'));
+        reject(new Error('Spotify login timed out.'));
       }, 180_000);
 
       const server = http.createServer((req, res) => {
@@ -619,8 +623,8 @@ export class SpotifyService {
         res.end(`
           <html><body style="background:#000;color:#fff;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0">
             <div style="text-align:center">
-              <h2 style="color:#1DB954">ASIO — Spotify Bağlandı</h2>
-              <p style="color:#a1a1aa">Bu pencereyi kapatıp ASIO uygulamasına dönebilirsiniz.</p>
+              <h2 style="color:#1DB954">ASIO — Spotify connected</h2>
+              <p style="color:#a1a1aa">You can close this window and return to ASIO.</p>
             </div>
           </body></html>
         `);
@@ -630,9 +634,9 @@ export class SpotifyService {
         this.callbackServer = null;
 
         if (error) {
-          reject(new Error(`Spotify reddetti: ${error}`));
+          reject(new Error(`Spotify rejected login: ${error}`));
         } else if (!code || state !== expectedState) {
-          reject(new Error('Geçersiz OAuth yanıtı veya state uyuşmazlığı.'));
+          reject(new Error('Invalid OAuth response or state mismatch.'));
         } else {
           resolve(code);
         }
@@ -665,7 +669,7 @@ export class SpotifyService {
     });
 
     if (!resp.ok) {
-      throw new Error(`Token değişimi başarısız (HTTP ${resp.status})`);
+      throw new Error(`Token exchange failed (HTTP ${resp.status})`);
     }
     const data = (await resp.json()) as {
       access_token: string;
@@ -684,7 +688,7 @@ export class SpotifyService {
   private async getValidAccessToken(): Promise<string | null> {
     const s = this.store.getSecrets();
     if (!s.spotifyAccessToken) return null;
-    // Reddedilmiş oturum her istekte yeniden denenmez
+    // Do not retry a rejected session on every request
     if (s.spotifyAccessToken === this.rejectedToken) return null;
     if (s.spotifyExpiresAt && Date.now() < s.spotifyExpiresAt - 60_000) {
       return s.spotifyAccessToken;
@@ -700,7 +704,7 @@ export class SpotifyService {
       const cookies = await ses.cookies.get({ name: 'sp_dc' });
       let spDc = cookies.find((c) => c.value && c.value.length > 10)?.value;
       if (!spDc) {
-        // Çerez deposu boşalmışsa şifreli depodaki kopyadan geri yazılır
+        // If the cookie store was cleared, restore from the encrypted store copy
         spDc = this.store.getSecrets().spotifySpDc;
         if (!spDc) {
           this.markSessionRejected(epoch);
@@ -775,7 +779,7 @@ export class SpotifyService {
             done(capturedToken);
             return;
           }
-          // Yalnız sayfa "oturum yok" derse; zaman aşımı ya da ağ hatası oturumu düşürmez
+          // Only mark rejected if the page explicitly reports anonymous; timeouts or network errors do not drop the session
           if (serverCfg?.isAnonymous === true) this.markSessionRejected(epoch);
           done(null);
         }, 15_000);
@@ -887,8 +891,8 @@ export class SpotifyService {
     isCancelled?: () => boolean
   ): Promise<T | null> {
     const token = await this.getValidAccessToken();
-    if (!token) throw new Error('Spotify hesabı bağlı değil.');
-    // Token beklemesi veya yeniden deneme sırasında eskiyen komut gönderilmez
+    if (!token) throw new Error('Spotify account is not connected.');
+    // Do not send commands that were superseded while waiting for a token or retry
     if (isCancelled?.()) throw new Error('SUPERSEDED');
 
     const resp = await fetch(`https://api.spotify.com/v1${endpoint}`, {
@@ -923,7 +927,7 @@ export class SpotifyService {
         // ignore body parse errors
       }
       throw new Error(
-        `Spotify API hatası: HTTP ${resp.status}${reason ? ` (${reason})` : ''}`
+        `Spotify API error: HTTP ${resp.status}${reason ? ` (${reason})` : ''}`
       );
     }
     const text = await resp.text();
@@ -977,7 +981,7 @@ export class SpotifyService {
     attempt = 0
   ): Promise<T> {
     const token = await this.getValidAccessToken();
-    if (!token) throw new Error('Spotify hesabı bağlı değil.');
+    if (!token) throw new Error('Spotify account is not connected.');
     let clientToken = await this.ensureClientToken();
     const version = this.store.getSecrets().spotifyClientVersion || DEFAULT_WEB_CLIENT_VERSION;
 
@@ -1018,11 +1022,11 @@ export class SpotifyService {
     }
 
     if (!resp.ok) {
-      throw new Error(`Spotify Pathfinder hatası: HTTP ${resp.status}`);
+      throw new Error(`Spotify Pathfinder error: HTTP ${resp.status}`);
     }
     const json = (await resp.json()) as T & { errors?: Array<{ message?: string }> };
     if (Array.isArray(json.errors) && json.errors.length > 0 && !('data' in (json as object))) {
-      throw new Error(json.errors[0]?.message || 'Spotify Pathfinder hatası');
+      throw new Error(json.errors[0]?.message || 'Spotify Pathfinder error');
     }
     return json;
   }
@@ -1034,7 +1038,7 @@ export class SpotifyService {
     isCancelled?: () => boolean
   ): Promise<T | null> {
     const token = await this.getValidAccessToken();
-    if (!token) throw new Error('Spotify hesabı bağlı değil.');
+    if (!token) throw new Error('Spotify account is not connected.');
     const clientToken = await this.ensureClientToken();
     if (isCancelled?.()) throw new Error('SUPERSEDED');
     const version = this.store.getSecrets().spotifyClientVersion || DEFAULT_WEB_CLIENT_VERSION;
@@ -1071,7 +1075,7 @@ export class SpotifyService {
 
     if (resp.status === 204) return null;
     if (!resp.ok) {
-      throw new Error(`Spotify spclient hatası: HTTP ${resp.status}`);
+      throw new Error(`Spotify spclient error: HTTP ${resp.status}`);
     }
     const text = await resp.text();
     return text ? (JSON.parse(text) as T) : null;
@@ -1096,14 +1100,14 @@ export class SpotifyService {
     const userId = profile.username || profile.uri?.split(':').pop();
     this.store.updateSecrets({
       ...(userId ? { spotifyUserId: userId } : {}),
-      spotifyDisplayName: profile.name || userId || 'Spotify Hesabı',
+      spotifyDisplayName: profile.name || userId || 'Spotify account',
       ...(profile.avatar?.sources?.[0]?.url ? { spotifyAvatarUrl: profile.avatar.sources[0].url } : {})
     });
   }
 
   private async apiGet<T>(endpoint: string): Promise<T> {
     const res = await this.apiRequest<T>(endpoint);
-    if (res === null) throw new Error('Spotify API boş yanıt döndürdü.');
+    if (res === null) throw new Error('Spotify API returned an empty response.');
     return res;
   }
 
@@ -1157,8 +1161,8 @@ export class SpotifyService {
   }
 
   /**
-   * null yalnızca tüm aramalar başarılı olup sonuç vermediyse döner.
-   * Arama başarısızsa hata fırlatır; geçici hata "katalogda yok" sayılmaz.
+   * Returns null only if all searches succeeded with no matches.
+   * Throws if search fails so transient errors are not treated as "not in catalog".
    */
   private async lookupSpotifyId(track: Track): Promise<string | null> {
     if (track.spotifyId) return track.spotifyId;
@@ -1259,13 +1263,13 @@ export class SpotifyService {
     title: string,
     description?: string
   ): Promise<{ id: string; title: string }> {
-    const cleanTitle = title.trim() || 'ASIO Listesi';
-    const cleanDesc = description ?? 'ASIO ile oluşturuldu';
+    const cleanTitle = title.trim() || 'ASIO playlist';
+    const cleanDesc = description ?? 'Created with ASIO';
 
     if (this.isWebAuth()) {
       const created = await this.spclientRequest<{ uri?: string }>('/playlist/v2/playlist', {
         method: 'POST',
-        // `Accept` olmadan yanıt protobuf gelir; gövdede `info` alanı HTTP 400 üretir (2026-12-03)
+        // Without `Accept`, the response is protobuf; including `info` in the body returns HTTP 400 (2026-12-03)
         headers: { Accept: 'application/json' },
         body: JSON.stringify({
           ops: [
@@ -1289,7 +1293,7 @@ export class SpotifyService {
       const uri = created?.uri;
       const id = uri?.split(':').pop();
       if (!id) {
-        throw new Error('Spotify çalma listesi oluşturulamadı.');
+        throw new Error('Could not create Spotify playlist.');
       }
       const userId = this.store.getSecrets().spotifyUserId;
       if (userId) {
@@ -1337,7 +1341,7 @@ export class SpotifyService {
     }
 
     if (!created?.id) {
-      throw new Error('Spotify çalma listesi oluşturulamadı.');
+      throw new Error('Could not create Spotify playlist.');
     }
     return { id: created.id, title: created.name || title };
   }
@@ -1390,9 +1394,9 @@ export class SpotifyService {
   async deleteRemotePlaylist(remotePlaylistId: string): Promise<void> {
     if (this.isWebAuth()) {
       const userId = this.store.getSecrets().spotifyUserId;
-      if (!userId) throw new Error('Spotify kullanıcı kimliği yok.');
-      // Web oynatıcının yolu: listeyi kök listeden çıkarmak. `removeFromLibrary`
-      // başarılı döndüğü halde listeyi kaldırmıyordu (2026-12-03).
+      if (!userId) throw new Error('Spotify user ID is missing.');
+      // Web player approach: remove the playlist from rootlist. `removeFromLibrary`
+      // returned success without actually removing the playlist (2026-12-03).
       await this.spclientRequest(`/playlist/v2/user/${encodeURIComponent(userId)}/rootlist/changes`, {
         method: 'POST',
         headers: { Accept: 'application/json' },
@@ -1432,7 +1436,7 @@ export class SpotifyService {
     const parsed = parseSpotifyUrl(rawUrl);
     if (!parsed) {
       throw new Error(
-        'Geçerli bir Spotify çalma listesi veya albüm linki girin (ör. https://open.spotify.com/playlist/...)'
+        'Enter a valid Spotify playlist or album link (e.g., https://open.spotify.com/playlist/...)'
       );
     }
 
@@ -1467,7 +1471,7 @@ export class SpotifyService {
           if (tracks.length > 0) {
             return {
               sourcePlatform: 'SPOTIFY',
-              title: pl.name ?? 'Spotify Listesi',
+              title: pl.name ?? 'Spotify playlist',
               description: pl.description,
               artworkUrl: pl.images?.[0]?.url,
               sourceUrl: rawUrl.trim(),
@@ -1489,7 +1493,7 @@ export class SpotifyService {
           if (tracks.length > 0) {
             return {
               sourcePlatform: 'SPOTIFY',
-              title: alb.name ?? 'Spotify Albümü',
+              title: alb.name ?? 'Spotify album',
               artworkUrl: alb.images?.[0]?.url,
               sourceUrl: rawUrl.trim(),
               tracks
@@ -1510,14 +1514,14 @@ export class SpotifyService {
       }
     });
     if (!resp.ok) {
-      throw new Error(`Spotify sayfasına erişilemedi (HTTP ${resp.status}).`);
+      throw new Error(`Could not reach Spotify page (HTTP ${resp.status}).`);
     }
     const html = await resp.text();
     const nextDataMatch = html.match(
       /<script id="__NEXT_DATA__" type="application\/json">([\s\S]*?)<\/script>/
     );
     if (!nextDataMatch?.[1]) {
-      throw new Error('Spotify herkese açık liste verisi okunamadı.');
+      throw new Error('Could not read public Spotify playlist data.');
     }
 
     const nextData = JSON.parse(nextDataMatch[1]) as {
@@ -1546,19 +1550,19 @@ export class SpotifyService {
     const entity = nextData.props?.pageProps?.state?.data?.entity;
     const rawTracks = entity?.trackList ?? [];
     if (rawTracks.length === 0) {
-      throw new Error('Bu Spotify linkinde parça bulunamadı.');
+      throw new Error('No tracks found in this Spotify link.');
     }
 
     const artworkUrl = entity?.coverArt?.sources?.[0]?.url;
     const tracks: Track[] = rawTracks.map((t, idx) => {
       const spId = t.uri?.split(':').pop();
-      const artistNames = (t.subtitle ?? 'Bilinmeyen Sanatçı')
+      const artistNames = (t.subtitle ?? 'Unknown artist')
         .split(',')
         .map((a) => a.trim())
         .filter(Boolean);
       return {
         canonicalId: spId ? `sp:${spId}` : `sp:embed-${Date.now()}-${idx}`,
-        title: t.title ?? 'Bilinmeyen Parça',
+        title: t.title ?? 'Unknown track',
         artists: artistNames.map((name) => ({ id: `sp:${name}`, name })),
         durationMs: t.duration ?? 0,
         artworkUrl,
@@ -1569,7 +1573,7 @@ export class SpotifyService {
 
     return {
       sourcePlatform: 'SPOTIFY',
-      title: entity?.name ?? 'Spotify Listesi',
+      title: entity?.name ?? 'Spotify playlist',
       description: entity?.subtitle,
       artworkUrl,
       sourceUrl: rawUrl.trim(),
@@ -1718,7 +1722,7 @@ export class SpotifyService {
     }
 
     const token = await this.getValidAccessToken();
-    if (!token) throw new Error('Spotify hesabı bağlı değil.');
+    if (!token) throw new Error('Spotify account is not connected.');
 
     this.dealerReadyPromise = new Promise<void>((resolve, reject) => {
       let settled = false;
@@ -1729,7 +1733,7 @@ export class SpotifyService {
         if (err) reject(err);
         else resolve();
       };
-      const timer = setTimeout(() => done(new Error('Spotify Connect zaman aşımı')), 10_000);
+      const timer = setTimeout(() => done(new Error('Spotify Connect timed out')), 10_000);
 
       try {
         const ws = new SpotifySocket(`wss://${endpoints.dealer}/?access_token=${encodeURIComponent(token)}`);
@@ -1793,11 +1797,11 @@ export class SpotifyService {
           this.dealerWs = null;
           this.dealerConnectionId = null;
           this.dealerReadyPromise = null;
-          done(new Error('Spotify Connect bağlantısı kapandı'));
+          done(new Error('Spotify Connect connection closed'));
         });
 
         ws.addEventListener('error', () => {
-          done(new Error('Spotify Connect bağlantı hatası'));
+          done(new Error('Spotify Connect connection error'));
         });
       } catch (err) {
         done(err instanceof Error ? err : new Error(String(err)));
@@ -1825,7 +1829,7 @@ export class SpotifyService {
     const activeId = cluster?.active_device_id;
     const embeddedId = this.embedded.getDeviceId();
     return Object.values(devices)
-      // Dahili motorun gerçek Spotify Connect kaydı harici cihaz listesinde yinelenmez
+      // Do not duplicate the embedded engine's real Spotify Connect registration in the external device list
       .filter(
         (d) =>
           Boolean(d.device_id) &&
@@ -1838,7 +1842,7 @@ export class SpotifyService {
         const type = rawType.charAt(0).toUpperCase() + rawType.slice(1);
         return {
           id: d.device_id!,
-          name: d.name ?? 'Spotify Cihazı',
+          name: d.name ?? 'Spotify device',
           type,
           isActive: d.device_id === activeId,
           volumePercent: d.capabilities?.disable_volume
@@ -1849,7 +1853,7 @@ export class SpotifyService {
   }
 
   private resolveWebTargetDeviceId(): string | null {
-    // Seçilen hedef önceliklidir: reddedilen dahili motor bir süre "etkin" görünebilir
+    // Selected target takes priority: a refused embedded engine may still appear "active" briefly
     return (
       this.lastTargetDeviceId ??
       this.lastCluster?.active_device_id ??
@@ -1883,7 +1887,7 @@ export class SpotifyService {
         )
         .map((d) => ({
           id: d.id,
-          name: d.name ?? 'Spotify Cihazı',
+          name: d.name ?? 'Spotify device',
           type: d.type ?? 'Computer',
           isActive: Boolean(d.is_active),
           volumePercent: d.volume_percent ?? null
@@ -1895,7 +1899,7 @@ export class SpotifyService {
       if (!hasEmbedded) {
         devices.unshift({
           id: 'asio-librespot',
-          name: 'ASIO (Dahili)',
+          name: 'ASIO (Built-in)',
           type: 'Computer',
           isActive: this.activePlaybackMode === 'embedded' && this.embedded.isRunning(),
           volumePercent: null
@@ -1918,7 +1922,7 @@ export class SpotifyService {
       return {
         ok: false,
         errorCode: 'NOT_CONNECTED',
-        message: 'Spotify hesabı bağlı değil. Ayarlar › Bağlantılar üzerinden bağlan.'
+        message: 'Spotify account is not connected. Connect in Settings › Connections.'
       };
     }
 
@@ -1927,7 +1931,7 @@ export class SpotifyService {
       return {
         ok: false,
         errorCode: 'PREMIUM_REQUIRED',
-        message: 'Spotify üzerinden dinlemek için Spotify Premium hesabı zorunludur.'
+        message: 'A Spotify Premium account is required to listen through Spotify.'
       };
     }
 
@@ -1939,7 +1943,7 @@ export class SpotifyService {
       return {
         ok: false,
         errorCode: 'PLAYBACK_FAILED',
-        message: 'Spotify araması yapılamadı. Bağlantını kontrol edip tekrar dene.',
+        message: 'Spotify search failed. Check your connection and try again.',
         detail: err instanceof Error ? err.message : String(err)
       };
     }
@@ -1948,7 +1952,7 @@ export class SpotifyService {
       return {
         ok: false,
         errorCode: 'TRACK_NOT_FOUND',
-        message: 'Bu şarkı Spotify kataloğunda bulunamadı.'
+        message: 'This song was not found in the Spotify catalog.'
       };
     }
 
@@ -1958,14 +1962,14 @@ export class SpotifyService {
       preferredDeviceId && preferredDeviceId !== 'asio-librespot' ? preferredDeviceId : undefined;
     if (!externalChoice && this.embedded.isAvailable() && !this.embeddedRefusal) {
       const embedded = await this.playEmbedded(seq, spotifyId, positionMs, volumePercent);
-      // Yalnızca tarayıcı motoru bulunamadığında Spotify uygulamasına geçilir; diğer hatalar aynen döner
+      // Only fall back to the Spotify app when the browser engine is missing; return other errors as-is
       if ((embedded.errorCode as string | undefined) !== 'BINARY_MISSING') return embedded;
       this.embeddedRefusal = embedded.detail ?? 'BINARY_MISSING';
       this.activePlaybackMode = 'connect';
       if (seq !== this.playSeq) return supersededPlayResult();
     }
 
-    // Spotify uygulaması kullanıcı seçmeden açılmaz
+    // Never launch the Spotify app without the user choosing it
     if (!externalChoice && this.embeddedRefusal && !useDesktopApp) {
       this.embedded.stop();
       return {
@@ -1988,7 +1992,7 @@ export class SpotifyService {
     let chosen = externalDevices.find((d) => d.id === externalChoice);
 
     if (!chosen && this.embeddedRefusal) {
-      // Telefona veya TV'ye kendiliğinden ses gönderilmez: bu bilgisayardaki uygulama seçilir
+      // Never send audio automatically to a phone or TV: pick the app on this computer
       chosen = pickThisComputer(externalDevices);
       if (!chosen && (await this.desktop.launch())) {
         const deadline = Date.now() + this.desktop.waitMs;
@@ -2007,7 +2011,7 @@ export class SpotifyService {
     if (seq !== this.playSeq) return supersededPlayResult();
 
     if (!chosen && !externalChoice && !this.embeddedRefusal && !this.embedded.isAvailable()) {
-      // Tarayıcı motoru yok ve açık Spotify cihazı da yok: YouTube Music / Spotify uygulaması sorulur
+      // No browser engine and no open Spotify device: ask user to choose YouTube Music / Spotify app
       this.embeddedRefusal = 'BINARY_MISSING';
       return {
         ok: false,
@@ -2023,10 +2027,10 @@ export class SpotifyService {
         ok: false,
         errorCode: 'NO_ACTIVE_DEVICE',
         message: this.embeddedRefusal
-          ? "Bu bilgisayarda Spotify uygulaması bulunamadı. Spotify'ı açıp giriş yap, sonra tekrar dene."
+          ? 'Spotify app was not found on this computer. Open Spotify, sign in, and try again.'
           : this.embedded.isAvailable()
-            ? "Aktif Spotify cihazı bulunamadı. Spotify'ı açıp tekrar dene."
-            : 'ASIO içinde Spotify çalmak için Microsoft Edge veya Google Chrome gerekli.',
+            ? 'No active Spotify device found. Open Spotify and try again.'
+            : 'Microsoft Edge or Google Chrome is required to play Spotify inside ASIO.',
         ...(this.embeddedRefusal ? { detail: this.embeddedRefusal } : {})
       };
     }
@@ -2078,10 +2082,10 @@ export class SpotifyService {
           await sendPlay();
           if (!(await this.waitUntilPlayingOn(chosen.id, seq))) {
             if (seq !== this.playSeq) return supersededPlayResult();
-            throw new Error('Spotify uygulaması çalmaya başlamadı.');
+            throw new Error('Spotify app did not start playing.');
           }
         }
-        // Çalma başka cihazdan devralındığında önceden gönderilen ses kaybolabiliyor
+        // Volume sent earlier can be lost when playback transfers from another device
         if (isSuperseded()) return supersededPlayResult();
         if (this.embeddedRefusal && typeof volumePercent === 'number') {
           await this.setPlaybackVolumeForConnect(chosen.id, volumePercent).catch(() => {});
@@ -2109,20 +2113,20 @@ export class SpotifyService {
         return {
           ok: false,
           errorCode: 'PREMIUM_REQUIRED',
-          message: 'Spotify üzerinden dinlemek için Spotify Premium hesabı zorunludur.'
+          message: 'A Spotify Premium account is required to listen through Spotify.'
         };
       }
       if (msg.includes('HTTP 404') || msg.includes('NO_ACTIVE_DEVICE')) {
         return {
           ok: false,
           errorCode: 'NO_ACTIVE_DEVICE',
-          message: "Aktif Spotify cihazı bulunamadı. Spotify'ı açıp tekrar dene."
+          message: 'No active Spotify device found. Open Spotify and try again.'
         };
       }
       return {
         ok: false,
         errorCode: 'PLAYBACK_FAILED',
-        message: 'Spotify oynatma başlatılamadı. Spotify uygulamasının açık olduğundan emin ol.',
+        message: 'Could not start Spotify playback. Make sure the Spotify app is open.',
         detail: msg
       };
     }
@@ -2146,7 +2150,7 @@ export class SpotifyService {
     volumePercent?: number
   ): Promise<SpotifyPlayResult> {
     this.embeddedPlaysInFlight++;
-    // Yükleme sırasındaki duraklat/seek/ses komutları bu isteğe uygulanır
+    // Pause/seek/volume commands during loading apply to this request
     this.activePlaybackMode = 'embedded';
     const intent = { spotifyId, positionMs, deviceId: null as string | null };
     this.lastEmbedded = intent;
@@ -2160,8 +2164,8 @@ export class SpotifyService {
   }
 
   /**
-   * Aynı parça yeniden başlatılırken güncel ses hedefi (0 dahil) korunur; ilk başlatma
-   * bitmeden verilen komut henüz `lastEmbeddedVolume`e yazılmamış olabilir.
+   * Preserves the latest target volume (including 0) when restarting the same track;
+   * a command issued before initial startup finishes may not be in `lastEmbeddedVolume` yet.
    */
   private restartVolume(): number | undefined {
     return this.requestedEmbeddedVolume ?? this.lastEmbeddedVolume ?? undefined;
@@ -2182,7 +2186,7 @@ export class SpotifyService {
         return {
           ok: false,
           errorCode: 'ENGINE_AUTH_REQUIRED',
-          message: 'Spotify oturumu bulunamadı. Ayarlar › Bağlantılar üzerinden tekrar giriş yap.',
+          message: 'Spotify session not found. Sign in again in Settings › Connections.',
           detail: 'AUTH_MISSING: sp_dc cookie missing'
         };
       }
@@ -2212,7 +2216,7 @@ export class SpotifyService {
     const volumePercent = this.requestedEmbeddedVolume;
     const shouldSetVolume =
       typeof volumePercent === 'number' && (!wasRunning || volumePercent !== this.lastEmbeddedVolume);
-    /** Hazırlık sırasında ses değiştiyse (ör. sessiz kilit) eski değer geri yazılmaz. */
+    /** If volume changed during setup (e.g., mute lock), do not write back the old value. */
     const latestVolume = () => this.requestedEmbeddedVolume ?? volumePercent!;
 
     const isSuperseded = () => seq !== this.playSeq;
@@ -2227,7 +2231,7 @@ export class SpotifyService {
         const trackUri = `spotify:track:${spotifyId}`;
         if (!wasRunning && shouldSetVolume) {
           await this.setPlaybackVolumeForConnect(remoteDeviceId, latestVolume()).catch(() => {});
-          // Ses hazırlığı beklerken yeni istek geldiyse eski şarkı gönderilmez
+          // If a newer request arrived while setting volume, do not send the old track
           if (isSuperseded()) return supersededPlayResult();
         }
         const sendPlay = () =>
@@ -2306,7 +2310,7 @@ export class SpotifyService {
         ]);
       }
       if (seq !== this.playSeq) return supersededPlayResult();
-      // Lisans reddedilirse Spotify şarkıyı atlayıp kendi önerilerini çalar: motor hemen kapatılır
+      // If the license is denied, Spotify skips the track and plays its own recommendations: stop engine immediately
       const license = this.embedded.waitForLicenseResult
         ? await this.embedded.waitForLicenseResult(licenseMark, LICENSE_WAIT_MS)
         : 'unknown';
@@ -2331,14 +2335,14 @@ export class SpotifyService {
         return {
           ok: false,
           errorCode: 'PREMIUM_REQUIRED',
-          message: 'Spotify üzerinden dinlemek için Spotify Premium hesabı zorunludur.',
+          message: 'A Spotify Premium account is required to listen through Spotify.',
           detail
         };
       }
       return {
         ok: false,
         errorCode: 'PLAYBACK_FAILED',
-        message: 'Dahili Spotify oynatıcısı şarkıyı başlatamadı. Tekrar dene.',
+        message: 'Built-in Spotify player could not start the song. Try again.',
         detail
       };
     }
@@ -2352,7 +2356,7 @@ export class SpotifyService {
     return {
       ok: true,
       deviceId: 'asio-librespot',
-      deviceName: 'ASIO (Dahili)',
+      deviceName: 'ASIO (Built-in)',
       spotifyId
     };
   }
@@ -2366,7 +2370,7 @@ export class SpotifyService {
     );
   }
 
-  /** Spotify'ın bildirdiği durumda hedef cihazın gerçekten çaldığını bekler. */
+  /** Waits until Spotify's reported state shows the target device is actually playing. */
   private async waitUntilPlayingOn(
     deviceId: string,
     seq: number,
@@ -2402,7 +2406,7 @@ export class SpotifyService {
 
   async pausePlayback(): Promise<void> {
     this.playSeq++;
-    // 403/404: zaten duraklatılmış veya cihaz yok. Diğer hatalar arayüze iletilir.
+    // 403/404: already paused or no device. Other errors are surfaced to the UI.
     const ignoreAlreadyStopped = (err: unknown) => {
       const msg = err instanceof Error ? err.message : String(err);
       if (msg.includes('HTTP 403') || msg.includes('HTTP 404')) return;
@@ -2448,7 +2452,7 @@ export class SpotifyService {
   async resumePlayback(deviceId?: string): Promise<void> {
     if (this.activePlaybackMode === 'embedded') {
       const targetId = this.embedded.getDeviceId();
-      // Yeni (boş) aygıta ya da henüz yüklenmemiş parçaya "devam et" gönderilmez
+      // Do not send "resume" to a fresh (empty) device or an unloaded track
       if (this.embedded.isRunning() && targetId && this.lastEmbedded?.deviceId === targetId) {
         this.embedded.touchActivity();
         if (this.isWebAuth()) {
@@ -2599,7 +2603,7 @@ export class SpotifyService {
             durationMs: dur,
             trackId: ps.track?.uri?.split(':').pop(),
             deviceId: 'asio-librespot',
-            deviceName: 'ASIO (Dahili)'
+            deviceName: 'ASIO (Built-in)'
           };
         }
       } else {
@@ -2616,7 +2620,7 @@ export class SpotifyService {
             durationMs: data.item?.duration_ms ?? 0,
             trackId: data.item?.id,
             deviceId: 'asio-librespot',
-            deviceName: 'ASIO (Dahili)'
+            deviceName: 'ASIO (Built-in)'
           };
         }
       }
@@ -2679,15 +2683,15 @@ export class SpotifyService {
     }
   }
 
-  // --- Katalog: sanatçı, albüm, geniş arama (yalnız web girişiyle) ---
+  // --- Catalog: artist, album, full search (web login only) ---
 
   private requireWebAuth(): void {
-    if (!this.getAuthState().isConnected) throw new Error('Spotify hesabı bağlı değil.');
+    if (!this.getAuthState().isConnected) throw new Error('Spotify account is not connected.');
     if (!this.isWebAuth()) throw new Error(WEB_LOGIN_REQUIRED);
   }
 
   async getArtistPage(artistId: string): Promise<ArtistPageData> {
-    if (!isSpotifyId(artistId)) throw new Error('Geçersiz Spotify sanatçı kimliği.');
+    if (!isSpotifyId(artistId)) throw new Error('Invalid Spotify artist ID.');
     this.requireWebAuth();
     const res = await this.pathfinderQuery('queryArtistOverview', PF_HASH.queryArtistOverview, {
       uri: `spotify:artist:${artistId}`,
@@ -2695,12 +2699,12 @@ export class SpotifyService {
       includePrerelease: true
     });
     const page = parseArtistOverview(res, artistId);
-    if (!page) throw new Error('Sanatçı bilgisi alınamadı.');
+    if (!page) throw new Error('Could not load artist information.');
     return page;
   }
 
   async getAlbumPage(albumId: string): Promise<AlbumPageData> {
-    if (!isSpotifyId(albumId)) throw new Error('Geçersiz Spotify albüm kimliği.');
+    if (!isSpotifyId(albumId)) throw new Error('Invalid Spotify album ID.');
     this.requireWebAuth();
     const fetchPage = (offset: number) =>
       this.pathfinderQuery<{ data?: { albumUnion?: { tracksV2?: { totalCount?: number } } } }>(
@@ -2710,9 +2714,9 @@ export class SpotifyService {
       );
     const first = await fetchPage(0);
     const page = parseAlbum(first, albumId);
-    if (!page) throw new Error('Albüm bilgisi alınamadı.');
+    if (!page) throw new Error('Could not load album information.');
     const total = Number(first.data?.albumUnion?.tracksV2?.totalCount ?? page.tracks.length);
-    // Uzun albümler (derlemeler) sayfa sayfa gelir
+    // Long albums (compilations) are paginated
     for (let offset = ALBUM_PAGE_SIZE; offset < total && offset < 1000; offset += ALBUM_PAGE_SIZE) {
       const more = parseAlbum(await fetchPage(offset), albumId);
       if (!more || more.tracks.length === 0) break;
@@ -2739,7 +2743,7 @@ export class SpotifyService {
     return parseCatalogSearch(res);
   }
 
-  /** Kimliği bilinmeyen sanatçıyı (YouTube, yerel dosya) adıyla bulur; tam ad eşleşmesi şarttır. */
+  /** Finds an artist without a known ID (YouTube, local file) by name; requires an exact name match. */
   async findArtistId(name: string): Promise<string | null> {
     const wanted = normalizeArtist(name);
     if (!wanted) return null;
@@ -2773,7 +2777,7 @@ export class SpotifyService {
     }
   }
 
-  /** Kitaplıktaki albümler ve takip edilen sanatçılar (yalnız web girişiyle). */
+  /** Saved albums and followed artists in library (web login only). */
   async getSavedLibrary(): Promise<{ albums: CatalogAlbumSummary[]; artists: CatalogArtistSummary[] }> {
     this.requireWebAuth();
     const query = (filter: 'Albums' | 'Artists') =>
@@ -2794,16 +2798,16 @@ export class SpotifyService {
   }
 
   async setArtistFollowed(artistId: string, follow: boolean): Promise<void> {
-    if (!isSpotifyId(artistId)) throw new Error('Geçersiz Spotify sanatçı kimliği.');
+    if (!isSpotifyId(artistId)) throw new Error('Invalid Spotify artist ID.');
     await this.setLibraryItem(`spotify:artist:${artistId}`, follow);
   }
 
   async setAlbumSaved(albumId: string, saved: boolean): Promise<void> {
-    if (!isSpotifyId(albumId)) throw new Error('Geçersiz Spotify albüm kimliği.');
+    if (!isSpotifyId(albumId)) throw new Error('Invalid Spotify album ID.');
     await this.setLibraryItem(`spotify:album:${albumId}`, saved);
   }
 
-  /** Başka cihazdan seçilen parçanın bilgisi (web girişi yoksa resmi API). */
+  /** Fetches metadata for a track started on another device (uses official API without web login). */
   async getTrack(trackId: string): Promise<Track | null> {
     if (!isSpotifyId(trackId)) return null;
     if (this.lastEmbedded && this.lastCluster?.player_state?.track?.uri?.endsWith(`:${trackId}`)) {
@@ -2887,7 +2891,7 @@ export class SpotifyService {
       .filter((t): t is Track => Boolean(t));
 
     return {
-      title: pl?.name ?? 'Spotify Listesi',
+      title: pl?.name ?? 'Spotify playlist',
       description: pl?.description,
       artworkUrl: pl?.images?.items?.[0]?.sources?.[0]?.url,
       revisionId: pl?.revisionId,
@@ -2912,7 +2916,7 @@ export class SpotifyService {
         if (tracks.length > 0) {
           sections.push({
             id: 'sp-discover-top',
-            title: 'Spotify · En Çok Dinlediklerin',
+            title: 'Spotify · Your top tracks',
             source: 'SPOTIFY',
             tracks
           });
@@ -2930,7 +2934,7 @@ export class SpotifyService {
         if (tracks.length > 0) {
           sections.push({
             id: 'sp-discover-recent',
-            title: 'Spotify · Son Dinlediklerin',
+            title: 'Spotify · Recently played',
             source: 'SPOTIFY',
             tracks
           });
@@ -2967,7 +2971,14 @@ export class SpotifyService {
     const recentIds = new Set(snap.recentTracks.slice(0, 8).map((t) => t.canonicalId));
     for (const t of seedTracks) {
       const name = t.artists[0]?.name?.trim();
-      if (name && name !== 'Bilinmeyen Sanatçı' && !seenArtists.has(name.toLowerCase())) {
+      if (
+        name &&
+        name !== 'Unknown artist' &&
+        // Placeholder saved by earlier Turkish builds
+        name !== 'Bilinmeyen Sanatçı' &&
+        name !== 'Bilinmeyen Sanatçı' &&
+        !seenArtists.has(name.toLowerCase())
+      ) {
         seenArtists.add(name.toLowerCase());
         seedArtists.push(name);
       }
@@ -2991,8 +3002,8 @@ export class SpotifyService {
       if (tracks.length > 0) {
         sections.push({
           id: 'sp-discover-personal',
-          title: 'Spotify · Sana Özel Keşif',
-          subtitle: `${seedArtists.join(', ')} zevkine göre`,
+          title: 'Spotify · Discover for you',
+          subtitle: `Based on ${seedArtists.join(', ')}`,
           source: 'SPOTIFY',
           tracks
         });
@@ -3071,7 +3082,7 @@ export class SpotifyService {
         const tracks = fetched?.tracks ?? existing?.tracks ?? [];
         playlists.push({
           id: `sp:${id}`,
-          title: data.name ?? fetched?.title ?? 'Spotify Listesi',
+          title: data.name ?? fetched?.title ?? 'Spotify playlist',
           description: data.description ?? fetched?.description,
           artworkUrl:
             data.images?.items?.[0]?.sources?.[0]?.url ?? fetched?.artworkUrl ?? existing?.artworkUrl,
@@ -3197,13 +3208,13 @@ function mapPathfinderTrack(rawUri: string | undefined, data: PathfinderTrackDat
   );
   const artists = (data.artists?.items ?? []).map((a) => ({
     id: `sp:${(a.uri || '').split(':').pop() || a.profile?.name || a.name || 'artist'}`,
-    name: a.profile?.name ?? a.name ?? 'Bilinmeyen Sanatçı'
+    name: a.profile?.name ?? a.name ?? 'Unknown artist'
   }));
 
   return {
     canonicalId: `sp:${id}`,
     title: data.name,
-    artists: artists.length > 0 ? artists : [{ id: 'sp:unknown', name: 'Bilinmeyen Sanatçı' }],
+    artists: artists.length > 0 ? artists : [{ id: 'sp:unknown', name: 'Unknown artist' }],
     albumTitle: data.albumOfTrack?.name,
     durationMs: data.duration?.totalMilliseconds ?? data.trackDuration?.totalMilliseconds ?? 0,
     artworkUrl: sources[0]?.url,

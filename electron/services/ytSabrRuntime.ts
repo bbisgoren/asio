@@ -4,7 +4,7 @@ import { Constants, Innertube, Platform, type Types } from 'youtubei.js';
 
 let shimApplied = false;
 
-/** youtubei.js n/sig şifre çözücü değerlendiricisini yalnızca SABR gerektiğinde kurar. */
+/** Sets up the youtubei.js n/sig decipher evaluator only when SABR is needed. */
 export function ensureYouTubePlatformShim(): void {
   if (shimApplied) return;
   shimApplied = true;

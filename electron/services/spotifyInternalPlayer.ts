@@ -4,15 +4,15 @@ import type { ChildProcess } from 'node:child_process';
 import type { BrowserLaunch, CdpSession, SpotifyEngineMemory } from './spotifyWebEngine';
 
 /**
- * Spotify motorunun "tarayıcı yolu" yerine kullandığı işaret: harici Edge/Chrome yerine
- * ASIO'nun kendi (Castlabs Widevine'lı, VMP imzalı) Electron'unda gizli pencere açılır.
+ * Sentinel used by the Spotify engine instead of a browser path: opens a hidden window
+ * in ASIO's own Electron (with Castlabs Widevine, VMP-signed) instead of external Edge/Chrome.
  */
 export const INTERNAL_PLAYER = 'asio:internal-player';
 
-/** Spotify web oynatıcısının oturum çerezleri giriş penceresiyle aynı bölümde durur. */
+/** Spotify web player session cookies live in the same partition as the login window. */
 const SPOTIFY_PARTITION = 'persist:asio-spotify';
 
-/** Spotify "Electron" kullanıcı aracısını desteklenmeyen tarayıcı sayar. */
+/** Spotify treats the "Electron" user agent as an unsupported browser. */
 const CHROME_UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.0.0 Safari/537.36';
 
@@ -21,7 +21,7 @@ type WidevineComponents = {
   status(): Record<string, { title?: string; status?: string; version?: string | null }>;
 };
 
-/** Yalnız Castlabs Electron `components` modülünü taşır; standart Electron'da ve testlerde yoktur. */
+/** Only Castlabs Electron provides the `components` module; standard Electron and tests do not. */
 function widevineComponents(): WidevineComponents | null {
   const components = (electron as unknown as { components?: WidevineComponents }).components;
   return components && typeof components.whenReady === 'function' ? components : null;
@@ -32,10 +32,10 @@ export function hasInternalWidevine(): boolean {
 }
 
 /**
- * Gizli pencereyi açar ve Electron'un yerleşik DevTools kanalını CDP oturumu olarak verir.
- * Motorun geri kalanı (engeller, cihaz kaydı, lisans takibi) Edge yolundakiyle aynı çalışır.
- * `child`, motorun süreç yaşam döngüsü beklentisini karşılayan hafif bir yerine koymadır:
- * pencere kapanınca `exit` olayı verir; PID'i olmadığı için süreç ağacı öldürülmez.
+ * Opens the hidden window and exposes Electron's built-in DevTools channel as a CDP session.
+ * The rest of the engine (URL blocking, device registration, license tracking) works the same as the Edge path.
+ * `child` is a lightweight stand-in for the engine's process lifecycle expectations:
+ * it emits an `exit` event when the window closes; since it has no PID, no process tree is killed.
  */
 export function launchInternalPlayer(): BrowserLaunch {
   const child = new EventEmitter() as EventEmitter & {
@@ -60,7 +60,7 @@ export function launchInternalPlayer(): BrowserLaunch {
     child: child as unknown as ChildProcess,
     connect: async (): Promise<CdpSession> => {
       const components = widevineComponents();
-      if (!components) throw new Error('Bu Electron sürümünde Widevine yok.');
+      if (!components) throw new Error('This Electron build does not include Widevine.');
       await components.whenReady();
 
       win = new electron.BrowserWindow({
@@ -92,8 +92,8 @@ export function launchInternalPlayer(): BrowserLaunch {
 
       return {
         send: (method: string, params: Record<string, unknown> = {}) => {
-          if (current.isDestroyed()) return Promise.reject(new Error('Spotify penceresi kapalı'));
-          // Bu pencere ASIO'nun kendisi olduğundan tarayıcıyı kapatma isteği pencereyi kapatır
+          if (current.isDestroyed()) return Promise.reject(new Error('Spotify window is closed'));
+          // Since this window is ASIO itself, a request to close the browser closes the window
           if (method === 'Browser.close') {
             current.destroy();
             return Promise.resolve({});
@@ -113,7 +113,7 @@ export function launchInternalPlayer(): BrowserLaunch {
           try {
             dbg.detach();
           } catch {
-            // zaten ayrılmış
+            // already detached
           }
           current.destroy();
         }

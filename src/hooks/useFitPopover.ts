@@ -1,12 +1,12 @@
 import { useLayoutEffect, useState, type RefObject } from 'react';
 
 const MARGIN = 12;
-/** Düğme ile açılan kutu arasındaki boşluk (mb-3 / mt-3). */
+/** Gap between trigger button and popover (mb-3 / mt-3). */
 const GAP = 12;
 
 /**
- * Bir düğmeye sağdan hizalı açılan kutuyu pencere içinde tutar:
- * yana taşarsa kaydırır, boyu sığmazsa yüksekliğini sınırlar (kutu kendi içinde kayar).
+ * Keeps a right-aligned popover inside the viewport:
+ * shifts horizontally if it overflows, and caps height so it scrolls internally if needed.
  */
 export function useFitPopover(
   anchorRef: RefObject<HTMLElement | null>,

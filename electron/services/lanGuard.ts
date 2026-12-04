@@ -6,7 +6,7 @@ localNetworks.addSubnet('10.0.0.0', 8, 'ipv4');
 localNetworks.addSubnet('172.16.0.0', 12, 'ipv4');
 localNetworks.addSubnet('192.168.0.0', 16, 'ipv4');
 localNetworks.addSubnet('169.254.0.0', 16, 'ipv4');
-// Tailscale gibi kişisel VPN'lerin kullandığı CGNAT aralığı
+// CGNAT range used by personal VPNs such as Tailscale.
 localNetworks.addSubnet('100.64.0.0', 10, 'ipv4');
 localNetworks.addAddress('::1', 'ipv6');
 localNetworks.addSubnet('fc00::', 7, 'ipv6');

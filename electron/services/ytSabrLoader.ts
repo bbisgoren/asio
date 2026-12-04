@@ -6,8 +6,8 @@ import type * as YtSabrRuntimeMod from './ytSabrRuntime';
 let cachedRuntime: Promise<typeof YtSabrRuntimeMod> | null = null;
 
 /**
- * youtubei.js + googlevideo paketlerini uygulama açılışından çıkarıp yalnızca
- * SABR/BotGuard fallback gerektiğinde belleğe yükler.
+ * Keeps the youtubei.js + googlevideo packages out of app startup and loads them
+ * into memory only when the SABR/BotGuard fallback is needed.
  */
 export function loadYtSabrRuntime(): Promise<typeof YtSabrRuntimeMod> {
   if (!cachedRuntime) {

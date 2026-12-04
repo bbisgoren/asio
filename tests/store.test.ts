@@ -10,9 +10,9 @@ test('LocalDataStore writes atomically and recovers from .bak if library.json is
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'asio-store-'));
   try {
     const store1 = new LocalDataStore(dir);
-    const pl = store1.createLocalPlaylist('İlk Liste');
+    const pl = store1.createLocalPlaylist('Initial Playlist');
     // Second write pushes previous valid JSON into library.json.bak
-    store1.renamePlaylist(pl.id, 'Güncel Liste');
+    store1.renamePlaylist(pl.id, 'Updated Playlist');
 
     assert.ok(fs.existsSync(path.join(dir, 'library.json')));
     assert.ok(fs.existsSync(path.join(dir, 'library.json.bak')));
@@ -23,7 +23,7 @@ test('LocalDataStore writes atomically and recovers from .bak if library.json is
     const recovered = new LocalDataStore(dir);
     const snap = recovered.getLibrarySnapshot();
     assert.equal(snap.playlists.length, 1);
-    assert.equal(snap.playlists[0]?.title, 'İlk Liste');
+    assert.equal(snap.playlists[0]?.title, 'Initial Playlist');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -36,13 +36,13 @@ test('LocalDataStore supports playlist rename/delete and local track matching', 
     fs.writeFileSync(audioFile, Buffer.from('fLaC'));
 
     const store = new LocalDataStore(dir);
-    const created = store.createLocalPlaylist('Deneme');
-    store.renamePlaylist(created.id, 'Favori Seçki');
-    assert.equal(store.getPlaylist(created.id)?.title, 'Favori Seçki');
+    const created = store.createLocalPlaylist('Draft');
+    store.renamePlaylist(created.id, 'Favorite Selection');
+    assert.equal(store.getPlaylist(created.id)?.title, 'Favorite Selection');
 
     const localTrack: Track = {
       canonicalId: 'local:test1',
-      title: 'Kuzey Işığı',
+      title: 'Northern Light',
       artists: [{ id: 'a1', name: 'Atlas Ensemble' }],
       durationMs: 262_000,
       isrc: 'TRDM02600005',
@@ -53,7 +53,7 @@ test('LocalDataStore supports playlist rename/delete and local track matching', 
 
     const spotifyTrack: Track = {
       canonicalId: 'sp:remote1',
-      title: 'Kuzey Işığı - Remastered',
+      title: 'Northern Light - Remastered',
       artists: [{ id: 'sp_a1', name: 'Atlas Ensemble' }],
       durationMs: 262_500,
       isrc: 'TRDM02600005',
@@ -77,14 +77,14 @@ test('LocalDataStore mergeFavorites returns only newly discovered tracks and lin
     const store = new LocalDataStore(dir);
     const t1: Track = {
       canonicalId: 'isrc:TR1',
-      title: 'Şarkı 1',
-      artists: [{ id: 'a1', name: 'Sanatçı 1' }],
+      title: 'Track 1',
+      artists: [{ id: 'a1', name: 'Artist 1' }],
       durationMs: 180_000
     };
     const t2: Track = {
       canonicalId: 'isrc:TR2',
-      title: 'Şarkı 2',
-      artists: [{ id: 'a2', name: 'Sanatçı 2' }],
+      title: 'Track 2',
+      artists: [{ id: 'a2', name: 'Artist 2' }],
       durationMs: 200_000
     };
 
@@ -96,7 +96,7 @@ test('LocalDataStore mergeFavorites returns only newly discovered tracks and lin
     assert.equal(second.length, 1);
     assert.equal(second[0]?.canonicalId, 'isrc:TR2');
 
-    const pl = store.createLocalPlaylist('Ortak Liste');
+    const pl = store.createLocalPlaylist('Shared Playlist');
     store.linkPlaylistRemoteId(pl.id, 'YOUTUBE_MUSIC', 'VLPL_TEST');
     assert.equal(store.getPlaylist(pl.id)?.linkedRemoteIds?.youtubeMusic, 'VLPL_TEST');
   } finally {
@@ -125,8 +125,8 @@ test('LocalDataStore preserves non-Spotify secrets when clearing Spotify tokens 
 
     const track: Track = {
       canonicalId: 'sp:prem1',
-      title: 'Premium Şarkı',
-      artists: [{ id: 'a1', name: 'Sanatçı' }],
+      title: 'Premium Track',
+      artists: [{ id: 'a1', name: 'Artist' }],
       durationMs: 210_000,
       spotifyId: 'prem1'
     };
@@ -145,13 +145,13 @@ test('playlist personalization is validated and survives a remote sync', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'asio-pl-'));
   try {
     const store = new LocalDataStore(dir);
-    const base = { id: 'sp:list', title: 'Uzak', source: 'SPOTIFY' as const, trackCount: 0, tracks: [], lastSyncedAt: 1 };
+    const base = { id: 'sp:list', title: 'Remote', source: 'SPOTIFY' as const, trackCount: 0, tracks: [], lastSyncedAt: 1 };
     store.upsertPlaylists([base]);
     store.updatePlaylist('sp:list', { color: '#0f9d6e', pinned: true, customArtworkUrl: 'https://evil/x.png' });
     assert.equal(store.getPlaylist('sp:list')?.customArtworkUrl, undefined);
-    store.upsertPlaylists([{ ...base, title: 'Uzak yeni ad' }]);
+    store.upsertPlaylists([{ ...base, title: 'Remote renamed' }]);
     const after = store.getPlaylist('sp:list');
-    assert.equal(after?.title, 'Uzak yeni ad');
+    assert.equal(after?.title, 'Remote renamed');
     assert.equal(after?.color, '#0f9d6e');
     assert.equal(after?.pinned, true);
   } finally {

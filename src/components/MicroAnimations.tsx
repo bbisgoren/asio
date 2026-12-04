@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Heart } from '@phosphor-icons/react';
 
-/** Çalan şarkı satırındaki üç çubuk; duraklatılınca durur. */
+/** Three equalizer bars on the playing track row; pauses when playback pauses. */
 export function PlayingBars({ isPlaying, className = '' }: { isPlaying: boolean; className?: string }) {
   return (
     <span className={`asio-eq ${className}`} data-playing={isPlaying} aria-hidden="true">
@@ -13,8 +13,8 @@ export function PlayingBars({ isPlaying, className = '' }: { isPlaying: boolean;
 }
 
 /**
- * Beğeni kalbi. Yalnızca aynı şarkı o an beğenildiğinde zıplar;
- * liste açılırken veya şarkı değişirken animasyon oynamaz.
+ * Like heart. Pops only when the current song is liked right now;
+ * does not animate when a list opens or when switching tracks.
  */
 export function LikeHeart({
   trackId,

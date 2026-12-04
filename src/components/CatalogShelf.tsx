@@ -7,14 +7,14 @@ const GRID =
   '-mr-4 flex gap-3 overflow-x-auto pb-2 sm:mr-0 sm:grid sm:grid-cols-[repeat(auto-fill,minmax(140px,1fr))] sm:gap-[18px] sm:overflow-visible';
 
 const RELEASE_TYPES: Record<string, string> = {
-  ALBUM: 'Albüm',
+  ALBUM: 'Album',
   SINGLE: 'Single',
   EP: 'EP',
-  COMPILATION: 'Derleme'
+  COMPILATION: 'Compilation'
 };
 
 export function releaseTypeLabel(type?: string): string {
-  return (type && RELEASE_TYPES[type]) || 'Albüm';
+  return (type && RELEASE_TYPES[type]) || 'Album';
 }
 
 export function Shelf({ title, children }: { title: string; children: ReactNode }) {
@@ -55,7 +55,7 @@ export function AlbumCard({
 }) {
   const meta = [album.year, showArtist ? album.artistNames : releaseTypeLabel(album.type)].filter(Boolean).join(' · ');
   return (
-    <button type="button" className={CARD} onClick={() => onOpen(album)} aria-label={`${album.title} albümünü aç`}>
+    <button type="button" className={CARD} onClick={() => onOpen(album)} aria-label={`Open ${album.title} album`}>
       <Cover url={album.artworkUrl} />
       <div className="mt-2.5 truncate text-[13.5px] font-medium text-asio-text">{album.title}</div>
       <div className="truncate text-[12.5px] text-asio-faint">{meta}</div>
@@ -71,10 +71,10 @@ export function ArtistCard({
   onOpen: (artist: CatalogArtistSummary) => void;
 }) {
   return (
-    <button type="button" className={CARD} onClick={() => onOpen(artist)} aria-label={`${artist.name} sanatçı sayfasını aç`}>
+    <button type="button" className={CARD} onClick={() => onOpen(artist)} aria-label={`Open ${artist.name} artist page`}>
       <Cover url={artist.imageUrl} round />
       <div className="mt-2.5 truncate text-center text-[13.5px] font-medium text-asio-text">{artist.name}</div>
-      <div className="truncate text-center text-[12.5px] text-asio-faint">Sanatçı</div>
+      <div className="truncate text-center text-[12.5px] text-asio-faint">Artist</div>
     </button>
   );
 }
@@ -87,18 +87,18 @@ export function PlaylistCard({
   onOpen: (playlist: CatalogPlaylistSummary) => void;
 }) {
   return (
-    <button type="button" className={CARD} onClick={() => onOpen(playlist)} aria-label={`${playlist.title} listesini aç`}>
+    <button type="button" className={CARD} onClick={() => onOpen(playlist)} aria-label={`Open ${playlist.title} playlist`}>
       <Cover url={playlist.artworkUrl} />
       <div className="mt-2.5 truncate text-[13.5px] font-medium text-asio-text">{playlist.title}</div>
-      <div className="truncate text-[12.5px] text-asio-faint">{playlist.ownerName ?? 'Çalma listesi'}</div>
+      <div className="truncate text-[12.5px] text-asio-faint">{playlist.ownerName ?? 'Playlist'}</div>
     </button>
   );
 }
 
-/** Sayfa yüklenirken gösterilen yer tutucu. */
+/** Placeholder shown while a page is loading. */
 export function CatalogSkeleton() {
   return (
-    <div className="animate-pulse px-4 pt-8 sm:px-9" aria-busy="true" aria-label="Yükleniyor">
+    <div className="animate-pulse px-4 pt-8 sm:px-9" aria-busy="true" aria-label="Loading">
       <div className="flex items-end gap-6">
         <div className="h-40 w-40 rounded-xl bg-white/[0.06] sm:h-[168px] sm:w-[168px]" />
         <div className="flex-1 space-y-3">
@@ -120,12 +120,12 @@ export function CatalogError({ message, onRetry }: { message: string; onRetry: (
         onClick={onRetry}
         className="mt-4 rounded-full bg-white/[0.08] px-4 py-2 text-[13px] font-medium text-asio-text hover:bg-white/[0.13]"
       >
-        Tekrar dene
+        Try again
       </button>
     </div>
   );
 }
 
 export function formatCount(value: number): string {
-  return new Intl.NumberFormat('tr-TR').format(value);
+  return new Intl.NumberFormat('en-US').format(value);
 }

@@ -26,8 +26,8 @@ export function AlbumPage({ albumId }: { albumId: string }) {
       .then((page) => !cancelled && setData(page))
       .catch((err: unknown) => {
         if (cancelled) return;
-        logDev(`Albüm sayfası yüklenemedi: ${err instanceof Error ? err.message : String(err)}`, 'warn');
-        setError('Albüm bilgileri yüklenemedi. Spotify bağlantını kontrol edip tekrar dene.');
+        logDev(`Failed to load album page: ${err instanceof Error ? err.message : String(err)}`, 'warn');
+        setError('Could not load album details. Check your Spotify connection and try again.');
       });
     return () => {
       cancelled = true;
@@ -41,11 +41,11 @@ export function AlbumPage({ albumId }: { albumId: string }) {
     setData({ ...data, isSaved: next });
     try {
       await getAsioBridge().catalog.setAlbumSaved(data.id, next);
-      showToast(next ? 'Albüm kitaplığına kaydedildi' : 'Albüm kitaplığından çıkarıldı');
+      showToast(next ? 'Album saved to library' : 'Album removed from library');
     } catch (err) {
       setData((cur) => (cur ? { ...cur, isSaved: !next } : cur));
-      logDev(`Albüm kaydı değiştirilemedi: ${err instanceof Error ? err.message : String(err)}`, 'warn');
-      showToast('Albüm kaydı değiştirilemedi.');
+      logDev(`Failed to update saved album: ${err instanceof Error ? err.message : String(err)}`, 'warn');
+      showToast('Could not update saved album.');
     } finally {
       setSaveBusy(false);
     }
@@ -55,7 +55,11 @@ export function AlbumPage({ albumId }: { albumId: string }) {
   if (!data) return <CatalogSkeleton />;
 
   const minutes = Math.round(data.tracks.reduce((sum, t) => sum + t.durationMs, 0) / 60000);
-  const meta = [data.year, `${data.tracks.length} şarkı`, minutes > 0 ? `${minutes} dk` : null]
+  const meta = [
+    data.year,
+    `${data.tracks.length} ${data.tracks.length === 1 ? 'song' : 'songs'}`,
+    minutes > 0 ? `${minutes} min` : null
+  ]
     .filter(Boolean)
     .join(' · ');
 
@@ -101,24 +105,24 @@ export function AlbumPage({ albumId }: { albumId: string }) {
               className="flex h-10 items-center gap-2 rounded-full bg-asio-accent pl-4 pr-5 text-[13.5px] font-semibold text-asio-accent-ink transition hover:brightness-110 disabled:opacity-35"
             >
               <Play size={16} weight="fill" />
-              Çal
+              Play
             </button>
             <button
               type="button"
               disabled={data.tracks.length === 0}
               onClick={() => void playQueue([...data.tracks].sort(() => Math.random() - 0.5), 0)}
-              aria-label="Karıştır"
+              aria-label="Shuffle"
               className="flex h-10 items-center gap-2 rounded-full bg-white/[0.08] px-4 text-[13.5px] font-medium text-asio-text transition-colors hover:bg-white/[0.13] disabled:opacity-35"
             >
               <Shuffle size={16} />
-              <span className="hidden sm:inline">Karıştır</span>
+              <span className="hidden sm:inline">Shuffle</span>
             </button>
             <button
               type="button"
               disabled={saveBusy}
               aria-pressed={data.isSaved}
-              aria-label={data.isSaved ? 'Kitaplıktan çıkar' : 'Kitaplığa kaydet'}
-              title={data.isSaved ? 'Kitaplıktan çıkar' : 'Kitaplığa kaydet'}
+              aria-label={data.isSaved ? 'Remove from library' : 'Save to library'}
+              title={data.isSaved ? 'Remove from library' : 'Save to library'}
               onClick={() => void toggleSaved()}
               className="flex h-10 w-10 items-center justify-center rounded-full bg-white/[0.07] transition-colors hover:bg-white/[0.13] disabled:opacity-50"
             >

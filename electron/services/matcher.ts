@@ -233,7 +233,7 @@ export class MetadataMatchingEngine {
     const candidates = await this.ytMusic.searchSongs(query, 10);
     const best = this.pickBest(track, candidates);
     if (!best || !best.track.ytVideoId || best.score < 0.65) {
-      throw new Error(`"${track.title}" için güvenilir YouTube Music eşleşmesi bulunamadı.`);
+      throw new Error(`No reliable YouTube Music match found for "${track.title}".`);
     }
 
     const mapping: TrackMapping = {
@@ -279,8 +279,8 @@ export class MetadataMatchingEngine {
 }
 
 /**
- * Arama sonuçlarından gerçekten aynı şarkı olanı seçer; yoksa null döner.
- * Ad ve sanatçı ayrı ayrı tutmalıdır: yalnız süre ve sanatçı benzerliği başka şarkıyı seçtirmemeli.
+ * Selects the result that is actually the same song, or null if none matches.
+ * The title and artist must match separately; duration and artist similarity alone must not select another song.
  */
 export function pickSameSong(source: Track, candidates: Track[]): Track | null {
   const words = (value: string) => ` ${value} `;
@@ -292,7 +292,7 @@ export function pickSameSong(source: Track, candidates: Track[]): Track | null {
     const title = normalizeTitle(candidate.title);
     const artists = candidate.artists.map((a) => normalizeArtist(a.name)).filter(Boolean);
     const sameIsrc = Boolean(source.isrc && candidate.isrc?.toUpperCase() === source.isrc.toUpperCase());
-    // "Sanatçı - Şarkı" biçimindeki video/dosya adları için tam sözcük içerme de kabul edilir
+    // Also accept whole-word containment for "Artist - Song" video/file names.
     const titleOk =
       Boolean(title) && (similar(sourceTitle, title) || words(sourceTitle).includes(words(title)));
     const artistOk =

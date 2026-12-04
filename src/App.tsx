@@ -107,7 +107,7 @@ export function App() {
     void init();
   }, [init]);
 
-  // Sayfa değişince içerik en üstten başlasın.
+  // Scroll content to the top when navigating to a new view.
   useEffect(() => {
     mainRef.current?.scrollTo({ top: 0 });
   }, [view]);
@@ -121,7 +121,7 @@ export function App() {
         target?.tagName === 'SELECT' ||
         target?.isContentEditable;
 
-      // Ctrl+Shift+G → Geliştirici seçenekleri, Ctrl+Shift+D → Demo (geliştirici modunda)
+      // Ctrl+Shift+G → Developer options, Ctrl+Shift+D → Demo (in developer mode)
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey) {
         const key = e.key.toLowerCase();
         if (key === 'd') {
@@ -136,7 +136,7 @@ export function App() {
         }
       }
 
-      // Odaktaki etkileşimli öğede Space, öğenin kendi işlevine kalır.
+      // When an interactive element is focused, let Space trigger its own action.
       if (e.code === 'Space' && !isInput && !target?.closest?.(SPACE_TARGETS)) {
         e.preventDefault();
         togglePlayPause();
@@ -156,7 +156,7 @@ export function App() {
           store.setVolume(store.volume + (e.key === 'ArrowUp' ? 0.05 : -0.05));
           return;
         }
-        // Ok tuşları yalnız odak boştayken sarar; menü, kaydırıcı ve listeler kendi davranışını korur
+        // Arrow keys seek only when focus is idle; menus, sliders, and lists keep their own behavior
         if (
           !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey &&
           (e.key === 'ArrowLeft' || e.key === 'ArrowRight') &&
@@ -202,7 +202,7 @@ export function App() {
         }
       }
     };
-    // Fare yan tuşları geri/ileri
+    // Mouse side buttons for back/forward
     const onMouseUp = (e: MouseEvent) => {
       if (e.button === 3) useAppStore.getState().goBack();
       if (e.button === 4) useAppStore.getState().goForward();

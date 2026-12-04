@@ -18,10 +18,10 @@ import type { AppSettings, SystemMemoryUsage } from '../types/asio';
 type Simulation = 'off' | 'slow' | 'play' | 'sync';
 
 const SIMULATIONS: Array<{ val: Simulation; label: string; patch: Partial<AppSettings> }> = [
-  { val: 'off', label: 'Kapalı', patch: { demoLatencyMs: 0, demoFailPlayback: false, demoFailSync: false } },
-  { val: 'slow', label: 'Yavaş ağ', patch: { demoLatencyMs: 1500, demoFailPlayback: false, demoFailSync: false } },
-  { val: 'play', label: 'Çalma hatası', patch: { demoLatencyMs: 0, demoFailPlayback: true, demoFailSync: false } },
-  { val: 'sync', label: 'Sync hatası', patch: { demoLatencyMs: 0, demoFailPlayback: false, demoFailSync: true } }
+  { val: 'off', label: 'Off', patch: { demoLatencyMs: 0, demoFailPlayback: false, demoFailSync: false } },
+  { val: 'slow', label: 'Slow network', patch: { demoLatencyMs: 1500, demoFailPlayback: false, demoFailSync: false } },
+  { val: 'play', label: 'Playback error', patch: { demoLatencyMs: 0, demoFailPlayback: true, demoFailSync: false } },
+  { val: 'sync', label: 'Sync error', patch: { demoLatencyMs: 0, demoFailPlayback: false, demoFailSync: true } }
 ];
 
 function currentSimulation(s: AppSettings): Simulation {
@@ -40,7 +40,7 @@ const LEVEL_CLASS = {
 const iconBtn =
   'flex h-7 w-7 items-center justify-center rounded-md text-[#9aa4ae] transition-colors hover:bg-white/10 hover:text-white';
 
-/** Geliştirici modunda sağ altta duran sade durum paneli. Varsayılan olarak daraltılmıştır. */
+/** Compact status panel pinned to the bottom-right in developer mode. Collapsed by default. */
 export function DevPanel() {
   const settings = useAppStore((s) => s.settings);
   const isElectron = useAppStore((s) => s.isElectron);
@@ -82,30 +82,30 @@ export function DevPanel() {
 
   const sim = currentSimulation(settings);
   const playerState = playbackError
-    ? 'hata'
+    ? 'error'
     : isBuffering
-      ? 'yükleniyor'
+      ? 'loading'
       : isPlaying
-        ? 'çalıyor'
-        : 'duraklatıldı';
+        ? 'playing'
+        : 'paused';
 
   const ramLabel = memory
     ? memory.spotifyEngineMb > 0
       ? `ASIO ${memory.asioMb} MB + Spotify ${memory.spotifyEngineMb} MB (${memory.totalMb} MB)`
-      : `ASIO ${memory.asioMb} MB (Spotify kapalı)`
+      : `ASIO ${memory.asioMb} MB (Spotify off)`
     : isElectron
-      ? 'ölçülüyor…'
-      : 'tarayıcı önizlemesi';
+      ? 'measuring…'
+      : 'browser preview';
 
   const rows: Array<[string, string]> = [
-    ['Ortam', `${isElectron ? 'Electron' : 'Önizleme'} · ${settings.demoMode ? 'demo' : 'canlı'}`],
+    ['Env', `${isElectron ? 'Electron' : 'Preview'} · ${settings.demoMode ? 'demo' : 'live'}`],
     ['Private', ramLabel],
     ...(memory?.spotifyEnginePath
       ? [['Spotify', memory.spotifyEnginePath] as [string, string]]
       : []),
-    ['Ses', settings.devSilentLock ? 'sessiz kilit' : 'açık'],
-    ['Oynatıcı', currentTrack ? `${playerState} · ${currentTrack.canonicalId}` : playerState],
-    ['Sync', `${syncStatus.pendingCount} bekleyen · ${syncStatus.failedCount} başarısız`]
+    ['Audio', settings.devSilentLock ? 'silent lock' : 'on'],
+    ['Player', currentTrack ? `${playerState} · ${currentTrack.canonicalId}` : playerState],
+    ['Sync', `${syncStatus.pendingCount} pending · ${syncStatus.failedCount} failed`]
   ];
 
   const copyState = () => {
@@ -119,12 +119,12 @@ export function DevPanel() {
         devLog
       })
     );
-    showToast('Geliştirici durumu panoya kopyalandı');
+    showToast('Developer state copied to clipboard');
   };
 
   return (
     <aside
-      aria-label="Geliştirici paneli"
+      aria-label="Developer panel"
       className="theme-dark fixed bottom-24 right-3 z-40 w-[300px] max-w-[calc(100vw-24px)] overflow-hidden rounded-lg border border-white/10 bg-[#0d1014]/95 text-[11.5px] text-white shadow-2xl backdrop-blur"
     >
       <header className="flex items-center gap-2 px-2.5 py-1.5">
@@ -137,8 +137,8 @@ export function DevPanel() {
           <Bug size={14} weight="bold" className="shrink-0 text-sky-300" />
           <span className="font-semibold text-sky-300">DEV</span>
           <span className="truncate text-[#9aa4ae]">
-            {settings.demoMode ? 'demo' : 'canlı'}
-            {settings.devSilentLock ? ' · sessiz' : ''}
+            {settings.demoMode ? 'demo' : 'live'}
+            {settings.devSilentLock ? ' · muted' : ''}
             {sim !== 'off' ? ` · ${SIMULATIONS.find((s) => s.val === sim)?.label.toLowerCase()}` : ''}
           </span>
           {expanded ? (
@@ -151,8 +151,8 @@ export function DevPanel() {
           type="button"
           onClick={() => void updateSettings({ devSilentLock: !settings.devSilentLock })}
           aria-pressed={settings.devSilentLock}
-          title={settings.devSilentLock ? 'Sessiz kilidi kapat' : 'Sessiz kilidi aç'}
-          aria-label="Sessiz kilit"
+          title={settings.devSilentLock ? 'Disable silent lock' : 'Enable silent lock'}
+          aria-label="Silent lock"
           className={`${iconBtn} ${settings.devSilentLock ? '!text-sky-300' : '!text-amber-300'}`}
         >
           {settings.devSilentLock ? <SpeakerSimpleSlash size={14} /> : <SpeakerSimpleHigh size={14} />}
@@ -160,8 +160,8 @@ export function DevPanel() {
         <button
           type="button"
           onClick={() => void toggleDeveloperMode()}
-          title="Geliştirici modunu kapat"
-          aria-label="Geliştirici modunu kapat"
+          title="Disable developer mode"
+          aria-label="Disable developer mode"
           className={iconBtn}
         >
           <X size={14} />
@@ -181,23 +181,23 @@ export function DevPanel() {
             ))}
             {playbackError && (
               <>
-                <dt className="text-red-400">Hata</dt>
+                <dt className="text-red-400">Error</dt>
                 <dd className="text-red-300">{playbackError}</dd>
               </>
             )}
           </dl>
 
-          {/* Demo: tek anahtar + tek simülasyon seçimi */}
+          {/* Demo: single toggle + single simulation picker */}
           <section aria-label="Demo" className="space-y-2 border-t border-white/10 px-3 py-2.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[#c9d1d9]">Demo modu</span>
+              <span className="text-[#c9d1d9]">Demo mode</span>
               <div className="flex items-center gap-1">
                 <button
                   type="button"
                   onClick={() => void resetDemoData()}
                   disabled={!settings.demoMode}
-                  title="Demo verisini sıfırla"
-                  aria-label="Demo verisini sıfırla"
+                  title="Reset demo data"
+                  aria-label="Reset demo data"
                   className={`${iconBtn} disabled:opacity-30`}
                 >
                   <ArrowCounterClockwise size={13} />
@@ -206,9 +206,9 @@ export function DevPanel() {
                   type="button"
                   role="switch"
                   aria-checked={settings.demoMode}
-                  aria-label="Demo modu"
+                  aria-label="Demo mode"
                   disabled={!isElectron}
-                  title={isElectron ? 'Ctrl+Shift+D' : 'Önizlemede demo daima açık'}
+                  title={isElectron ? 'Ctrl+Shift+D' : 'Demo is always on in preview'}
                   onClick={() => void toggleDemoMode()}
                   className={`relative h-[18px] w-8 shrink-0 rounded-full transition-colors disabled:opacity-60 ${
                     settings.demoMode ? 'bg-amber-400' : 'bg-white/15'
@@ -224,7 +224,7 @@ export function DevPanel() {
             </div>
             <div
               role="radiogroup"
-              aria-label="Demo simülasyonu"
+              aria-label="Demo simulation"
               className={`grid grid-cols-4 gap-0.5 rounded-md bg-white/[0.05] p-0.5 ${settings.demoMode ? '' : 'opacity-40'}`}
             >
               {SIMULATIONS.map((opt) => (
@@ -249,10 +249,10 @@ export function DevPanel() {
             </div>
           </section>
 
-          {/* Son olaylar + araçlar */}
+          {/* Recent events + tools */}
           <div className="border-t border-white/10 px-3 py-2">
             <ol className="h-16 space-y-0.5 overflow-y-auto font-mono text-[10.5px]">
-              {devLog.length === 0 && <li className="text-[#6e7a86]">Henüz olay yok.</li>}
+              {devLog.length === 0 && <li className="text-[#6e7a86]">No events yet.</li>}
               {devLog.slice(0, 12).map((entry) => (
                 <li key={entry.id} className={`truncate ${LEVEL_CLASS[entry.level]}`} title={entry.message}>
                   {entry.message}
@@ -265,7 +265,7 @@ export function DevPanel() {
                   <Terminal size={14} />
                 </button>
               )}
-              <button type="button" onClick={copyState} title="Durumu kopyala" aria-label="Durumu kopyala" className={iconBtn}>
+              <button type="button" onClick={copyState} title="Copy state" aria-label="Copy state" className={iconBtn}>
                 <Copy size={14} />
               </button>
             </div>

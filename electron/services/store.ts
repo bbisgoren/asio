@@ -65,12 +65,12 @@ interface PersistedLibrary {
   settings: AppSettings;
 }
 
-/** Gizli bilgi dosyasının şifreleme katmanı (testlerde sahtesi verilebilir). */
+/** Encryption layer for the secrets file (can be mocked in tests). */
 export interface SecretCodec {
   isAvailable(): boolean;
   encrypt(text: string): Buffer;
   decrypt(data: Buffer): string;
-  /** Yalnız Electron dışında (birim testleri) açıktır. */
+  /** Enabled only outside Electron (unit tests). */
   allowPlaintext: boolean;
 }
 
@@ -119,8 +119,8 @@ function writeFileAtomic(filePath: string, data: string | Buffer): void {
 }
 
 /**
- * Eş cihazdan gelen parçadaki dosya yolu bu bilgisayarda asla güvenilir değildir:
- * kabul edilirse cihaz, istediği dosyayı yerel parça gibi okutabilir.
+ * Never trust file paths on tracks received from a paired device:
+ * accepting one could let the device read any file as a local track.
  */
 export function stripLanTrackTransport(track: Track): Track {
   const { localPath: _path, remoteStreamUrl: _stream, availableLocalTrack: _local, ...metadata } =
@@ -134,7 +134,7 @@ export function sanitizePeerTrack(track: Track): Track {
   return isPeerStreamUrl(remoteStreamUrl) ? { ...metadata, remoteStreamUrl } : metadata;
 }
 
-/** Eş akış adresi yalnız HTTP üzerindeki ASIO akış ucu olabilir (`file:` vb. reddedilir). */
+/** A paired stream URL must be an ASIO stream endpoint over HTTP (`file:` and similar schemes are rejected). */
 export function isPeerStreamUrl(value: unknown): value is string {
   if (typeof value !== 'string') return false;
   try {
@@ -145,7 +145,7 @@ export function isPeerStreamUrl(value: unknown): value is string {
   }
 }
 
-/** `__proto__` gibi kimlikler kayıt sözlüğüne yazılırsa sahte kayıtlar türetilebilir. */
+/** IDs such as `__proto__` could create forged entries if written to the record dictionary. */
 function isSafeRecordKey(key: unknown): key is string {
   return typeof key === 'string' && !(key in Object.prototype);
 }
@@ -229,7 +229,7 @@ export class LocalDataStore {
     this.saveSecrets();
   }
 
-  // --- ASIO Cihaz Kontrol Sistemi ---
+  // --- ASIO Device Control System ---
 
   getDeviceControlIdentity(): { deviceId: string; deviceName: string; pin: string } {
     let changed = false;
@@ -249,7 +249,7 @@ export class LocalDataStore {
     }
     return {
       deviceId,
-      deviceName: os.hostname() || 'ASIO Masaüstü',
+      deviceName: os.hostname() || 'ASIO desktop',
       pin
     };
   }
@@ -333,7 +333,7 @@ export class LocalDataStore {
         try {
           jsonStr = this.secretCodec.decrypt(raw);
         } catch {
-          // Eski sürümün düz metin yazdığı dosya: hemen şifrelenir
+          // Encrypt a file that an older version wrote in plaintext.
           const legacy = JSON.parse(raw.toString('utf8')) as PersistedSecrets;
           this.encryptLegacySecrets(legacy);
           return legacy;
@@ -346,14 +346,14 @@ export class LocalDataStore {
     return {};
   }
 
-  /** Yedek de düz metin kalmasın diye şifreli içerik `.bak` üzerine de yazılır. */
+  /** Write encrypted content to `.bak` as well so the backup is not left in plaintext. */
   private encryptLegacySecrets(secrets: PersistedSecrets): void {
     try {
       const payload = this.secretCodec.encrypt(JSON.stringify(secrets));
       writeFileAtomic(this.secretsPath, payload);
       fs.writeFileSync(`${this.secretsPath}.bak`, payload);
     } catch {
-      // Dosya kilitliyse sonraki kayıtta tekrar denenir
+      // Retry on the next save if the file is locked.
     }
   }
 
@@ -364,7 +364,7 @@ export class LocalDataStore {
     } else if (this.secretCodec.allowPlaintext) {
       writeFileAtomic(this.secretsPath, Buffer.from(jsonStr, 'utf8'));
     }
-    // Şifreleme yoksa bilgiler yalnız bellekte kalır; diske düz metin yazılmaz
+    // Without encryption, keep secrets in memory only; never write them to disk in plaintext.
   }
 
   // --- Tracks & Mappings ---
@@ -415,7 +415,7 @@ export class LocalDataStore {
     return next;
   }
 
-  /** Bu oturumda şarkı için açıkça yapılan kaynak seçimi. */
+  /** Explicit source selection for a song in this session. */
   markSessionPin(canonicalId: string): void {
     this.sessionPins.add(canonicalId);
   }
@@ -433,7 +433,7 @@ export class LocalDataStore {
     this.saveLibrary();
   }
 
-  // --- Local Music ("Bilgisayarım") ---
+  // --- Local Music ("My Computer") ---
 
   addLocalFiles(tracks: Track[]): number {
     if (tracks.length === 0) return 0;
@@ -532,7 +532,7 @@ export class LocalDataStore {
   }
 
   /**
-   * Ağdaki eş cihaza sunulabilecek dosya yolu: yalnız yerel kitaplıktaki ses dosyaları.
+   * File path that can be shared with a paired device on the network: audio files in the local library only.
    */
   getShareableLocalPath(canonicalId: string): string | undefined {
     if (!this.library.localTrackIds.includes(canonicalId)) return undefined;
@@ -673,7 +673,7 @@ export class LocalDataStore {
   createLocalPlaylist(title: string, description?: string): Playlist {
     const playlist: Playlist = {
       id: `local:${Date.now()}`,
-      title: title.trim() || 'Yeni Çalma Listesi',
+      title: title.trim() || 'New playlist',
       description: description?.trim(),
       source: 'LOCAL',
       trackCount: 0,
@@ -711,7 +711,7 @@ export class LocalDataStore {
     return pl;
   }
 
-  /** Yalnız verilen kimlikler yeni sırayla gelir; listede olup verilmeyen parça sonda kalır. */
+  /** Only the provided IDs are reordered; tracks not provided remain at the end. */
   reorderPlaylist(playlistId: string, canonicalIds: string[]): Playlist | undefined {
     const pl = this.library.playlists.find((p) => p.id === playlistId);
     if (!pl || pl.source !== 'LOCAL') return undefined;
@@ -766,7 +766,7 @@ export class LocalDataStore {
     const unified: Playlist = {
       id: `local:merged-${Date.now()}`,
       title: title.trim() || 'Ortak Liste',
-      description: `${selected.map((p) => p.title).join(' + ')} birleşimi`,
+      description: `Merge of ${selected.map((p) => p.title).join(' + ')}`,
       artworkUrl: tracks[0]?.artworkUrl ?? selected[0]?.artworkUrl,
       source: 'LOCAL',
       linkedRemoteIds: {
@@ -868,7 +868,7 @@ export class LocalDataStore {
       ...this.library.settings,
       ...patch
     };
-    // Genel kaynak değişince oturumdaki şarkıya özel seçimler geçersizleşir
+    // Per-song selections in the session become invalid when the global source changes.
     if (
       prev.preferredPrimarySource !== next.preferredPrimarySource ||
       prev.autoSourceSelect !== next.autoSourceSelect

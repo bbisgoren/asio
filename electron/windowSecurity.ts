@@ -1,6 +1,6 @@
-/** Ana pencerenin gezinme ve dış bağlantı kuralları. */
+/** Navigation and external link rules for the main window. */
 
-/** Sistem tarayıcısına yalnız HTTPS bağlantıları verilir (`file:`, özel protokoller reddedilir). */
+/** Only HTTPS links are opened in the system browser (`file:` and custom protocols are rejected). */
 export function isSafeExternalUrl(url: string): boolean {
   try {
     return new URL(url).protocol === 'https:';
@@ -10,8 +10,8 @@ export function isSafeExternalUrl(url: string): boolean {
 }
 
 /**
- * Ana pencere preload köprüsünü taşıdığı için yalnız ASIO arayüzünde kalabilir.
- * `appUrls`: paketli `index.html` dosya adresi ve (geliştirmede) Vite sunucu adresi.
+ * The main window carries the preload bridge, so it must stay within the ASIO UI.
+ * `appUrls`: the packaged `index.html` file URL and (in development) the Vite server URL.
  */
 export function isAllowedAppNavigation(url: string, appUrls: string[]): boolean {
   let target: URL;

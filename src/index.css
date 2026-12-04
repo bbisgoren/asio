@@ -59,7 +59,7 @@ body,
 
 /* Frosted glass for sticky headers & modals (Apple Music inspired) */
 .frosted-bar {
-  /* GPU kapalıyken backdrop-filter uygulanmıyor; opak zemin satırların sızmasını önler */
+  /* backdrop-filter is skipped when GPU is disabled; opaque surface prevents rows bleeding through */
   background: rgb(17, 17, 19);
 }
 
@@ -122,7 +122,7 @@ input[type='range'].asio-slider:focus-visible::-webkit-slider-thumb {
   opacity: 1;
 }
 
-/* Ses çubuğu: dolu kısım görünür; tıklama/tekerlekte yumuşak akar, sürüklerken anında izler */
+/* Volume bar: filled portion is visible; glides smoothly on click/wheel, tracks immediately on drag */
 @property --asio-fill {
   syntax: '<percentage>';
   inherits: true;
@@ -212,8 +212,8 @@ input[type='range'].asio-slider.asio-volume:active::-webkit-slider-thumb {
 
 /* Transition animations */
 /*
- * Bitiş karesi "transform: none" ve dolgu "backwards": animasyondan sonra dönüşüm kalmaz.
- * Kalan bir transform, içindeki position: fixed menüleri yanlış konumlandırır.
+ * End frame uses "transform: none" with "backwards" fill so no transform lingers after animation.
+ * A leftover transform mispositions position: fixed menus inside.
  */
 @keyframes asio-fade-up {
   from {
@@ -279,7 +279,7 @@ input[type='range'].asio-slider.asio-volume:active::-webkit-slider-thumb {
   }
 }
 
-/* "translate" yerine "transform": toast'un -translate-x-1/2 ortalaması korunur */
+/* Use "transform" instead of "translate" so the toast's -translate-x-1/2 centering is preserved */
 @keyframes asio-toast-in {
   from {
     opacity: 0;
@@ -352,7 +352,7 @@ input[type='range'].asio-slider.asio-volume:active::-webkit-slider-thumb {
   animation: asio-popover-pop 160ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
-/* Aşağı açılan kutular düğmeye yakın köşeden büyür */
+/* Downward popovers expand from the corner nearest the button */
 .asio-popover-enter.top-full {
   transform-origin: top right;
 }
@@ -373,7 +373,7 @@ input[type='range'].asio-slider.asio-volume:active::-webkit-slider-thumb {
   animation: asio-heart-pop 320ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Yaylı basma tepkisi. "transition" tek başına tanımlandığı için renk geçişleri de burada. */
+/* Springy press feedback. Because "transition" is defined standalone, color transitions live here too. */
 .asio-press {
   transition:
     transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1),
@@ -388,7 +388,7 @@ input[type='range'].asio-slider.asio-volume:active::-webkit-slider-thumb {
   transition-duration: 70ms;
 }
 
-/* Çalan şarkı göstergesi: yalnızca transform anime edilir */
+/* Now-playing equalizer indicator: animates transform only */
 .asio-eq {
   display: inline-flex;
   height: 12px;
@@ -416,7 +416,7 @@ input[type='range'].asio-slider.asio-volume:active::-webkit-slider-thumb {
   animation-delay: -250ms;
 }
 
-/* Duraklatınca çubuklar bulunduğu karede kalır ve solar */
+/* When paused, bars freeze on their current frame and dim */
 .asio-eq[data-playing='false'] {
   opacity: 0.55;
 }
@@ -425,7 +425,7 @@ input[type='range'].asio-slider.asio-volume:active::-webkit-slider-thumb {
   animation-play-state: paused;
 }
 
-/* Süre çubuğu tutamacı (masaüstü) */
+/* Seek bar thumb (desktop) */
 .asio-seek-thumb {
   transition:
     opacity 160ms ease,
@@ -439,7 +439,7 @@ input[type='range'].asio-slider.asio-volume:active::-webkit-slider-thumb {
     scale 200ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-/* Mobil süre çubuğu: dokunmatikte tutamaç hep görünür, basınca büyür */
+/* Mobile seek bar: thumb is always visible on touch and grows on press */
 input[type='range'].asio-slider.asio-slider-touch::-webkit-slider-thumb {
   opacity: 1;
   transform: scale(0.85);
@@ -485,7 +485,7 @@ input[type='range'].asio-slider.asio-slider-touch:active::-webkit-slider-thumb {
     transform: none;
   }
 
-  /* Hareketsiz göstergede de "çalıyor" şekli okunur */
+  /* Static indicator still reads as "playing" */
   .asio-eq > span:nth-child(1) {
     transform: scaleY(0.55);
   }
@@ -499,7 +499,7 @@ input[type='range'].asio-slider.asio-slider-touch:active::-webkit-slider-thumb {
   }
 }
 
-/* Ekran dışındaki liste satırları çizilmez: daha az bellek ve CPU */
+/* Off-screen list rows are skipped: lower memory and CPU */
 .asio-track-row {
   content-visibility: auto;
   contain-intrinsic-size: auto 52px;
@@ -510,8 +510,8 @@ input[type='range'].asio-slider.asio-slider-touch:active::-webkit-slider-thumb {
   outline-offset: -2px;
 }
 
-/* ---- Açık tema ----
-   Tailwind'in white rengi (text-white, bg-white/x) açık temada koyu mürekkebe döner. */
+/* ---- Light theme ----
+   Tailwind's white color (text-white, bg-white/x) flips to dark ink in light theme. */
 :root[data-theme='light'] {
   color-scheme: light;
   --color-white: #18181b;
@@ -558,7 +558,7 @@ input[type='range'].asio-slider.asio-volume:focus-visible {
   --asio-volume-color: var(--asio-accent);
 }
 
-/* Görsel üstü yüzeyler her temada koyu */
+/* Surfaces over artwork stay dark in every theme */
 :root[data-theme] .theme-dark {
   --color-white: #ffffff;
   --color-asio-bg: #09090b;
@@ -571,12 +571,12 @@ input[type='range'].asio-slider.asio-volume:focus-visible {
   color: #f4f4f5;
 }
 
-/* Sıkı liste görünümü */
+/* Compact list density */
 :root[data-density='compact'] .asio-track-row {
   height: 42px;
 }
 
-/* ---- Hareket ---- */
+/* ---- Motion ---- */
 .asio-menu-enter,
 [role='menu'] {
   animation: asio-menu-in 150ms cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -586,16 +586,16 @@ input[type='range'].asio-slider.asio-volume:focus-visible {
   to { opacity: 1; transform: none; }
 }
 
-/* Kart ve düğmeler basma tepkisi verir */
-button[aria-label$='albümünü aç'],
-button[aria-label$='sayfasını aç'],
-button[aria-label$='listesini aç'],
+/* Cards and buttons respond to hover and press */
+button[aria-label$=' album'],
+button[aria-label$=' artist page'],
+button[aria-label$=' playlist'],
 .asio-card {
   transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
-button[aria-label$='albümünü aç']:hover,
-button[aria-label$='sayfasını aç']:hover,
-button[aria-label$='listesini aç']:hover,
+button[aria-label$=' album']:hover,
+button[aria-label$=' artist page']:hover,
+button[aria-label$=' playlist']:hover,
 .asio-card:hover {
   transform: translateY(-3px);
 }
@@ -607,7 +607,7 @@ input[type='range'] + button:active,
   scale: 0.94;
 }
 
-/* Raflar ve listeler sırayla belirir (yalnız ilk öğeler) */
+/* Shelves and lists stagger in (first items only) */
 .asio-track-row {
   animation: asio-row-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -621,7 +621,7 @@ input[type='range'] + button:active,
   to { opacity: 1; transform: none; }
 }
 
-/* Uygulama ayarı ve işletim sistemi tercihi: hareketi kapat */
+/* App setting and OS preference: disable motion */
 :root[data-motion='reduced'] *,
 :root[data-motion='reduced'] *::before,
 :root[data-motion='reduced'] *::after {
@@ -641,7 +641,7 @@ input[type='range'] + button:active,
   }
 }
 
-/* İskelet: her karede yeniden boyama yerine yalnız saydamlık nabzı */
+/* Skeleton: opacity pulse only instead of repainting every frame */
 .asio-skeleton {
   background: color-mix(in srgb, var(--color-white) 8%, transparent);
   animation: asio-pulse-soft 1.3s ease-in-out infinite;
@@ -651,7 +651,7 @@ input[type='range'] + button:active,
   50% { opacity: 1; }
 }
 
-/* Tam ekran: duraklatınca kapak hafifçe küçülür */
+/* Fullscreen: cover slightly shrinks when paused */
 .asio-fs-cover {
   transition: scale 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 320ms ease;
 }
@@ -660,7 +660,7 @@ input[type='range'] + button:active,
   opacity: 0.85;
 }
 
-/* Renkli degrade karolardaki simgeler beyaz kalır */
+/* Icons on colored gradient tiles stay white */
 :root[data-theme='light'] [class*='bg-gradient-to-br'] > svg {
   color: #ffffff;
 }

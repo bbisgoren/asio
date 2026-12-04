@@ -8,7 +8,7 @@ import { AppleMusicGlyph, SpotifyGlyph, YouTubeMusicGlyph } from '../components/
 import { playlistArtwork, sortPlaylists } from '../lib/playlist';
 import { useAppStore } from '../store/useAppStore';
 
-/** Mobil düzende "Kitaplık" sekmesi. */
+/** "Library" tab on mobile layout. */
 export function LibraryPage() {
   const openPlaylistDialog = useAppStore((s) => s.openPlaylistDialog);
   const library = useAppStore((s) => s.library);
@@ -18,10 +18,10 @@ export function LibraryPage() {
 
   return (
     <div className="px-4 pb-6 pt-4">
-      <h1 className="text-[24px] font-bold tracking-[-0.03em] text-asio-text">Kitaplık</h1>
+      <h1 className="text-[24px] font-bold tracking-[-0.03em] text-asio-text">Library</h1>
       <div className="mt-3 flex gap-2">
         <span className="flex h-8 items-center rounded-full bg-asio-text px-3.5 text-[13px] font-semibold text-asio-bg">
-          Listeler
+          Playlists
         </span>
         {localFilesEnabled && (
           <button
@@ -29,15 +29,15 @@ export function LibraryPage() {
             onClick={() => setView({ type: 'local' })}
             className="flex h-8 items-center gap-1.5 rounded-full bg-white/[0.08] px-3.5 text-[13px] font-medium text-asio-text hover:bg-white/[0.14]"
           >
-            Bilgisayarım ({library.localTracks.length})
+            My Computer ({library.localTracks.length})
           </button>
         )}
       </div>
 
       <div className="mt-3">
         <Row
-          title="Beğenilenler"
-          subtitle={`${library.favorites.length} şarkı`}
+          title="Liked Songs"
+          subtitle={`${library.favorites.length} ${library.favorites.length === 1 ? 'song' : 'songs'}`}
           onClick={() => setView({ type: 'liked' })}
           cover={
             <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-asio-accent to-rose-800">
@@ -47,8 +47,8 @@ export function LibraryPage() {
         />
         {localFilesEnabled && (
           <Row
-            title="Bilgisayarım"
-            subtitle={`${library.localTracks.length} şarkı`}
+            title="My Computer"
+            subtitle={`${library.localTracks.length} ${library.localTracks.length === 1 ? 'song' : 'songs'}`}
             onClick={() => setView({ type: 'local' })}
             cover={
               <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-emerald-500 to-teal-800">
@@ -61,7 +61,7 @@ export function LibraryPage() {
           <Row
             key={pl.id}
             title={pl.title}
-            subtitle={`${pl.trackCount} şarkı`}
+            subtitle={`${pl.trackCount} ${pl.trackCount === 1 ? 'song' : 'songs'}`}
             badge={
               pl.source === 'SPOTIFY' ? (
                 <SpotifyGlyph size={11} />
@@ -88,8 +88,8 @@ export function LibraryPage() {
         ))}
 
         <Row
-          title="Yeni liste"
-          subtitle="ASIO, Spotify veya Apple Music"
+          title="New playlist"
+          subtitle="ASIO, Spotify, or Apple Music"
           onClick={() => openPlaylistDialog({ mode: 'create' })}
           cover={
             <div className="flex h-full w-full items-center justify-center bg-white/[0.07] text-asio-muted">
@@ -104,7 +104,7 @@ export function LibraryPage() {
   );
 }
 
-/** Spotify'da kaydedilen albümler ve takip edilen sanatçılar. */
+/** Saved albums and followed artists from Spotify. */
 function SavedCatalog() {
   const setView = useAppStore((s) => s.setView);
   const connected = useAppStore((s) => s.spotifyAuth.isConnected || s.settings.demoMode);
@@ -124,28 +124,28 @@ function SavedCatalog() {
     };
   }, [connected]);
 
-  if (!connected) return <p className="mt-8 text-[13px] text-asio-muted">Albümlerin ve sanatçıların için Spotify hesabını bağla.</p>;
-  if (failed) return <p className="mt-8 text-[13px] text-asio-muted">Kaydettiklerin yüklenemedi. Spotify bağlantını kontrol et.</p>;
-  if (!saved) return <p className="mt-8 text-[13px] text-asio-faint">Yükleniyor…</p>;
+  if (!connected) return <p className="mt-8 text-[13px] text-asio-muted">Connect your Spotify account to see your albums and artists.</p>;
+  if (failed) return <p className="mt-8 text-[13px] text-asio-muted">Could not load your saved items. Check your Spotify connection.</p>;
+  if (!saved) return <p className="mt-8 text-[13px] text-asio-faint">Loading…</p>;
 
   return (
     <>
       {saved.albums.length > 0 && (
-        <Shelf title="Kaydedilen albümler">
+        <Shelf title="Saved albums">
           {saved.albums.map((album) => (
             <AlbumCard key={album.id} album={album} showArtist onOpen={(a) => setView({ type: 'album', albumId: a.id })} />
           ))}
         </Shelf>
       )}
       {saved.artists.length > 0 && (
-        <Shelf title="Takip edilen sanatçılar">
+        <Shelf title="Followed artists">
           {saved.artists.map((artist) => (
             <ArtistCard key={artist.id} artist={artist} onOpen={(a) => setView({ type: 'artist', artistId: a.id })} />
           ))}
         </Shelf>
       )}
       {saved.albums.length === 0 && saved.artists.length === 0 && (
-        <p className="mt-8 text-[13px] text-asio-muted">Albüm veya sanatçı sayfasından kaydettiklerin burada görünür.</p>
+        <p className="mt-8 text-[13px] text-asio-muted">Albums and artists you save will appear here.</p>
       )}
     </>
   );

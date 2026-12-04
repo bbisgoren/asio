@@ -37,7 +37,7 @@ test('seek guard rejects old positions until the target is reached or the lock e
   assert.equal(evaluateSeek(pending, 12_000, 1_500), 'stale');
   assert.equal(evaluateSeek(pending, 90_400, 1_500), 'settled');
   assert.equal(evaluateSeek(pending, 12_000, 1_000 + SEEK_LOCK_MS), 'expired');
-  // Geriye seek: eski (ileri) konum da eskidir
+  // Backward seek: an older (further ahead) position is also stale
   assert.equal(evaluateSeek({ targetMs: 5_000, issuedAt: 1_000 }, 90_000, 1_500), 'stale');
   assert.equal(evaluateSeek(null, 1, 1), 'none');
 });

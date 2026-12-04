@@ -67,7 +67,7 @@ export class SyncEngine {
     return targets;
   }
 
-  /** Yazma yapılabilen hedefler. YouTube bağlantısı yalnızca okuma izni taşır. */
+  /** Writable targets. YouTube connections are read-only. */
   getWritableTargets(): SyncTarget[] {
     return this.getConnectedTargets().filter((t) => t !== 'YOUTUBE_MUSIC');
   }
@@ -91,7 +91,7 @@ export class SyncEngine {
    */
   syncAllConnected(): Promise<LibrarySnapshot> {
     if (this.inFlightPromise) {
-      // Süren tur yeni bağlanan hesabı görmemiş olabilir: bitince bir tur daha çalıştır
+      // The running pass may not have seen the newly connected account; run another pass when it finishes.
       this.pendingResync = true;
       return this.inFlightPromise;
     }
@@ -99,7 +99,7 @@ export class SyncEngine {
     return this.inFlightPromise;
   }
 
-  /** Tur sürerken gelen tüm çağrılar tek bir ek turda birleştirilir. */
+  /** All calls made during a pass are combined into one additional pass. */
   private async runSyncUntilSettled(): Promise<LibrarySnapshot> {
     try {
       for (;;) {
@@ -137,33 +137,33 @@ export class SyncEngine {
     if (this.spotify.getAuthState().isConnected) {
       tasks.push(
         runPull(
-          'Spotify beğenilenler',
+          'Spotify liked songs',
           () => this.spotify.syncLikedSongs(),
           (tracks) => pulledByPlatform.push({ source: 'SPOTIFY', tracks })
         ),
-        runPull('Spotify listeler', () => this.spotify.syncUserPlaylists())
+        runPull('Spotify playlists', () => this.spotify.syncUserPlaylists())
       );
     }
 
     if (this.appleMusic.getAuthState().isConnected) {
       tasks.push(
         runPull(
-          'Apple Music şarkılar',
+          'Apple Music songs',
           () => this.appleMusic.syncLibrarySongs(),
           (tracks) => pulledByPlatform.push({ source: 'APPLE_MUSIC', tracks })
         ),
-        runPull('Apple Music listeler', () => this.appleMusic.syncUserPlaylists())
+        runPull('Apple Music playlists', () => this.appleMusic.syncUserPlaylists())
       );
     }
 
     if (this.ytMusic?.getAuthState().isConnected) {
       tasks.push(
         runPull(
-          'YouTube Music beğenilenler',
+          'YouTube Music liked songs',
           () => this.ytMusic!.syncLikedSongs(),
           (tracks) => pulledByPlatform.push({ source: 'YOUTUBE_MUSIC', tracks })
         ),
-        runPull('YouTube Music listeler', () => this.ytMusic!.syncUserPlaylists())
+        runPull('YouTube Music playlists', () => this.ytMusic!.syncUserPlaylists())
       );
     }
 
@@ -176,7 +176,7 @@ export class SyncEngine {
     // Cross-platform favorite mirroring for tracks newly liked on one connected account
     if (hadFavoritesBefore && this.store.getSettings().crossPlatformSync && connectedBefore.length > 1) {
       for (const group of pulledByPlatform) {
-        // YouTube'dan gelen beğeniler başka hesaplara kopyalanmaz (yalnızca içe aktarılır)
+        // Likes from YouTube are not copied to other accounts; they are imported only.
         if (group.source === 'YOUTUBE_MUSIC') {
           this.store.markFavoritesMirrored(group.tracks.map((t) => t.canonicalId));
           continue;
@@ -280,8 +280,8 @@ export class SyncEngine {
           this.store.linkPlaylistRemoteId(playlist.id, 'APPLE_MUSIC', created.id);
         }
       } catch (err) {
-        // Yerel liste kalır; neden uçbirime yazılır
-        console.warn(`Çalma listesi ${target} hesabında oluşturulamadı:`, err instanceof Error ? err.message : err);
+        // Keep the local playlist and log the reason to the console.
+        console.warn(`Could not create playlist in the ${target} account:`, err instanceof Error ? err.message : err);
       }
     }
     this.onSnapshotUpdated?.(this.store.getLibrarySnapshot());
@@ -313,11 +313,11 @@ export class SyncEngine {
    */
   async pushLocalPlaylistToConnected(playlistId: string): Promise<LibrarySnapshot> {
     const pl = this.store.getPlaylist(playlistId);
-    if (!pl) throw new Error('Çalma listesi bulunamadı.');
+    if (!pl) throw new Error('Playlist not found.');
 
     const targets = this.getWritableTargets();
     if (targets.length === 0) {
-      throw new Error('Eşitlenecek bağlı bir hesap bulunmuyor.');
+      throw new Error('No connected accounts to sync.');
     }
 
     for (const target of targets) {
@@ -415,7 +415,7 @@ export class SyncEngine {
       try {
         if (target === 'SPOTIFY' && this.spotify.getAuthState().isConnected) {
           const spId = await this.spotify.resolveSpotifyId(job.track);
-          if (!spId) throw new Error('Spotify eşleşmesi bulunamadı');
+          if (!spId) throw new Error('Spotify match not found');
           this.store.upsertTracks([{ ...job.track, spotifyId: spId }]);
 
           if (job.type === 'LIKE') {
@@ -434,7 +434,7 @@ export class SyncEngine {
 
         if (target === 'APPLE_MUSIC' && this.appleMusic.getAuthState().isConnected) {
           const appleId = await this.appleMusic.resolveCatalogId(job.track);
-          if (!appleId) throw new Error('Apple Music eşleşmesi bulunamadı');
+          if (!appleId) throw new Error('Apple Music match not found');
           this.store.upsertTracks([{ ...job.track, appleId }]);
 
           if (job.type === 'LIKE') {

@@ -46,7 +46,7 @@ export interface VideoResource {
 
 const base64Url = (buf: Buffer) => buf.toString('base64url');
 
-/** ISO 8601 süresi (PT1H2M3S) -> milisaniye */
+/** Converts an ISO 8601 duration (PT1H2M3S) to milliseconds. */
 export function parseIsoDurationMs(value = ''): number {
   const m = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(value);
   if (!m) return 0;
@@ -56,7 +56,7 @@ export function parseIsoDurationMs(value = ''): number {
 
 export function mapVideo(video: VideoResource): Track {
   const sn = video.snippet ?? {};
-  const channel = sn.channelTitle ?? 'Bilinmeyen Sanatçı';
+  const channel = sn.channelTitle ?? 'Unknown artist';
   const artist = channel.replace(/\s+-\s+Topic$/, '');
   const thumbs = sn.thumbnails ?? {};
   return {
@@ -71,9 +71,9 @@ export function mapVideo(video: VideoResource): Track {
 }
 
 /**
- * Google'ın masaüstü uygulamaları için resmi OAuth akışı: giriş kullanıcının kendi
- * tarayıcısında yapılır, yanıt 127.0.0.1'e döner (PKCE). ASIO parolayı veya çerezleri
- * görmez; yalnızca YouTube okuma izni alır.
+ * Official OAuth flow for Google desktop apps: the user signs in in their own
+ * browser and the response returns to 127.0.0.1 (PKCE). ASIO never sees the password
+ * or cookies; it only receives read access to YouTube.
  */
 export class GoogleYouTubeAccount {
   private server: http.Server | null = null;
@@ -94,15 +94,15 @@ export class GoogleYouTubeAccount {
   }
 
   async connect(clientIdInput?: string, clientSecretInput?: string): Promise<void> {
-    if (!this.store) throw new Error('Veri deposu yok.');
+    if (!this.store) throw new Error('Data store is unavailable.');
     const saved = this.store.getSecrets();
     const clientId = clientIdInput?.trim() || saved.googleClientId;
     const clientSecret = clientSecretInput?.trim() || saved.googleClientSecret;
     if (!clientId || !clientSecret) {
-      throw new Error('Google OAuth istemci kimliği ve istemci gizli anahtarı gerekli.');
+      throw new Error('Google OAuth client ID and client secret are required.');
     }
     if (!clientId.endsWith('.apps.googleusercontent.com')) {
-      throw new Error('İstemci kimliği ".apps.googleusercontent.com" ile bitmeli.');
+      throw new Error('The client ID must end with ".apps.googleusercontent.com".');
     }
 
     const verifier = base64Url(crypto.randomBytes(64));
@@ -132,10 +132,10 @@ export class GoogleYouTubeAccount {
       redirect_uri: redirectUri
     });
     if (!token.access_token || !token.refresh_token) {
-      throw new Error('Google kalıcı erişim anahtarı döndürmedi.');
+      throw new Error('Google did not return a refresh token.');
     }
     if (token.scope && !token.scope.split(' ').includes(YOUTUBE_READONLY_SCOPE)) {
-      throw new Error('YouTube okuma izni verilmedi. Tekrar bağlanıp izin kutusunu işaretle.');
+      throw new Error('YouTube read access was not granted. Reconnect and check the permission box.');
     }
 
     this.store.updateSecrets({
@@ -169,7 +169,7 @@ export class GoogleYouTubeAccount {
       let redirectUri = '';
       const server = http.createServer((req, res) => {
         const url = new URL(req.url ?? '/', redirectUri || 'http://127.0.0.1');
-        // state eşleşmeyen istekler (favicon, başka süreçler) akışı etkilemez
+        // Ignore requests with a mismatched state (such as favicons or other processes).
         if (url.searchParams.get('state') !== expectedState) {
           res.writeHead(404, { Connection: 'close' });
           res.end();
@@ -179,8 +179,8 @@ export class GoogleYouTubeAccount {
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', Connection: 'close' });
         res.end(
           `<!doctype html><meta charset="utf-8"><body style="background:#000;color:#fff;font-family:sans-serif;text-align:center;padding-top:30vh"><h2>ASIO</h2><p>${
-            code ? 'İzin alındı.' : 'İzin verilmedi.'
-          } Bu sekmeyi kapatıp ASIO'ya dönebilirsin.</p>`
+            code ? 'Access granted.' : 'Access denied.'
+          } You can close this tab and return to ASIO.</p>`
         );
         finish();
         if (code) resolve({ code, redirectUri });
@@ -188,7 +188,7 @@ export class GoogleYouTubeAccount {
       });
       const timer = setTimeout(() => {
         finish();
-        reject(new Error('Google girişi zaman aşımına uğradı.'));
+        reject(new Error('Google sign-in timed out.'));
       }, LOGIN_TIMEOUT_MS);
       const finish = () => {
         clearTimeout(timer);
@@ -220,7 +220,7 @@ export class GoogleYouTubeAccount {
     const data = (await resp.json().catch(() => ({}))) as TokenResponse;
     if (!resp.ok) {
       throw new Error(
-        `Google token hatası: ${data.error ?? `HTTP ${resp.status}`}${
+        `Google token error: ${data.error ?? `HTTP ${resp.status}`} ${
           data.error_description ? ` (${data.error_description})` : ''
         }`
       );
@@ -231,7 +231,7 @@ export class GoogleYouTubeAccount {
   private async getAccessToken(forceRefresh = false): Promise<string> {
     const s = this.store?.getSecrets();
     if (!s?.googleRefreshToken || !s.googleClientId || !s.googleClientSecret) {
-      throw new Error('YouTube hesabı bağlı değil.');
+      throw new Error('YouTube account is not connected.');
     }
     if (!forceRefresh && s.googleAccessToken && Date.now() < (s.googleExpiresAt ?? 0) - 60_000) {
       return s.googleAccessToken;
@@ -243,14 +243,14 @@ export class GoogleYouTubeAccount {
         refresh_token: s.googleRefreshToken,
         grant_type: 'refresh_token'
       });
-      if (!token.access_token) throw new Error('Google erişim anahtarı döndürmedi.');
+      if (!token.access_token) throw new Error('Google did not return an access token.');
       this.store!.updateSecrets({
         googleAccessToken: token.access_token,
         googleExpiresAt: Date.now() + (token.expires_in ?? 3600) * 1000
       });
       return token.access_token;
     } catch (err) {
-      // İzin iptal edilmiş veya süresi dolmuş: bağlantı kesik gösterilir
+      // If access was revoked or expired, show the account as disconnected.
       if (err instanceof Error && err.message.includes('invalid_grant')) {
         this.store!.clearYouTubeMusicTokens();
       }
@@ -308,7 +308,7 @@ export class GoogleYouTubeAccount {
     return res.items?.[0]?.snippet?.title;
   }
 
-  /** Beğenilen videolardan yalnızca "Müzik" kategorisindekiler. */
+  /** Only videos in the "Music" category from liked videos. */
   async fetchLikedMusic(): Promise<Track[]> {
     const videos = await this.listAll<VideoResource>(
       'videos',
@@ -332,7 +332,7 @@ export class GoogleYouTubeAccount {
         MAX_ITEMS_PER_LIST
       );
       const ids = items.map((i) => i.snippet?.resourceId?.videoId).filter((v): v is string => !!v);
-      // Süre ve kanal adı yalnızca videos.list'te var; silinmiş/gizli videolar dönmez
+      // Duration and channel name are available only in videos.list; deleted or private videos are omitted.
       const tracks: Track[] = [];
       for (let i = 0; i < ids.length; i += 50) {
         const page = await this.api<ApiPage<VideoResource>>('videos', {
@@ -342,7 +342,7 @@ export class GoogleYouTubeAccount {
         tracks.push(...(page.items ?? []).map(mapVideo));
       }
       if (tracks.length === 0) continue;
-      const title = list.snippet?.title ?? 'YouTube Listesi';
+      const title = list.snippet?.title ?? 'YouTube Playlist';
       result.push({
         id: `ytm:${list.id}`,
         title,

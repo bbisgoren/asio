@@ -1,11 +1,11 @@
 /**
- * Küçük karelerde 640px kapak indirip çözmek görsel başına ~1,6 MB bellek harcar.
- * Bilinen CDN adreslerini istenen boyuta çevirir; tanımadığı adrese dokunmaz.
+ * Downloading and decoding 640px artwork for small squares costs ~1.6 MB per image.
+ * Rewrites known CDN URLs to the requested size; leaves unknown URLs untouched.
  *
- * `size` ekran pikselidir: 36–44px'lik satır görselleri için 64, daha büyükler için 300.
+ * `size` is in screen pixels: 64 for 36–44px list thumbnails, 300 for larger covers.
  */
 export function thumbUrl(url: string, size: 64 | 300): string {
-  // Spotify albüm kapağı: boyut, görsel kimliğinin ön ekinde kodlu
+  // Spotify album artwork: size is encoded in the image ID prefix
   const spotify = /^(https:\/\/i\.scdn\.co\/image\/)ab67616d0000(?:b273|1e02|4851)(\w+)$/.exec(url);
   if (spotify) {
     return `${spotify[1]}ab67616d0000${size === 64 ? '4851' : '1e02'}${spotify[2]}`;

@@ -43,10 +43,10 @@ const SESSION_REFRESH_HARD_TIMEOUT_MS = 35_000;
 
 const MAX_WEB_PLAYLISTS = 50;
 const PLAYLIST_FETCH_CONCURRENCY = 4;
-/** Beğenilenler (syncLikedSongs çeker) ve "Daha sonra izlenecek bölümler" */
+/** Liked videos (fetched by syncLikedSongs) and "Watch later" playlists. */
 const SKIPPED_PLAYLIST_IDS = new Set(['VLLM', 'VLSE']);
 
-/** Sayfalanan içeriği taşıyan InnerTube kapları (öncelik sırasıyla). */
+/** InnerTube containers that hold paginated content (in priority order). */
 const TRACK_CONTAINER_KEYS = [
   'musicPlaylistShelfRenderer',
   'musicPlaylistShelfContinuation',
@@ -130,7 +130,7 @@ export function isMusicYouTubeCookieDomain(domain: string): boolean {
   );
 }
 
-/** HTTP 200 dönse bile döndürülmüş (eskimiş) Google çerezleri `logged_in: "0"` üretir. */
+/** Revoked (stale) Google cookies can produce `logged_in: "0"` even when HTTP returns 200. */
 export function isInnerTubeLoggedOut(root: unknown): boolean {
   const tracking = (root as { responseContext?: { serviceTrackingParams?: unknown } } | null)
     ?.responseContext?.serviceTrackingParams;
@@ -140,7 +140,7 @@ export function isInnerTubeLoggedOut(root: unknown): boolean {
   );
 }
 
-/** Arayüz düğmesi etiketlerini eler; geçerli bir hesap adı yoksa boş metin döner. */
+/** Filters out UI button labels; returns an empty string if no valid account name is available. */
 export function sanitizeYouTubeAccountName(raw: string): string {
   const name = raw.trim();
   return UI_LABELS_NOT_ACCOUNT_NAMES.has(name.toLocaleLowerCase('tr')) ? '' : name;
@@ -192,7 +192,7 @@ function waitForExit(child: ChildProcess, timeoutMs: number): Promise<void> {
   });
 }
 
-/** Önce nazikçe kapatır (dönen çerezler profile yazılsın), kapanmazsa süreci sonlandırır. */
+/** Closes gracefully first (so rotated cookies are written to the profile), then kills the process if needed. */
 async function closeHeadlessBrowser(child: ChildProcess, cdp: CdpClient | null): Promise<void> {
   if (cdp) {
     void cdp.send('Browser.close').catch(() => {});
@@ -256,7 +256,7 @@ export class YouTubeMusicService {
     };
   }
 
-  /** Profil klasörünü kilitleyen ve eski oturumu geri yazabilecek yenilemeyi durdurur. */
+  /** Stops a refresh that could lock the profile folder and restore an old session. */
   private async cancelSessionRefresh(): Promise<void> {
     this.abortSessionRefresh?.();
     await this.refreshSessionPromise;
@@ -264,8 +264,8 @@ export class YouTubeMusicService {
   }
 
   /**
-   * Google, `__Secure-1PSIDTS` / `SIDCC` çerezlerini sık döndürür. Giriş profilini
-   * görünmez tarayıcıda açıp güncel çerezleri alır.
+   * Google frequently rotates `__Secure-1PSIDTS` / `SIDCC` cookies. Opens the sign-in
+   * profile in a hidden browser and retrieves the updated cookies.
    */
   refreshWebSessionFromBrowserProfile(): Promise<boolean> {
     if (this.refreshSessionPromise) return this.refreshSessionPromise;
@@ -367,11 +367,11 @@ export class YouTubeMusicService {
     this.activeLoginCleanup?.();
     this.activeLoginCleanup = null;
     await this.account.revoke();
-    // Token silmeden hemen önce: araya giren bir yenileme oturumu geri yazamasın
+    // Prevent an in-flight refresh from restoring the session just before deleting the token.
     await this.cancelSessionRefresh();
     this.store?.clearYouTubeMusicTokens();
     try {
-      // Eski gömülü pencere girişinden ve tarayıcı profilinden kalan çerezler silinir
+      // Remove cookies left behind by the old embedded-window sign-in and browser profile.
       const ses = session.fromPartition(YT_MUSIC_PARTITION);
       void ses.clearStorageData({ storages: ['cookies', 'localstorage'] }).catch(() => {});
     } catch {
@@ -387,7 +387,7 @@ export class YouTubeMusicService {
 
   private async importCookiesIntoElectronSession(cookies: CdpCookie[]): Promise<void> {
     try {
-      // İstek filtresine dokunulmaz: yenileme, oynatıcı çalışırken de yapılabilir
+      // Leave the request filter untouched; refresh can run while the player is active.
       const ses = session.fromPartition(YT_MUSIC_PARTITION);
       for (const c of cookies) {
         if (!c.name || !c.domain) continue;
@@ -420,9 +420,9 @@ export class YouTubeMusicService {
   }
 
   /**
-   * Google gömülü WebView/Electron pencerelerini "Bu tarayıcı güvenli olmayabilir"
-   * hatasıyla reddettiği için sistemdeki gerçek Chrome/Edge penceresiyle oturum açar,
-   * ardından çerezleri ASIO'nun dahili oynatıcı oturumuna aktarır.
+   * Since Google rejects embedded WebView/Electron windows with a "This browser may not be secure"
+   * error, signs in through the system's real Chrome/Edge window, then transfers the cookies
+   * to ASIO's internal player session.
    */
   private async connectWithBrowserWindowLogin(browserPath: string): Promise<YouTubeMusicAuthState> {
     const profileDir = this.getLoginProfileDir();
@@ -468,12 +468,12 @@ export class YouTubeMusicService {
         else resolve(state!);
       };
 
-      this.activeLoginCleanup = () => finish(new Error('YouTube Music giriş penceresi kapatıldı.'));
+      this.activeLoginCleanup = () => finish(new Error('The YouTube Music sign-in window was closed.'));
 
       child.once('error', (err) => finish(err));
       child.once('exit', () => {
         if (!settled) {
-          finish(new Error('YouTube Music giriş penceresi kapatıldı.'));
+          finish(new Error('The YouTube Music sign-in window was closed.'));
         }
       });
 
@@ -532,7 +532,7 @@ export class YouTubeMusicService {
                 cdp.close();
               }
             } catch {
-              // Kullanıcı girişi tamamlayana kadar yoklamaya devam et
+              // Keep polling until the user finishes signing in.
             } finally {
               checking = false;
             }
@@ -548,7 +548,7 @@ export class YouTubeMusicService {
     });
   }
 
-  /** Spotify ile aynı tek tıkla YouTube Music Web girişi. */
+  /** One-click YouTube Music Web sign-in, like Spotify. */
   async connectWithWebLogin(): Promise<YouTubeMusicAuthState> {
     await this.cancelSessionRefresh();
     await this.openWebLogin();
@@ -556,7 +556,7 @@ export class YouTubeMusicService {
     return this.getAuthState();
   }
 
-  /** Eksik ya da arayüz etiketi olarak kaydedilmiş hesap adını `account_menu` ile düzeltir. */
+  /** Corrects a missing account name or one saved as a UI label using `account_menu`. */
   private async repairAccountName(): Promise<void> {
     if (!this.hasWebSession()) return;
     const stored = this.store?.getSecrets().ytMusicAccountName ?? '';
@@ -571,7 +571,7 @@ export class YouTubeMusicService {
     ).catch(() => null);
     const name = sanitizeYouTubeAccountName(parseAccountMenuName(root));
 
-    // İstek sürerken bağlantı kesilmiş olabilir
+    // The connection may have been lost while the request was in progress.
     if (!this.hasWebSession()) return;
     this.store?.updateSecrets({ ytMusicAccountName: name || DEFAULT_ACCOUNT_NAME });
   }
@@ -590,15 +590,15 @@ export class YouTubeMusicService {
 
     const browserPath = this.resolveBrowser();
     if (!browserPath) {
-      // Google, gömülü pencereleri "tarayıcı güvenli olmayabilir" diye reddeder
+      // Google rejects embedded windows as potentially insecure.
       throw new Error(
-        'YouTube Music girişi için Chromium tabanlı bir tarayıcı (Chrome, Edge, Brave veya Vivaldi) gerekli.'
+        'A Chromium-based browser (Chrome, Edge, Brave, or Vivaldi) is required to sign in to YouTube Music.'
       );
     }
     return this.connectWithBrowserWindowLogin(browserPath);
   }
 
-  /** İstemci bilgisi verilmişse resmi Google OAuth'u, aksi halde tek tıkla Web girişini açar. */
+  /** Uses official Google OAuth if client credentials are provided; otherwise opens one-click Web sign-in. */
   async connectWithGoogle(clientId?: string, clientSecret?: string): Promise<YouTubeMusicAuthState> {
     if (clientId?.trim() && clientSecret?.trim()) {
       await this.account.connect(clientId, clientSecret);
@@ -685,7 +685,7 @@ export class YouTubeMusicService {
     description?: string,
     videoIds: string[] = []
   ): Promise<{ id: string; title: string }> {
-    const cleanTitle = title.trim() || 'ASIO Listesi';
+    const cleanTitle = title.trim() || 'ASIO Playlist';
     const resp = await this.postInnerTube(
       'https://music.youtube.com/youtubei/v1/playlist/create?prettyPrint=false',
       {
@@ -701,7 +701,7 @@ export class YouTubeMusicService {
 
     const rawId = findFirstStringByKey(resp, 'playlistId');
     if (!rawId) {
-      throw new Error('YouTube Music çalma listesi oluşturulamadı.');
+      throw new Error('Could not create the YouTube Music playlist.');
     }
 
     if (videoIds.length > 100) {
@@ -881,7 +881,7 @@ export class YouTubeMusicService {
       );
 
     const songs = await search(SONGS_SEARCH_PARAMS);
-    // ISRC araması filtresiz tekrarlanmaz: çağıranlar ilk sonucu kesin eşleşme sayar
+    // Do not repeat an ISRC search without a filter; callers treat the first result as an exact match.
     if (ISRC_PATTERN.test(trimmed)) return songs.slice(0, limit);
     if (songs.length >= Math.min(limit, 5)) return songs.slice(0, limit);
 
@@ -899,7 +899,7 @@ export class YouTubeMusicService {
     const parsed = parseYouTubePlaylistUrl(rawUrl);
     if (!parsed) {
       throw new Error(
-        'Geçerli bir YouTube veya YouTube Music çalma listesi linki girin (ör. https://music.youtube.com/playlist?list=...)'
+        'Enter a valid YouTube or YouTube Music playlist link (for example, https://music.youtube.com/playlist?list=...)'
       );
     }
 
@@ -923,10 +923,10 @@ export class YouTubeMusicService {
 
     const tracks = parseBrowseTracks(root);
     if (tracks.length === 0) {
-      throw new Error('Bu YouTube çalma listesinde parça bulunamadı veya liste gizli.');
+      throw new Error('No tracks were found in this YouTube playlist, or the playlist is private.');
     }
 
-    const title = extractPlaylistTitle(root) ?? 'YouTube Music Listesi';
+    const title = extractPlaylistTitle(root) ?? 'YouTube Music Playlist';
     return {
       sourcePlatform: 'YOUTUBE_MUSIC',
       title,
@@ -965,7 +965,7 @@ export class YouTubeMusicService {
     return playlists;
   }
 
-  /** Bir browse sayfasını ve `continuation` token'larıyla gelen devam sayfalarını çeker. */
+  /** Fetches a browse page and continuation pages supplied with `continuation` tokens. */
   private async fetchBrowsePages(
     browseId: string,
     containerKeys: string[],
@@ -979,7 +979,7 @@ export class YouTubeMusicService {
     do {
       const root: Record<string, unknown> = await this.postInnerTube(
         token ? `${endpoint}&continuation=${encodeURIComponent(token)}` : endpoint,
-        // Yeni biçimdeki `continuationCommand` token'ı gövdede beklenir
+        // The token in the new `continuationCommand` format is expected in the body.
         { context: this.webRemixContext(), ...(token ? { continuation: token } : { browseId }) },
         WEB_REMIX_PROFILE,
         true
@@ -998,7 +998,7 @@ export class YouTubeMusicService {
     const pages = await this.fetchBrowsePages(browseId, TRACK_CONTAINER_KEYS, maxPages);
     const byId = new Map<string, Track>();
     for (const { root, containers } of pages) {
-      // Yalnızca liste kabı okunur: aynı sayfadaki öneriler listeye karışmaz
+      // Read only the playlist container so recommendations on the same page are not included.
       for (const track of parseBrowseTracks(containers.length > 0 ? containers : root)) {
         if (!byId.has(track.canonicalId)) byId.set(track.canonicalId, track);
       }
@@ -1042,7 +1042,7 @@ export class YouTubeMusicService {
             | undefined)
             ?.map((r) => r.text ?? '')
             .join('')
-            .trim() || 'YouTube Music Listesi';
+            .trim() || 'YouTube Music Playlist';
         const thumbs = (
           (item.thumbnailRenderer as Record<string, unknown> | undefined)?.musicThumbnailRenderer as
             | Record<string, unknown>
@@ -1056,7 +1056,7 @@ export class YouTubeMusicService {
         try {
           tracks = await this.fetchBrowseAllTracks(normalizedBrowseId);
         } catch (err) {
-          // Boş ya da yarım liste, kayıtlı tam listenin üzerine yazılmasın
+          // Do not overwrite a saved complete playlist with an empty or partial one.
           failures.push(err);
           return null;
         }
@@ -1212,7 +1212,7 @@ export class YouTubeMusicService {
   ): Promise<ResolvedAudioStream> {
     let lastErr: unknown;
 
-    // 1. Öncelikli yol: Gerçek Chromium BotGuard poToken + youtubei.js decipher (WEB / MWEB)
+    // 1. Preferred path: real Chromium BotGuard poToken + youtubei.js decipher (WEB / MWEB).
     const tokenBundle = await this.poTokens.getTokenBundle(videoId).catch(() => null);
     if (tokenBundle) {
       try {
@@ -1275,7 +1275,7 @@ export class YouTubeMusicService {
       }
     }
 
-    // 2. Yedek yol: Doğrudan InnerTube profilleri
+    // 2. Fallback path: direct InnerTube profiles.
     for (const profile of PLAYER_PROFILES) {
       try {
         const payload: Record<string, unknown> = {
@@ -1318,7 +1318,7 @@ export class YouTubeMusicService {
     }
 
     throw new Error(
-      `YouTube Music ses akışı çözümlenemedi (${videoId}): ${lastErr instanceof Error ? lastErr.message : String(lastErr)}`
+      `Could not resolve the YouTube Music audio stream (${videoId}): ${lastErr instanceof Error ? lastErr.message : String(lastErr)}`
     );
   }
 
@@ -1346,7 +1346,7 @@ export class YouTubeMusicService {
         ...authHeaders
       },
       body: JSON.stringify(payload),
-      // Aksi halde net.fetch, defaultSession çerez kavanozuyla elle verilen Cookie başlığını ezer
+      // Otherwise, net.fetch replaces the manually supplied Cookie header with defaultSession cookies.
       credentials: 'omit'
     });
 
@@ -1364,7 +1364,7 @@ export class YouTubeMusicService {
     return json;
   }
 
-  /** Paralel bir istek çerezleri çoktan yenilediyse yeni tarayıcı açmadan tekrar denenir. */
+  /** Retry without opening another browser if a concurrent request already refreshed the cookies. */
   private async recoverWebSession(sentCookies?: string): Promise<boolean> {
     const currentCookies = this.store?.getSecrets().ytMusicCookies;
     if (currentCookies && currentCookies !== sentCookies) return true;
@@ -1386,7 +1386,7 @@ function findPageContainers(root: unknown, keys: string[]): Array<Record<string,
   return [];
 }
 
-/** Eski (`nextContinuationData`) ve yeni (`continuationCommand`) token biçimlerini okur. */
+/** Reads the old (`nextContinuationData`) and new (`continuationCommand`) token formats. */
 function findContinuationToken(containers: Array<Record<string, unknown>>): string | null {
   for (const container of containers) {
     const legacy = findFirstStringByKey(container.continuations, 'continuation');
@@ -1538,7 +1538,7 @@ function parseBrowseTracks(root: unknown): Track[] {
 }
 
 const RESULT_TYPE_LABELS = new Set(['song', 'şarkı', 'video']);
-/** "1.2M plays", "12 B görüntüleme" gibi sayaçlar sanatçı ya da albüm adı değildir. */
+/** Counters such as "1.2M plays" or "12 B views" are not artist or album names. */
 const PLAY_COUNT_PATTERN =
   /^\d[\d.,]*\s*(?:\p{L}{1,3}\.?\s+)?(?:plays|views|oynatma|çalma|dinlenme|dinleme|görüntüleme|izlenme)$/iu;
 
@@ -1563,7 +1563,7 @@ function parseSubtitleMetadata(subtitleRuns: string[]): {
   );
 
   return {
-    primaryArtist: metaParts[0] ?? 'Bilinmeyen Sanatçı',
+    primaryArtist: metaParts[0] ?? 'Unknown artist',
     albumTitle: metaParts[1],
     durationMs
   };
@@ -1726,7 +1726,7 @@ export function parseDiscoverShelves(root: unknown): DiscoverSection[] {
       .map((r) => r.text ?? '')
       .join('')
       .trim();
-    const title = rawTitle || 'YouTube Music Keşfet';
+    const title = rawTitle || 'YouTube Music Discover';
     if (seenTitles.has(title)) continue;
 
     const songsFromResponsive = parseSearchTracks(shelf);

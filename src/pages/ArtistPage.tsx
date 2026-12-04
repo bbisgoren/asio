@@ -38,8 +38,8 @@ export function ArtistPage({ artistId }: { artistId: string }) {
       .then((page) => !cancelled && setData(page))
       .catch((err: unknown) => {
         if (cancelled) return;
-        logDev(`Sanatçı sayfası yüklenemedi: ${err instanceof Error ? err.message : String(err)}`, 'warn');
-        setError('Sanatçı bilgileri yüklenemedi. Spotify bağlantını kontrol edip tekrar dene.');
+        logDev(`Failed to load artist page: ${err instanceof Error ? err.message : String(err)}`, 'warn');
+        setError('Could not load artist details. Check your Spotify connection and try again.');
       });
     return () => {
       cancelled = true;
@@ -53,11 +53,11 @@ export function ArtistPage({ artistId }: { artistId: string }) {
     setData({ ...data, isFollowing: next });
     try {
       await getAsioBridge().catalog.setArtistFollowed(data.id, next);
-      showToast(next ? `${data.name} takip ediliyor` : `${data.name} takipten çıkarıldı`);
+      showToast(next ? `Following ${data.name}` : `Unfollowed ${data.name}`);
     } catch (err) {
       setData((cur) => (cur ? { ...cur, isFollowing: !next } : cur));
-      logDev(`Takip değiştirilemedi: ${err instanceof Error ? err.message : String(err)}`, 'warn');
-      showToast('Takip durumu değiştirilemedi.');
+      logDev(`Failed to update follow status: ${err instanceof Error ? err.message : String(err)}`, 'warn');
+      showToast('Could not update follow status.');
     } finally {
       setFollowBusy(false);
     }
@@ -83,13 +83,13 @@ export function ArtistPage({ artistId }: { artistId: string }) {
           )}
         </div>
         <div className="min-w-0 flex-1">
-          <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-asio-muted">Sanatçı</div>
+          <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-asio-muted">Artist</div>
           <h1 className="mt-2 truncate text-[28px] font-bold tracking-[-0.035em] text-asio-text sm:text-[40px]">
             {data.name}
           </h1>
           {typeof data.monthlyListeners === 'number' && (
             <p className="mt-1.5 text-[13px] tabular-nums text-asio-muted">
-              Aylık {formatCount(data.monthlyListeners)} dinleyici
+              {formatCount(data.monthlyListeners)} monthly listeners
             </p>
           )}
           <div className="mt-5 flex flex-wrap items-center gap-2.5">
@@ -100,17 +100,17 @@ export function ArtistPage({ artistId }: { artistId: string }) {
               className="flex h-10 items-center gap-2 rounded-full bg-asio-accent pl-4 pr-5 text-[13.5px] font-semibold text-asio-accent-ink transition hover:brightness-110 disabled:opacity-35"
             >
               <Play size={16} weight="fill" />
-              Çal
+              Play
             </button>
             <button
               type="button"
               disabled={data.topTracks.length === 0}
               onClick={() => void playQueue([...data.topTracks].sort(() => Math.random() - 0.5), 0)}
-              aria-label="Karıştır"
+              aria-label="Shuffle"
               className="flex h-10 items-center gap-2 rounded-full bg-white/[0.08] px-4 text-[13.5px] font-medium text-asio-text transition-colors hover:bg-white/[0.13] disabled:opacity-35"
             >
               <Shuffle size={16} />
-              <span className="hidden sm:inline">Karıştır</span>
+              <span className="hidden sm:inline">Shuffle</span>
             </button>
             <button
               type="button"
@@ -123,7 +123,7 @@ export function ArtistPage({ artistId }: { artistId: string }) {
                   : 'text-asio-text ring-1 ring-white/35 hover:ring-white/70'
               }`}
             >
-              {data.isFollowing ? 'Takip ediliyor' : 'Takip et'}
+              {data.isFollowing ? 'Following' : 'Follow'}
             </button>
           </div>
         </div>
@@ -131,8 +131,8 @@ export function ArtistPage({ artistId }: { artistId: string }) {
 
       <div className="px-2 sm:px-7">
         {data.topTracks.length > 0 && (
-          <section aria-label="Popüler">
-            <h2 className="mb-2 px-2 text-[19px] font-bold tracking-[-0.02em] text-asio-text">Popüler</h2>
+          <section aria-label="Popular">
+            <h2 className="mb-2 px-2 text-[19px] font-bold tracking-[-0.02em] text-asio-text">Popular</h2>
             <TrackList tracks={top} />
             {data.topTracks.length > TOP_COLLAPSED && (
               <button
@@ -140,7 +140,7 @@ export function ArtistPage({ artistId }: { artistId: string }) {
                 onClick={() => setShowAllTop((v) => !v)}
                 className="ml-2 mt-2 text-[13px] font-semibold text-asio-muted hover:text-white"
               >
-                {showAllTop ? 'Daha az göster' : 'Daha fazla göster'}
+                {showAllTop ? 'Show less' : 'Show more'}
               </button>
             )}
           </section>
@@ -149,21 +149,21 @@ export function ArtistPage({ artistId }: { artistId: string }) {
 
       <div className="px-4 sm:px-9">
         {data.albums.length > 0 && (
-          <Shelf title="Albümler">
+          <Shelf title="Albums">
             {data.albums.map((album) => (
               <AlbumCard key={album.id} album={album} onOpen={openAlbum} />
             ))}
           </Shelf>
         )}
         {data.singles.length > 0 && (
-          <Shelf title="Single ve EP'ler">
+          <Shelf title="Singles and EPs">
             {data.singles.map((album) => (
               <AlbumCard key={album.id} album={album} onOpen={openAlbum} />
             ))}
           </Shelf>
         )}
         {data.related.length > 0 && (
-          <Shelf title="Hayranların bunları da dinliyor">
+          <Shelf title="Fans also like">
             {data.related.slice(0, 12).map((artist) => (
               <ArtistCard key={artist.id} artist={{ ...artist, imageUrl: artist.imageUrl && thumbUrl(artist.imageUrl, 300) }} onOpen={openArtist} />
             ))}

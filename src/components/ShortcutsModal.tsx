@@ -3,21 +3,21 @@ import { Keyboard, X } from '@phosphor-icons/react';
 import { useAppStore } from '../store/useAppStore';
 
 const SHORTCUTS: Array<{ keys: string[]; label: string }> = [
-  { keys: ['Boşluk'], label: 'Oynat / Duraklat' },
-  { keys: ['Ctrl', 'K'], label: 'Hızlı Arama' },
-  { keys: ['Ctrl', '→'], label: 'Sonraki Şarkı' },
-  { keys: ['Ctrl', '←'], label: 'Önceki Şarkı' },
-  { keys: ['M'], label: 'Sesi Kapat / Aç' },
-  { keys: ['←', '→'], label: '5 saniye geri / ileri sar' },
-  { keys: ['Ctrl', '↑ ↓'], label: 'Sesi artır / azalt' },
-  { keys: ['S'], label: 'Karıştır' },
-  { keys: ['R'], label: 'Tekrar' },
-  { keys: ['F'], label: 'Tam ekran' },
-  { keys: ['L'], label: 'Şarkı sözleri' },
-  { keys: ['Q'], label: 'Sıra paneli' },
-  { keys: ['Alt', '← →'], label: 'Sayfada geri / ileri' },
-  { keys: ['?'], label: 'Klavye Kısayolları' },
-  { keys: ['Esc'], label: 'Tam Ekran / Pencereyi Kapat' }
+  { keys: ['Space'], label: 'Play / pause' },
+  { keys: ['Ctrl', 'K'], label: 'Quick search' },
+  { keys: ['Ctrl', '→'], label: 'Next song' },
+  { keys: ['Ctrl', '←'], label: 'Previous song' },
+  { keys: ['M'], label: 'Mute / unmute' },
+  { keys: ['←', '→'], label: 'Seek back / forward 5 seconds' },
+  { keys: ['Ctrl', '↑ ↓'], label: 'Volume up / down' },
+  { keys: ['S'], label: 'Shuffle' },
+  { keys: ['R'], label: 'Repeat' },
+  { keys: ['F'], label: 'Fullscreen' },
+  { keys: ['L'], label: 'Lyrics' },
+  { keys: ['Q'], label: 'Queue panel' },
+  { keys: ['Alt', '← →'], label: 'Navigate back / forward' },
+  { keys: ['?'], label: 'Keyboard shortcuts' },
+  { keys: ['Esc'], label: 'Exit fullscreen / close window' }
 ];
 
 export function ShortcutsModal() {
@@ -39,7 +39,7 @@ export function ShortcutsModal() {
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Klavye kısayolları"
+      aria-label="Keyboard shortcuts"
       onClick={() => toggleShortcutsModal(false)}
       className="asio-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm"
     >
@@ -53,13 +53,13 @@ export function ShortcutsModal() {
               <Keyboard size={18} />
             </div>
             <h3 className="text-base font-semibold tracking-tight text-asio-text">
-              Klavye Kısayolları
+              Keyboard shortcuts
             </h3>
           </div>
           <button
             type="button"
             onClick={() => toggleShortcutsModal(false)}
-            aria-label="Kapat"
+            aria-label="Close"
             className="flex h-7 w-7 items-center justify-center rounded-full text-asio-faint transition-colors hover:bg-white/10 hover:text-white"
           >
             <X size={16} />

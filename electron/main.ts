@@ -46,10 +46,10 @@ let deviceControl: DeviceControlService;
 const folderWatchers = new Map<string, fs.FSWatcher>();
 const folderWatchTimers = new Map<string, ReturnType<typeof setTimeout>>();
 let discoverCache: DiscoverFeed | null = null;
-/** Tüm oynatıcılar için ortak, monoton istek sayacı: son istek kazanır. */
+/** Shared monotonic request counter for all players: the latest request wins. */
 let playbackGeneration = 0;
 
-/** Yeni oynatma/durdurma isteği başlatır; dönen işlev isteğin eskiyip eskimediğini söyler. */
+/** Starts a new play/stop request; the returned function indicates whether the request is stale. */
 function beginPlaybackRequest(): () => boolean {
   const generation = ++playbackGeneration;
   return () => generation !== playbackGeneration;
@@ -167,13 +167,13 @@ function setupTray(): void {
     };
     tray.setContextMenu(
       Menu.buildFromTemplate([
-        { label: "ASIO'yu Göster", click: showMainWindow },
+        { label: 'Show ASIO', click: showMainWindow },
         { type: 'separator' },
-        { label: 'Oynat / Duraklat', click: () => sendMedia('toggle') },
-        { label: 'Sonraki Şarkı', click: () => sendMedia('next') },
-        { label: 'Önceki Şarkı', click: () => sendMedia('prev') },
+        { label: 'Play / Pause', click: () => sendMedia('toggle') },
+        { label: 'Next song', click: () => sendMedia('next') },
+        { label: 'Previous song', click: () => sendMedia('prev') },
         { type: 'separator' },
-        { label: 'Çıkış', click: () => app.quit() }
+        { label: 'Quit', click: () => app.quit() }
       ])
     );
     tray.on('click', showMainWindow);
@@ -192,7 +192,7 @@ function sendMediaAction(action: 'toggle' | 'next' | 'prev'): void {
   }
 }
 
-/** Ayarlar'daki sistem davranışlarını uygular (açılışta ve her değişiklikte). */
+/** Applies the system behavior settings at startup and whenever they change. */
 function applySystemSettings(): void {
   const settings = store.getSettings();
   globalShortcut.unregisterAll();
@@ -201,7 +201,7 @@ function applySystemSettings(): void {
     globalShortcut.register('MediaNextTrack', () => sendMediaAction('next'));
     globalShortcut.register('MediaPreviousTrack', () => sendMediaAction('prev'));
   }
-  // Geliştirme sürümünde kayıt electron.exe'yi başlatırdı
+  // In development, the setting would launch electron.exe.
   if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: settings.launchAtLogin });
 }
 
@@ -213,7 +213,7 @@ function createWindow(): void {
   mainWindow = new BrowserWindow({
     width: 1280,
     height: 820,
-    // Pencere 720px altına indiğinde arayüz mobil düzene geçer.
+    // The UI switches to its mobile layout when the window is narrower than 720px.
     minWidth: 360,
     minHeight: 560,
     show: false,
@@ -231,7 +231,7 @@ function createWindow(): void {
 
   let shown = false;
   const showWindowOnce = () => {
-    // Otomatik doğrulama için pencere hiç gösterilmez
+    // Keep the window hidden for automated verification.
     if (process.env.ASIO_HIDDEN === '1') return;
     if (shown || !mainWindow || mainWindow.isDestroyed()) return;
     shown = true;
@@ -253,7 +253,7 @@ function createWindow(): void {
     : (process.env.VITE_DEV_SERVER_URL ?? 'http://localhost:5173');
   const appUrls = [pathToFileURL(indexPath).href, ...(devUrl ? [devUrl] : [])];
 
-  // Uygulama içinde yeni pencere açılmaz; HTTPS bağlantıları sistem tarayıcısına gider
+  // Do not open new windows in the app; send HTTPS links to the system browser.
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (isSafeExternalUrl(url)) void shell.openExternal(url);
     return { action: 'deny' };
@@ -291,7 +291,7 @@ function registerIpcHandlers(): void {
   });
   ipcMain.handle('window:close', () => mainWindow?.close());
   let boundsBeforeMini: Electron.Rectangle | null = null;
-  // Mini oynatıcı: küçük, hep üstte pencere (arayüz mobil düzene geçer)
+  // Mini player: a small always-on-top window (the UI switches to its mobile layout).
   ipcMain.handle('window:toggleMini', () => {
     if (!mainWindow || mainWindow.isDestroyed()) return false;
     if (boundsBeforeMini) {
@@ -374,7 +374,7 @@ function registerIpcHandlers(): void {
   });
 
   // Unified Search (Local + Spotify + YouTube Music)
-  // Spotify kataloğu: sanatçı ve albüm sayfaları, geniş arama
+  // Spotify catalog: artist and album pages, broad search.
   const text = (value: unknown, max = 200) => String(value ?? '').trim().slice(0, max);
   ipcMain.handle('catalog:saved', () => spotify.getSavedLibrary());
   ipcMain.handle('catalog:search', (_e, query: string) => spotify.searchCatalog(text(query)));
@@ -425,7 +425,7 @@ function registerIpcHandlers(): void {
 
     let tracks: Track[] = [];
     if (filter === 'SPOTIFY') {
-      // Bağlantı yönlendirmesini arayüz gösterir
+      // The UI handles the connection redirect.
       if (!spotify.getAuthState().isConnected) return [];
       tracks = await spotify.searchTracks(trimmed);
     } else if (filter === 'YOUTUBE_MUSIC') {
@@ -533,9 +533,9 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle('library:createPlaylist', async (_e, title: string, description?: string, target?: string) => {
     const created = store.createLocalPlaylist(String(title ?? ''), description);
-    // ASIO listesi hiçbir hesaba yazılmaz; hesap yalnız kullanıcı seçerse kullanılır
+    // The ASIO playlist is not written to any account; use an account only when the user selects it.
     if (target === 'SPOTIFY' || target === 'APPLE_MUSIC') {
-      // Sonuç beklenir: arayüz hesaba eklenip eklenmediğini bildirir
+      // Wait for the result so the UI can report whether it was added to the account.
       await syncEngine.syncCreatePlaylist(created, target).catch(() => {});
     }
     return getSnapshot();
@@ -606,13 +606,13 @@ function registerIpcHandlers(): void {
     return getSnapshot();
   });
 
-  // Local Music ("Bilgisayarım")
+  // Local Music ("My Computer")
   ipcMain.handle('local:pickFiles', async () => {
     const extensions = Array.from(SUPPORTED_AUDIO_EXTENSIONS).map((ext) => ext.slice(1));
     const res = await dialog.showOpenDialog(mainWindow ?? undefined!, {
-      title: 'Müzik dosyalarını seç',
+      title: 'Select music files',
       properties: ['openFile', 'multiSelections'],
-      filters: [{ name: 'Ses Dosyaları', extensions }]
+      filters: [{ name: 'Audio files', extensions }]
     });
     if (res.canceled || res.filePaths.length === 0) {
       return { addedCount: 0, snapshot: getSnapshot() };
@@ -626,7 +626,7 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle('local:pickFolder', async () => {
     const res = await dialog.showOpenDialog(mainWindow ?? undefined!, {
-      title: 'Müzik klasörü seç',
+      title: 'Select a music folder',
       properties: ['openDirectory']
     });
     if (res.canceled || res.filePaths.length === 0) {
@@ -701,7 +701,7 @@ function registerIpcHandlers(): void {
 
   // Playback & Resolver
   ipcMain.handle('playback:prepareTrackUrl', async (_e, track: Track, via?: 'ytmusic') => {
-    // YouTube Music / Bilgisayarım oynatılırken diğer gömülü motorlar bellekte kalmaz
+    // Other embedded engines are not kept in memory while YouTube Music / My Computer is playing.
     beginPlaybackRequest();
     spotify.releaseEmbeddedEngine();
     ytMusicWeb.stop();
@@ -728,16 +728,16 @@ function registerIpcHandlers(): void {
   ipcMain.handle('playback:bindLocalFile', async (_e, track: Track) => {
     const extensions = Array.from(SUPPORTED_AUDIO_EXTENSIONS).map((ext) => ext.slice(1));
     const res = await dialog.showOpenDialog(mainWindow ?? undefined!, {
-      title: `"${track.title}" için ses dosyası seç`,
+      title: `Select an audio file for "${track.title}"`,
       properties: ['openFile'],
-      filters: [{ name: 'Ses Dosyaları', extensions }]
+      filters: [{ name: 'Audio files', extensions }]
     });
     if (res.canceled || res.filePaths.length === 0) {
       return { track: undefined, snapshot: getSnapshot() };
     }
     const scanned = scanAudioFile(res.filePaths[0]);
     if (!scanned) {
-      throw new Error('Seçilen ses dosyası okunamadı.');
+      throw new Error('The selected audio file could not be read.');
     }
     const merged: Track = {
       ...track,
@@ -783,7 +783,7 @@ function registerIpcHandlers(): void {
     ) => {
       const isStale = beginPlaybackRequest();
       ytMusicWeb.stop();
-      // Servis, daha yeni bir istek geldiğinde kendi playSeq'i ile motoru başlatmaz
+      // The service does not start the engine if a newer request arrives.
       const result = await spotify.playTrackForAsio(
         track,
         positionMs,
@@ -820,13 +820,13 @@ function registerIpcHandlers(): void {
       spotify.releaseEmbeddedEngine();
       store.upsertTracks([track]);
       const videoId = await matcher.resolveVideoId(track).catch(() => '');
-      // Eşleştirme sürerken başka şarkı istendiyse motor hiç başlatılmaz
+      // Do not start the engine if another song was requested while matching.
       if (isStale()) return { ok: false, errorCode: 'SUPERSEDED' };
       if (!videoId) {
         return {
           ok: false,
           errorCode: 'TRACK_NOT_FOUND',
-          message: 'Bu şarkı YouTube Music kataloğunda bulunamadı.'
+          message: 'This song could not be found in the YouTube Music catalog.'
         };
       }
       const result = await ytMusicWeb.play(videoId, positionMs, volumePercent, playbackRate);
@@ -842,7 +842,7 @@ function registerIpcHandlers(): void {
   ipcMain.handle('playback:ytmusic:rate', (_e, rate: number) => ytMusicWeb.setPlaybackRate(rate));
   ipcMain.handle('playback:ytmusic:state', () => ytMusicWeb.getStatus());
   ipcMain.handle('playback:ytmusic:stop', () => {
-    // Açık durdurma, henüz motoru başlatmamış bekleyen isteği de iptal eder
+    // An explicit stop also cancels a pending request whose engine has not started yet.
     beginPlaybackRequest();
     ytMusicWeb.stop();
   });
@@ -860,7 +860,7 @@ function registerIpcHandlers(): void {
     const spMem: SpotifyEngineMemory = await spotify
       .getEmbeddedMemoryUsage()
       .catch(() => ({ mb: 0, processCount: 0 }));
-    // privateBytes (yalnızca Windows) paylaşılan DLL belleğini süreç başına tekrar saymaz.
+    // privateBytes (Windows only) does not count shared DLL memory once per process.
     const asioKb = app
       .getAppMetrics()
       .reduce((sum, m) => sum + (m.memory?.privateBytes ?? m.memory?.workingSetSize ?? 0), 0);
@@ -883,7 +883,7 @@ function registerIpcHandlers(): void {
       applySystemSettings();
     }
     if (prev.lanControl !== next.lanControl) toggleLanControl(next.lanControl);
-    // Spotify kaynağından (veya gerçek moddan) çıkılırken bekleyen onay da iptal edilir
+    // Cancel pending consent when leaving the Spotify source (or real mode).
     if (
       (prev.preferredPrimarySource === 'spotify' && next.preferredPrimarySource !== 'spotify') ||
       (next.demoMode && !prev.demoMode)
@@ -902,7 +902,7 @@ function registerIpcHandlers(): void {
     return next;
   });
 
-  // ASIO Cihaz Kontrol Sistemi
+  // ASIO Device Control System.
   ipcMain.handle('devices:info', () => deviceControl.getLocalInfo());
   ipcMain.handle('devices:regeneratePin', () => deviceControl.regeneratePin());
   ipcMain.handle('devices:list', () => deviceControl.getDevices());
@@ -926,9 +926,9 @@ function registerIpcHandlers(): void {
 
 app.commandLine.appendSwitch('disable-blink-features', 'AutomationControlled');
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
-// Bellek bütçesi (ölçüm: 267 şarkılık listede 310 MB -> ~126 MB): GPU sürecinin
-// ~110 MB'lik donanım hızlandırması kapatılır ve V8 hız yerine boyutu önceler.
-// Bedeli: yoğun kaydırma/animasyonda CPU kullanımı artar.
+// Memory budget (measured: 310 MB -> ~126 MB for a 267-song playlist): disable the GPU process's
+// ~110 MB hardware acceleration and make V8 prioritize size over speed.
+// Tradeoff: CPU usage increases during intensive scrolling and animation.
 app.disableHardwareAcceleration();
 app.commandLine.appendSwitch('js-flags', '--optimize-for-size');
 
@@ -956,7 +956,7 @@ app.whenReady().then(async () => {
   const startLanControl = async () => {
     if (lanRunning) return;
     lanRunning = true;
-    // Cihaz kontrolü açılamasa da (ör. tüm portlar dolu) uygulama açılmalı
+    // The app should start even if device control cannot (for example, if all ports are in use).
     await deviceControl.start({
     onDevicesUpdated: (devices) => {
       if (mainWindow && !mainWindow.isDestroyed()) {
@@ -976,8 +976,8 @@ app.whenReady().then(async () => {
       }
     }
     }).catch((err) => {
-    // Cihaz kontrolü açılamasa da (ör. tüm portlar dolu) uygulama açılmalı
-    console.error('Cihaz Kontrol Sistemi başlatılamadı:', err);
+    // The app should start even if device control cannot (for example, if all ports are in use).
+    console.error('Device Control System failed to start:', err);
   });
   };
   toggleLanControl = (enabled) => {

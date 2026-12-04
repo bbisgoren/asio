@@ -23,15 +23,15 @@ export interface CdpCookie {
 }
 
 /**
- * Sistemde kurulu gerçek Chromium tarayıcısını bulur (`ASIO_CHROME_PATH` önceliklidir).
- * Spotify Widevine için `edge-first`, Google oturum açma için `chrome-first` kullanılır.
- * Brave yalnız Google girişinde sayılır: Spotify'ın istediği Widevine bileşeni onda yoktur.
+ * Finds the installed Chromium browser (`ASIO_CHROME_PATH` takes precedence).
+ * Uses `edge-first` for Spotify Widevine and `chrome-first` for Google sign-in.
+ * Brave is considered only for Google sign-in because it lacks Spotify's required Widevine component.
  */
 export function resolveChromiumBrowser(order: BrowserOrder = 'edge-first'): string | null {
   const fromEnv = process.env.ASIO_CHROME_PATH?.trim();
   if (fromEnv && fs.existsSync(fromEnv)) return fromEnv;
 
-  // Google girişi kullanıcının varsayılan tarayıcısıyla açılır
+  // Open Google sign-in in the user's default browser.
   if (order === 'chrome-first') {
     const preferred = defaultChromiumBrowser();
     if (preferred) return preferred;
@@ -72,10 +72,10 @@ export function resolveChromiumBrowser(order: BrowserOrder = 'edge-first'): stri
   return null;
 }
 
-/** ASIO'nun giriş için yönetebildiği (CDP destekli) tarayıcı dosyaları. */
+/** Browser executables ASIO can control for sign-in (CDP-supported). */
 const AUTOMATABLE_BROWSERS = new Set(['chrome.exe', 'msedge.exe', 'brave.exe', 'vivaldi.exe', 'chromium.exe']);
 
-/** Kayıt defterindeki açma komutundan (`"C:\...\brave.exe" --single-argument %1`) exe yolunu alır. */
+/** Extracts the executable path from the registered open command (`"C:\...\brave.exe" --single-argument %1`). */
 export function parseBrowserCommand(command: string): string | null {
   const match = /^\s*(?:"([^"]+\.exe)"|(.+?\.exe))/i.exec(command);
   const exe = match?.[1] ?? match?.[2];
@@ -97,7 +97,7 @@ function readRegistryValue(key: string, name: string | null): string | null {
   }
 }
 
-/** Windows'un varsayılan tarayıcısı; Chromium tabanlı değilse (ör. Firefox) null. */
+/** The Windows default browser, or null if it is not Chromium-based (for example, Firefox). */
 export function defaultChromiumBrowser(): string | null {
   if (process.platform !== 'win32') return null;
   const progId = readRegistryValue(
@@ -147,7 +147,7 @@ export function waitForDevToolsEndpoint(
       child.stderr?.off('data', onData);
       child.off('error', onErr);
       child.off('exit', onExit);
-      // Boşaltılmayan stderr pipe'ı dolunca Windows'ta Chrome/Edge donar
+      // Chrome and Edge freeze on Windows if an unread stderr pipe fills up.
       child.stderr?.resume();
     };
     const done = (err: Error | null, info?: { port: number; wsUrl: string }) => {
@@ -159,7 +159,7 @@ export function waitForDevToolsEndpoint(
     };
 
     const timer = setTimeout(
-      () => done(new Error(`Tarayıcı DevTools zaman aşımı (${stderrTail.slice(-240)})`)),
+      () => done(new Error(`Browser DevTools timed out (${stderrTail.slice(-240)})`)),
       timeoutMs
     );
 
@@ -178,7 +178,7 @@ export function waitForDevToolsEndpoint(
     };
     const onErr = (err: Error) => done(err);
     const onExit = (code: number | null) => {
-      done(new Error(`Tarayıcı erken kapandı (kod ${code ?? 'null'}): ${stderrTail.slice(-240)}`));
+      done(new Error(`Browser exited early (code ${code ?? 'null'}): ${stderrTail.slice(-240)}`));
     };
 
     const portPoller = setInterval(() => {
@@ -210,7 +210,7 @@ export async function connectCdpSocket(wsUrl: string, timeoutMs = 10_000): Promi
       } catch {
         // ignore
       }
-      reject(new Error('CDP WebSocket bağlantı zaman aşımı'));
+      reject(new Error('CDP WebSocket connection timed out.'));
     }, timeoutMs);
     socket.once('open', () => {
       clearTimeout(timer);
@@ -259,7 +259,7 @@ export class CdpClient {
 
     ws.on('close', () => {
       for (const entry of this.pending.values()) {
-        entry.reject(new Error('CDP bağlantısı kapandı'));
+        entry.reject(new Error('CDP connection closed.'));
       }
       this.pending.clear();
     });
@@ -272,7 +272,7 @@ export class CdpClient {
 
   send(method: string, params: Record<string, unknown> = {}): Promise<unknown> {
     if (this.ws.readyState !== NodeWebSocket.OPEN) {
-      return Promise.reject(new Error('CDP soketi açık değil'));
+      return Promise.reject(new Error('CDP socket is not open.'));
     }
     const id = this.nextId++;
     return new Promise((resolve, reject) => {

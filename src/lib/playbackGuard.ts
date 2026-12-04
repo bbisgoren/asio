@@ -1,6 +1,6 @@
 /**
- * Seek veya oynat/duraklat komutundan sonra motor bir süre eski durumu bildirebilir.
- * Bu kurallar, motor hedefe ulaşana ya da süre dolana kadar eski raporları yok sayar.
+ * After a seek or play/pause command, the engine may briefly keep reporting the old state.
+ * These rules ignore stale reports until the engine catches up or the lock expires.
  */
 export const SEEK_LOCK_MS = 2000;
 export const PLAY_STATE_LOCK_MS = 2000;
@@ -32,7 +32,7 @@ export function evaluateSeek(
 ): SeekVerdict {
   if (!pending) return 'none';
   const elapsed = Math.max(0, now - pending.issuedAt);
-  // Üst sınır, hedeften sonra çalınan süreyi (en fazla 1.5x hız) da kapsar
+  // Upper bound also covers playback elapsed since the target (up to 1.5x speed)
   const reached =
     reportedMs >= pending.targetMs - SEEK_TOLERANCE_MS &&
     reportedMs <= pending.targetMs + elapsed * 1.5 + SEEK_TOLERANCE_MS;
@@ -41,12 +41,12 @@ export function evaluateSeek(
 }
 
 export interface ReportVerdict {
-  /** true ise rapor eskidir; tamamı yok sayılmalı. */
+  /** When true, the report is stale and should be ignored completely. */
   stale: boolean;
   guard: PlaybackGuard;
-  /** Bu raporla doğrulanan seek hedefi. */
+  /** Seek target confirmed by this report. */
   settledSeekMs: number | null;
-  /** Bu raporla doğrulanan oynat/duraklat durumu. */
+  /** Play/pause state confirmed by this report. */
   settledPlaying: boolean | null;
 }
 

@@ -12,13 +12,13 @@ import { LocalDataStore } from '../electron/services/store';
 import type { RemoteCommandPayload, RemotePlaybackState, Track } from '../electron/types';
 
 const TOKEN = 'test-incoming-token';
-const SECRET = 'bu dosya eş cihaza gitmemeli';
+const SECRET = 'this file must not be sent to a peer device';
 
 function peerTrack(canonicalId: string, localPath: string): Track {
-  return { canonicalId, title: 'Eş parça', artists: [], durationMs: 1000, localPath };
+  return { canonicalId, title: 'Peer track', artists: [], durationMs: 1000, localPath };
 }
 
-/** UDP keşfi başlatmadan yalnız HTTP/WS sunucusunu açar. */
+/** Starts only the HTTP/WS server without launching UDP discovery. */
 async function withService(
   run: (ctx: {
     dir: string;
@@ -30,7 +30,7 @@ async function withService(
   }) => Promise<void>
 ): Promise<void> {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'asio-device-'));
-  const secretFile = path.join(dir, 'gizli.txt');
+  const secretFile = path.join(dir, 'secret.txt');
   fs.writeFileSync(secretFile, SECRET, 'utf8');
   const store = new LocalDataStore(dir);
   const service = new DeviceControlService(store);
@@ -43,7 +43,7 @@ async function withService(
   internals.onIncomingCommand = (command) => commands.push(command);
   store.upsertPairedDevice({
     deviceId: 'peer-1',
-    deviceName: 'Test Telefon',
+    deviceName: 'Test Phone',
     platform: 'android',
     host: '127.0.0.1',
     port: 1,
@@ -99,16 +99,16 @@ test('LAN commands drop local paths sent by the peer', async () => {
 
 test('/api/stream refuses files that are not scanned local audio', async () => {
   await withService(async ({ dir, secretFile, store, request }) => {
-    // Eski sürümde kaydedilmiş zehirli kayıt: yerel kitaplıkta değil
+    // Poisoned record saved by an older version: not in the local library
     store.upsertTracks([peerTrack('evil:stored', secretFile)]);
     assert.equal((await request('/api/stream?id=evil:stored')).status, 404);
 
-    // Yerel kitaplık kimliğinde olsa bile ses dosyası değilse sunulmaz
+    // Even with a local library ID, non-audio files are not served
     store.addLocalFiles([peerTrack('evil:listed', secretFile)]);
     assert.equal((await request('/api/stream?id=evil:listed')).status, 404);
 
-    // Ses uzantılı ama kullanıcının eklemediği dosya da sunulmaz
-    const strayAudio = path.join(dir, 'eklenmemis.flac');
+    // Audio-extension files not added by the user are not served either
+    const strayAudio = path.join(dir, 'unadded.flac');
     fs.writeFileSync(strayAudio, 'fLaC-stray');
     store.upsertTracks([peerTrack('evil:stray', strayAudio)]);
     assert.equal((await request('/api/stream?id=evil:stray')).status, 404);
@@ -117,8 +117,8 @@ test('/api/stream refuses files that are not scanned local audio', async () => {
 
 test('/api/stream still serves scanned local audio and keeps its path on peer merge', async () => {
   await withService(async ({ dir, secretFile, store, request }) => {
-    const audioFile = path.join(dir, 'parca.flac');
-    fs.writeFileSync(audioFile, 'fLaC-ses-verisi');
+    const audioFile = path.join(dir, 'track.flac');
+    fs.writeFileSync(audioFile, 'fLaC-audio-data');
     const scanned = scanAudioFile(audioFile);
     assert.ok(scanned);
     store.addLocalFiles([scanned]);
@@ -132,7 +132,7 @@ test('/api/stream still serves scanned local audio and keeps its path on peer me
 
     const stream = await request(`/api/stream?id=${encodeURIComponent(scanned.canonicalId)}`);
     assert.equal(stream.status, 200);
-    assert.equal(await stream.text(), 'fLaC-ses-verisi');
+    assert.equal(await stream.text(), 'fLaC-audio-data');
   });
 });
 
@@ -234,8 +234,8 @@ test('unpair ends the authenticated inbound socket and revokes HTTP access', asy
 
 test('local stream links carry only per-track permission and peer links are dropped on export', async () => {
   await withService(async ({ dir, store, service, request }) => {
-    const audioFile = path.join(dir, 'paylasilan.flac');
-    fs.writeFileSync(audioFile, 'fLaC-paylasilan');
+    const audioFile = path.join(dir, 'shared.flac');
+    fs.writeFileSync(audioFile, 'fLaC-shared');
     const scanned = scanAudioFile(audioFile);
     assert.ok(scanned);
     store.addLocalFiles([scanned]);
@@ -279,7 +279,7 @@ test('parallel pairing requests cannot bypass the PIN attempt limit', async () =
     const pin = store.getDeviceControlIdentity().pin;
     const wrongPin = pin === '000000' ? '111111' : '000000';
     const body = JSON.stringify({ deviceId: 'attacker', reverseToken: 'x', pin: wrongPin });
-    // Başlıklar önce gider, gövdeler hepsi sunucuya ulaştıktan sonra gönderilir
+    // Send headers first, then send all bodies after every request has reached the server
     const pending = Array.from({ length: 20 }, () => {
       const req = http.request({
         host: '127.0.0.1',

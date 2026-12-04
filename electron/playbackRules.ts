@@ -1,21 +1,21 @@
 import type { AppSettings, PlaybackSource, Track } from './types';
 
 /**
- * Kaynak seçimi kuralları (arayüz ve Electron ortak kullanır).
+ * Source selection rules shared by the UI and Electron.
  *
- * 1. Bu oturumda şarkı için açıkça yapılan seçim (dosya bağlama, YouTube sürümü) geçerlidir.
- * 2. Genel seçim elle yapılmışsa (Spotify veya otomatik kapalı) o geçerlidir;
- *    şarkıda kalmış eski bir tercih kullanıcının kaynağını değiştiremez.
- * 3. Yalnızca otomatik modda şarkıya kayıtlı tercih uygulanır.
+ * 1. An explicit selection for a song in this session (file attachment, YouTube version) takes precedence.
+ * 2. If the global selection was made manually (Spotify or autoplay off), it takes precedence;
+ *    an old per-song preference cannot change the user's source.
+ * 3. A saved per-song preference applies only in automatic mode.
  */
 type SourceSettings = Pick<AppSettings, 'autoSourceSelect' | 'preferredPrimarySource'>;
 
 export function isAutoSourceMode(settings: SourceSettings): boolean {
-  // Spotify seçiliyken "bulunamazsa diğerini dene" ayarı kaynağı otomatiğe çevirmez
+  // "Try another source if unavailable" does not switch the source to automatic when Spotify is selected.
   return settings.autoSourceSelect && settings.preferredPrimarySource !== 'spotify';
 }
 
-/** Genel seçimin üzerine yazabilen şarkı tercihi (yoksa undefined). */
+/** A per-song preference that can override the global selection (undefined if absent). */
 export function effectiveTrackPin(
   track: Pick<Track, 'preferredSource'>,
   settings: SourceSettings,
@@ -35,13 +35,13 @@ export function resolveRequestedSource(
 }
 
 export interface ShuffleState {
-  /** Bu turda çalınıp geride bırakılan parçalar (en son çalınan sonda). */
+  /** Tracks played and left behind in this round (most recently played at the end). */
   history: string[];
-  /** "Sonra çal" ile istenen parçalar (ilk eleman sıradaki). */
+  /** Tracks queued with "Play next" (the first item is next). */
   upNext: string[];
 }
 
-/** Karışık çalmada sıradaki parçanın dizini; tur bittiyse ve tekrar kapalıysa null. */
+/** Index of the next track in shuffle mode; null if the round is over and repeat is off. */
 export function shuffleNext(
   ids: string[],
   currentIndex: number,
@@ -66,7 +66,7 @@ export function shuffleNext(
   return { index: candidates[Math.floor(random() * candidates.length)], state: { history, upNext } };
 }
 
-/** Karışık çalmada "Önceki": az önce çalınan parçanın dizini (yoksa null). */
+/** "Previous" in shuffle mode: index of the last track played, or null if unavailable. */
 export function shufflePrevious(
   ids: string[],
   state: ShuffleState

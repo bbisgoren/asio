@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useAppStore } from '../store/useAppStore';
 
-/** Spotify dahili oynatıcıya ses vermediğinde nereden çalınacağını kullanıcı seçer. */
+/** Lets the user choose where to play when Spotify cannot stream in the built-in player. */
 export function SpotifyFallbackModal() {
   const prompt = useAppStore((s) => s.spotifyFallbackPrompt);
   const choose = useAppStore((s) => s.chooseSpotifyFallback);
@@ -23,15 +23,15 @@ export function SpotifyFallbackModal() {
   const options = [
     {
       value: 'ytmusic' as const,
-      title: 'YouTube Music’ten çal',
+      title: 'Play on YouTube Music',
       detail:
-        'Spotify gerekmez; ASIO içinde doğrudan YouTube Music üzerinden çalar (dinlemen Spotify’a işlenmez).'
+        'No Spotify required; plays directly via YouTube Music inside ASIO (listening does not count toward Spotify).'
     },
     {
       value: 'app' as const,
-      title: 'Spotify uygulamasında çal',
+      title: 'Play in the Spotify app',
       detail:
-        'Aynı şarkı çalar ve dinlemen Spotify’a işlenir. Spotify açık kalır, daha fazla bellek kullanır.'
+        'Plays the same song and counts toward Spotify. Keeps Spotify open and uses more memory.'
     }
   ];
 
@@ -51,10 +51,10 @@ export function SpotifyFallbackModal() {
           id="spotify-fallback-title"
           className="text-base font-semibold tracking-tight text-asio-text"
         >
-          “{prompt.title}” nereden çalınsın?
+          Where should “{prompt.title}” play?
         </h3>
         <p className="mt-1.5 text-[13px] text-asio-muted">
-          {prompt.reason ?? 'Spotify bu şarkıyı ASIO içinde çalmaya izin vermiyor.'}
+          {prompt.reason ?? 'Spotify does not allow playing this song inside ASIO.'}
         </p>
 
         <div className="mt-4 space-y-2">
@@ -80,19 +80,19 @@ export function SpotifyFallbackModal() {
               checked={remember}
               onChange={(e) => setRemember(e.target.checked)}
             />
-            Her zaman bunu kullan
+            Always use this
           </label>
           <button
             type="button"
             onClick={dismiss}
             className="rounded-lg px-3 py-1.5 text-[12.5px] text-asio-muted hover:text-asio-text"
           >
-            Vazgeç
+            Cancel
           </button>
         </div>
         <p className="mt-2 text-[11.5px] text-asio-faint">
-          İşaretlemezsen seçimin ASIO kapanana kadar geçerli olur. Ayarlar › Dinleme’den
-          değiştirebilirsin.
+          If left unchecked, your choice applies until ASIO closes. You can change this in Settings ›
+          Playback.
         </p>
       </div>
     </div>

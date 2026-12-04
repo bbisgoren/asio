@@ -58,11 +58,11 @@ export function createArtworkDataUri(
 export function parseLrc(lrc: string): SyncedLyricLine[] {
   const lines: SyncedLyricLine[] = [];
   const stamp = /^\s*\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]/;
-  // LRC standardı: pozitif offset sözleri daha erken gösterir
+  // LRC standard: positive offset shows lyrics earlier
   const offsetMs = Number(/^\s*\[offset:\s*([+-]?\d+)\s*\]/im.exec(lrc)?.[1] ?? 0);
 
   for (const rawLine of lrc.split(/\r?\n/)) {
-    // Aynı satır birden çok zaman damgası taşıyabilir (tekrarlanan nakarat)
+    // A single line can carry multiple timestamps (repeated chorus)
     let rest = rawLine.trim();
     const times: number[] = [];
     let match: RegExpExecArray | null;
@@ -102,27 +102,27 @@ export function findActiveLyricIndex(lines: SyncedLyricLine[], currentTimeMs: nu
 export const DEMO_TRACK_VISUALS: Record<string, TrackVisualMeta> = {
   'demo:neon-horizon': {
     bgColor: '#230645',
-    artistBannerUrl: createArtworkDataUri('Kuzey Sinyali', '#1c0b3b', '#09090b', '#ff7a59', true),
+    artistBannerUrl: createArtworkDataUri('North Signal', '#1c0b3b', '#09090b', '#ff7a59', true),
     syncedLyrics: [
-      { timeMs: 0, text: 'Gece boyu akan ışıklar camda kırılır' },
-      { timeMs: 3500, text: 'Uzak istasyonlardan tanıdık bir frekans gelir' },
-      { timeMs: 7500, text: 'Şehrin uğultusu yavaşça geride kalırken' },
-      { timeMs: 11500, text: 'Her kavşakta yeni bir ritim başlar' },
-      { timeMs: 16000, text: 'Ufuk çizgisinde turuncu bir parıltı' },
-      { timeMs: 20500, text: 'Sabaha kadar süren sessiz yolculuk' },
-      { timeMs: 25000, text: 'Rüzgârla karışan son akor' }
+      { timeMs: 0, text: 'Lights streaming through the night refract across the glass' },
+      { timeMs: 3500, text: 'A familiar frequency arrives from distant stations' },
+      { timeMs: 7500, text: 'As the hum of the city slowly fades behind' },
+      { timeMs: 11500, text: 'A new rhythm begins at every intersection' },
+      { timeMs: 16000, text: 'An amber glow along the horizon line' },
+      { timeMs: 20500, text: 'A quiet journey lasting until dawn' },
+      { timeMs: 25000, text: 'The final chord blending with the wind' }
     ]
   },
   'demo:velvet-rain': {
     bgColor: '#1b2631',
-    artistBannerUrl: createArtworkDataUri('Mavi Dalga', '#0f2027', '#131822', '#38bdf8', true),
+    artistBannerUrl: createArtworkDataUri('Blue Wave', '#0f2027', '#131822', '#38bdf8', true),
     syncedLyrics: [
-      { timeMs: 0, text: 'Yağmur sonrası kaldırımlarda yansıyan gökyüzü' },
-      { timeMs: 4000, text: 'Adımlarımız aynı tempoda buluşuyor' },
-      { timeMs: 8500, text: 'Söylenmemiş cümleler müziğe karışır' },
-      { timeMs: 13500, text: 'Bir kıyıdan diğerine uzanan serin rüzgâr' },
-      { timeMs: 18500, text: 'Zaman yavaşlar, yalnızca melodi kalır' },
-      { timeMs: 23500, text: 'Bulutların ardında saklı berrak ses' }
+      { timeMs: 0, text: 'The sky reflected on wet sidewalks after rain' },
+      { timeMs: 4000, text: 'Our footsteps meet in the very same tempo' },
+      { timeMs: 8500, text: 'Unspoken sentences melt into the music' },
+      { timeMs: 13500, text: 'A cool breeze stretching from one shore to the next' },
+      { timeMs: 18500, text: 'Time slows down, only the melody remains' },
+      { timeMs: 23500, text: 'A clear voice hidden behind the clouds' }
     ]
   },
   'demo:solar-echo': {
@@ -139,24 +139,24 @@ export const DEMO_TRACK_VISUALS: Record<string, TrackVisualMeta> = {
   },
   'demo:midnight-tram': {
     bgColor: '#300b23',
-    artistBannerUrl: createArtworkDataUri('Lodos', '#331024', '#09090b', '#fb7185', true),
+    artistBannerUrl: createArtworkDataUri('Southwind', '#331024', '#09090b', '#fb7185', true),
     syncedLyrics: [
-      { timeMs: 0, text: 'Son tramvay geçerken boş caddeden' },
-      { timeMs: 4500, text: 'Rayların sesi eski bir şarkıyı fısıldar' },
-      { timeMs: 9500, text: 'Köşe başında bekleyen sarı sokak lambası' },
-      { timeMs: 15000, text: 'Kulaklıkta başlayan sıcak bas yürüyüşü' },
-      { timeMs: 21000, text: 'Eve dönen adımlara eşlik eder' }
+      { timeMs: 0, text: 'As the last tram passes down the empty street' },
+      { timeMs: 4500, text: 'The hum of the rails whispers an old song' },
+      { timeMs: 9500, text: 'A yellow streetlight waiting at the corner' },
+      { timeMs: 15000, text: 'A warm bassline begins in my headphones' },
+      { timeMs: 21000, text: 'Keeping pace with my footsteps heading home' }
     ]
   },
   'demo:local-aurora': {
     bgColor: '#112924',
     artistBannerUrl: createArtworkDataUri('Atlas Ensemble', '#0d2922', '#09090b', '#34d399', true),
     syncedLyrics: [
-      { timeMs: 0, text: 'Ahşap salonda yankılanan ilk piyano notası' },
-      { timeMs: 5000, text: 'Kayıpsız tınılarda saklı nefes payı' },
-      { timeMs: 10500, text: 'Yaylılar yükselirken sessizlik derinleşir' },
-      { timeMs: 16500, text: 'Her ayrıntı olduğu gibi odanın içinde' },
-      { timeMs: 22500, text: 'Son ölçüde asılı kalan sıcak armoni' }
+      { timeMs: 0, text: 'The first piano note echoing through the timber hall' },
+      { timeMs: 5000, text: 'A breath of space tucked inside lossless tones' },
+      { timeMs: 10500, text: 'Silence deepens as the strings begin to rise' },
+      { timeMs: 16500, text: 'Every detail present right inside the room' },
+      { timeMs: 22500, text: 'A warm harmony lingering on the final bar' }
     ]
   }
 };

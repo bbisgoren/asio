@@ -26,7 +26,7 @@ import { LikeHeart } from './MicroAnimations';
 import { SourceMenu } from './SourceMenu';
 import { TitleBar } from './TitleBar';
 
-/** Pencere 720px altına indiğinde kullanılan mobil kabuk. */
+/** Mobile shell used when the window width drops below 720px. */
 export function MobileShell({ children }: { children: ReactNode }) {
   const isNowPlayingOpen = useAppStore((s) => s.isFullscreenOpen);
   const view = useAppStore((s) => s.view);
@@ -57,10 +57,10 @@ function MobileTabBar() {
   const setView = useAppStore((s) => s.setView);
 
   const tabs = [
-    { label: 'Ana Sayfa', icon: House, active: view.type === 'home', go: () => setView({ type: 'home' }) },
-    { label: 'Ara', icon: MagnifyingGlass, active: view.type === 'search', go: () => setView({ type: 'search' }) },
+    { label: 'Home', icon: House, active: view.type === 'home', go: () => setView({ type: 'home' }) },
+    { label: 'Search', icon: MagnifyingGlass, active: view.type === 'search', go: () => setView({ type: 'search' }) },
     {
-      label: 'Kitaplık',
+      label: 'Library',
       icon: Books,
       active:
         view.type === 'library' ||
@@ -72,7 +72,7 @@ function MobileTabBar() {
   ];
 
   return (
-    <nav aria-label="Ana gezinme" className="grid shrink-0 grid-cols-3 border-t border-white/[0.06] bg-asio-bg px-2 pb-3 pt-1.5">
+    <nav aria-label="Primary navigation" className="grid shrink-0 grid-cols-3 border-t border-white/[0.06] bg-asio-bg px-2 pb-3 pt-1.5">
       {tabs.map((tab) => {
         const Icon = tab.icon;
         return (
@@ -110,14 +110,14 @@ function MiniPlayer() {
       tabIndex={0}
       onClick={() => openFullscreen('artwork')}
       onKeyDown={(e) => {
-        // İçteki düğmelerin tuş olayları tam ekranı açmasın
+        // Do not let key events from inner buttons open fullscreen
         if (e.target !== e.currentTarget) return;
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
           openFullscreen('artwork');
         }
       }}
-      aria-label="Şimdi çalıyor ekranını aç"
+      aria-label="Open now playing"
       className="relative mx-2 mb-1.5 flex shrink-0 cursor-pointer items-center gap-3 rounded-xl bg-[#1f1c27] px-2.5 py-2"
     >
       {currentTrack.artworkUrl ? (
@@ -137,7 +137,7 @@ function MiniPlayer() {
           e.stopPropagation();
           togglePlayPause();
         }}
-        aria-label={isPlaying ? 'Duraklat' : 'Oynat'}
+        aria-label={isPlaying ? 'Pause' : 'Play'}
         className="flex h-9 w-9 items-center justify-center"
       >
         {isPlaying ? <Pause size={22} weight="fill" /> : <Play size={22} weight="fill" />}
@@ -148,7 +148,7 @@ function MiniPlayer() {
           e.stopPropagation();
           skipNext();
         }}
-        aria-label="Sonraki"
+        aria-label="Next"
         className="flex h-9 w-9 items-center justify-center"
       >
         <SkipForward size={22} weight="fill" />
@@ -215,7 +215,7 @@ function NowPlaying() {
     return (
       <div className="flex flex-1 items-center justify-center text-sm text-asio-muted">
         <button type="button" onClick={closeFullscreen}>
-          Geri dön
+          Go back
         </button>
       </div>
     );
@@ -225,14 +225,14 @@ function NowPlaying() {
   const previewIdx = activeIdx >= 0 ? activeIdx : 0;
 
   return (
-    <section aria-label="Şimdi çalıyor" className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+    <section aria-label="Now playing" className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#3b1d6e] via-[#1a0f2e] to-asio-bg" />
       <div className="relative flex min-h-0 flex-1 flex-col px-6 pb-6 pt-2">
         <div className="flex items-center justify-between text-xs text-white/75">
-          <button type="button" onClick={closeFullscreen} aria-label="Küçült" className="p-1">
+          <button type="button" onClick={closeFullscreen} aria-label="Minimize" className="p-1">
             <CaretDown size={22} />
           </button>
-          <b className="font-semibold tracking-wide">Şimdi çalıyor</b>
+          <b className="font-semibold tracking-wide">Now playing</b>
           <span className="w-[30px]" aria-hidden="true" />
         </div>
 
@@ -246,7 +246,7 @@ function NowPlaying() {
             className="mt-6 min-h-0 flex-1 space-y-4 overflow-y-auto pb-6"
           >
             {lines.length === 0 ? (
-              <div className="pt-8 text-lg font-semibold text-white/60">Bu şarkının sözleri bulunamadı.</div>
+              <div className="pt-8 text-lg font-semibold text-white/60">No lyrics found for this song.</div>
             ) : isSynced ? (
               lines.map((line, i) => (
                 <button
@@ -290,7 +290,7 @@ function NowPlaying() {
           <button
             type="button"
             onClick={() => void toggleFavorite(currentTrack)}
-            aria-label={isFav ? 'Beğenilenlerden çıkar' : 'Beğen'}
+            aria-label={isFav ? 'Remove from Liked Songs' : 'Like'}
             aria-pressed={isFav}
             className={`asio-press ${isFav ? 'text-asio-accent' : 'text-white/70'}`}
           >
@@ -301,7 +301,7 @@ function NowPlaying() {
         <div className="mt-5">
           <input
             type="range"
-            aria-label="Şarkı konumu"
+            aria-label="Seek position"
             min={0}
             max={Math.max(durationMs, 1)}
             value={Math.min(scrub.displayMs, Math.max(durationMs, 1))}
@@ -316,16 +316,16 @@ function NowPlaying() {
         </div>
 
         <div className="mt-4 flex items-center justify-between text-white/85">
-          <button type="button" onClick={toggleShuffle} aria-label="Karıştır" aria-pressed={isShuffled} className={`asio-press ${isShuffled ? 'text-asio-accent' : ''}`}>
+          <button type="button" onClick={toggleShuffle} aria-label="Shuffle" aria-pressed={isShuffled} className={`asio-press ${isShuffled ? 'text-asio-accent' : ''}`}>
             <Shuffle size={24} />
           </button>
-          <button type="button" onClick={skipPrevious} aria-label="Önceki" className="asio-press">
+          <button type="button" onClick={skipPrevious} aria-label="Previous" className="asio-press">
             <SkipBack size={30} weight="fill" />
           </button>
           <button
             type="button"
             onClick={togglePlayPause}
-            aria-label={isPlaying ? 'Duraklat' : 'Oynat'}
+            aria-label={isPlaying ? 'Pause' : 'Play'}
             className="asio-press flex h-16 w-16 items-center justify-center rounded-full bg-asio-text text-asio-bg"
           >
             {isBuffering ? (
@@ -336,13 +336,13 @@ function NowPlaying() {
               <Play size={26} weight="fill" className="ml-1" />
             )}
           </button>
-          <button type="button" onClick={skipNext} aria-label="Sonraki" className="asio-press">
+          <button type="button" onClick={skipNext} aria-label="Next" className="asio-press">
             <SkipForward size={30} weight="fill" />
           </button>
           <button
             type="button"
             onClick={cycleRepeat}
-            aria-label="Tekrar"
+            aria-label="Repeat"
             className={`asio-press ${repeatMode !== 'off' ? 'text-asio-accent' : ''}`}
           >
             {repeatMode === 'one' ? <RepeatOnce size={24} /> : <Repeat size={24} />}
@@ -357,7 +357,7 @@ function NowPlaying() {
           <button
             type="button"
             onClick={() => setFullscreenTab(showLyrics ? 'artwork' : 'lyrics')}
-            aria-label="Sözler"
+            aria-label="Lyrics"
             aria-pressed={showLyrics}
             className={showLyrics ? 'text-asio-accent' : 'text-white/80'}
           >
@@ -372,7 +372,7 @@ function NowPlaying() {
             className="mt-auto rounded-2xl bg-violet-400/[0.18] p-4 text-left"
           >
             <div className="flex items-center justify-between text-[13px] font-semibold">
-              Sözler
+              Lyrics
               <ArrowsOutSimple size={16} className="text-white/70" />
             </div>
             <div className={`mt-2.5 truncate text-[17px] font-bold ${isSynced ? 'text-white' : 'text-white/80'}`}>

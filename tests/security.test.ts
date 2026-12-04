@@ -13,14 +13,14 @@ import { isAllowedAppNavigation, isSafeExternalUrl } from '../electron/windowSec
 
 const tempDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'asio-security-'));
 
-/** Şifrelemeyi taklit eder: önek + base64. */
+/** Mocks encryption: prefix + base64. */
 function fakeCodec(available: boolean): SecretCodec {
   return {
     isAvailable: () => available,
     encrypt: (text) => Buffer.from(`enc:${Buffer.from(text).toString('base64')}`),
     decrypt: (data) => {
       const raw = data.toString('utf8');
-      if (!raw.startsWith('enc:')) throw new Error('şifreli değil');
+      if (!raw.startsWith('enc:')) throw new Error('not encrypted');
       return Buffer.from(raw.slice(4), 'base64').toString('utf8');
     },
     allowPlaintext: false
@@ -39,15 +39,15 @@ function withDir(run: (dir: string) => void): void {
 test('secrets are never written as plaintext when encryption is unavailable', () => {
   withDir((dir) => {
     const store = new LocalDataStore(dir, fakeCodec(false));
-    store.updateSecrets({ spotifyRefreshToken: 'gizli-token' });
-    assert.equal(store.getSecrets().spotifyRefreshToken, 'gizli-token');
+    store.updateSecrets({ spotifyRefreshToken: 'secret-token' });
+    assert.equal(store.getSecrets().spotifyRefreshToken, 'secret-token');
     assert.equal(fs.existsSync(path.join(dir, 'secrets.bin')), false);
   });
 });
 
 test('an encrypted secrets file is left untouched without encryption', () => {
   withDir((dir) => {
-    new LocalDataStore(dir, fakeCodec(true)).updateSecrets({ spotifyRefreshToken: 'gizli-token' });
+    new LocalDataStore(dir, fakeCodec(true)).updateSecrets({ spotifyRefreshToken: 'secret-token' });
     const file = path.join(dir, 'secrets.bin');
     const before = fs.readFileSync(file);
     new LocalDataStore(dir, fakeCodec(false)).updateSecrets({ spotifyProduct: 'free' });
@@ -58,33 +58,33 @@ test('an encrypted secrets file is left untouched without encryption', () => {
 test('legacy plaintext secrets are encrypted on load, including the backup', () => {
   withDir((dir) => {
     const file = path.join(dir, 'secrets.bin');
-    fs.writeFileSync(file, JSON.stringify({ spotifyRefreshToken: 'gizli-token' }));
+    fs.writeFileSync(file, JSON.stringify({ spotifyRefreshToken: 'secret-token' }));
     const store = new LocalDataStore(dir, fakeCodec(true));
-    assert.equal(store.getSecrets().spotifyRefreshToken, 'gizli-token');
+    assert.equal(store.getSecrets().spotifyRefreshToken, 'secret-token');
     for (const candidate of [file, `${file}.bak`]) {
       const raw = fs.readFileSync(candidate, 'utf8');
       assert.ok(raw.startsWith('enc:'));
-      assert.equal(raw.includes('gizli-token'), false);
+      assert.equal(raw.includes('secret-token'), false);
     }
   });
 });
 
 test('the main window only navigates within ASIO and only opens HTTPS externally', () => {
   const appUrls = ['file:///C:/ASIO/dist/index.html', 'http://localhost:5173'];
-  assert.ok(isAllowedAppNavigation('file:///C:/ASIO/dist/index.html#ayarlar', appUrls));
+  assert.ok(isAllowedAppNavigation('file:///C:/ASIO/dist/index.html#settings', appUrls));
   assert.ok(isAllowedAppNavigation('http://localhost:5173/', appUrls));
   for (const url of [
     'file:///C:/Users/x/Downloads/evil.html',
-    'file://sunucu/C:/ASIO/dist/index.html',
+    'file://server/C:/ASIO/dist/index.html',
     'https://example.com/',
     'http://localhost:5174/',
     'http://localhost.example.com:5173/',
-    'bozuk'
+    'invalid'
   ]) {
     assert.equal(isAllowedAppNavigation(url, appUrls), false, url);
   }
   assert.ok(isSafeExternalUrl('https://console.cloud.google.com/apis'));
-  for (const url of ['http://example.com', 'file:///C:/x.exe', 'ms-settings:privacy', 'bozuk']) {
+  for (const url of ['http://example.com', 'file:///C:/x.exe', 'ms-settings:privacy', 'invalid']) {
     assert.equal(isSafeExternalUrl(url), false, url);
   }
 });
@@ -132,7 +132,7 @@ test('requests coming from web pages are rejected, HTTP and WebSocket', async ()
   const { store, service, port } = await startService(dir);
   try {
     const origin = 'https://example.com';
-    // fetch eski testten kalan keep-alive bağlantısını aynı portta yeniden kullanabiliyor; agent: false ile kaçınılır
+    // fetch can reuse a keep-alive connection from an earlier test on the same port; agent: false avoids this
     const pair = await new Promise<http.IncomingMessage>((resolve, reject) => {
       const req = http.request(
         { host: '127.0.0.1', port, path: '/api/pair', method: 'POST', agent: false, headers: { Origin: origin } },
@@ -192,7 +192,7 @@ test('the PIN limit also applies across different client addresses', async () =>
       });
     const wrong = pin === '000000' ? '111111' : '000000';
     for (let i = 0; i < 20; i++) {
-      attempts.clear(); // her deneme yeni bir IP'den geliyormuş gibi
+      attempts.clear(); // simulate each attempt coming from a new IP
       assert.equal(await tryPin(wrong), 403);
     }
     attempts.clear();

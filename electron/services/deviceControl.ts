@@ -26,7 +26,7 @@ const DISCOVER_INTERVAL_MS = 10_000;
 const PEER_STALE_MS = 35_000;
 const PAIR_MAX_ATTEMPTS = 5;
 const PAIR_WINDOW_MS = 60_000;
-// IP değiştirerek denemeyi engelleyen, tüm cihazlar için ortak sınır
+// Shared limit across devices to prevent attempts from being made by changing IPs.
 const PAIR_GLOBAL_MAX_ATTEMPTS = 20;
 const PAIR_GLOBAL_WINDOW_MS = 10 * 60_000;
 const PAIR_BODY_LIMIT = 8 * 1024;
@@ -56,7 +56,7 @@ function constantTimePinEqual(a: string, b: string): boolean {
   return crypto.timingSafeEqual(bufA, bufB);
 }
 
-/** Eş cihazdan gelen komut: parçalardaki dosya yolları atılır. */
+/** Command received from a paired device; file paths on tracks are discarded. */
 function sanitizePeerCommand(command: RemoteCommandPayload): RemoteCommandPayload {
   const { track, tracks, ...rest } = command;
   return {
@@ -66,7 +66,7 @@ function sanitizePeerCommand(command: RemoteCommandPayload): RemoteCommandPayloa
   };
 }
 
-/** Eş cihazın bildirdiği oynatma durumu: arayüz bu parçaları kaydedebildiği için temizlenir. */
+/** Playback state reported by a paired device; clear tracks because the UI can save them. */
 function sanitizePeerState(state: RemotePlaybackState): RemotePlaybackState {
   return {
     ...state,
@@ -76,8 +76,8 @@ function sanitizePeerState(state: RemotePlaybackState): RemotePlaybackState {
 }
 
 /**
- * ASIO istemcileri `Origin` göndermez; gönderen istek bir web sayfasından gelir.
- * Yerel ağ dışındaki adresler de reddedilir.
+ * ASIO clients do not send `Origin`; requests with an origin come from a webpage.
+ * Addresses outside the local network are also rejected.
  */
 function isAllowedLanClient(req: http.IncomingMessage): boolean {
   return !req.headers.origin && isLocalNetworkAddress(req.socket.remoteAddress ?? '');
@@ -318,7 +318,7 @@ export class DeviceControlService {
     const cleanHost = host.trim();
     const cleanPin = pin.trim();
     if (!cleanHost || !/^\d{6}$/.test(cleanPin)) {
-      throw new Error('Geçerli bir IP adresi ve 6 haneli eşleşme kodu girin.');
+      throw new Error('Enter a valid IP address and 6-digit pairing code.');
     }
 
     const identity = this.store.getDeviceControlIdentity();
@@ -340,7 +340,7 @@ export class DeviceControlService {
 
     if (!resp.ok) {
       const errBody = (await resp.json().catch(() => ({}))) as { error?: string };
-      throw new Error(errBody.error || `Eşleşme başarısız (HTTP ${resp.status}).`);
+      throw new Error(errBody.error || `Pairing failed (HTTP ${resp.status}).`);
     }
 
     const data = (await resp.json()) as {
@@ -416,7 +416,7 @@ export class DeviceControlService {
   async sendCommand(deviceId: string, command: RemoteCommandPayload): Promise<RemotePlaybackState | null> {
     const paired = this.store.getPairedDevices().find((d) => d.deviceId === deviceId);
     if (!paired) {
-      throw new Error('Bu cihazla henüz eşleşme yapılmamış.');
+      throw new Error('This device has not been paired yet.');
     }
 
     const preparedCommand = this.prepareCommandTracksForPeer(paired, command);
@@ -432,7 +432,7 @@ export class DeviceControlService {
     });
 
     if (!resp.ok) {
-      throw new Error(`Cihaz komutu iletilemedi (HTTP ${resp.status}).`);
+      throw new Error(`Could not send device command (HTTP ${resp.status}).`);
     }
 
     const data = (await resp.json()) as { ok: boolean; state?: RemotePlaybackState };
@@ -448,7 +448,7 @@ export class DeviceControlService {
   async syncLibraryWithPeer(deviceId: string): Promise<{ favoriteCount: number; playlistCount: number }> {
     const paired = this.store.getPairedDevices().find((d) => d.deviceId === deviceId);
     if (!paired) {
-      throw new Error('Bu cihazla henüz eşleşme yapılmamış.');
+      throw new Error('This device has not been paired yet.');
     }
 
     const pullResp = await fetch(`http://${paired.host}:${paired.port}/api/library`, {
@@ -457,7 +457,7 @@ export class DeviceControlService {
       signal: AbortSignal.timeout(15_000)
     });
     if (!pullResp.ok) {
-      throw new Error(`Eş cihaz kitaplığı alınamadı (HTTP ${pullResp.status}).`);
+      throw new Error(`Could not retrieve the paired device's library (HTTP ${pullResp.status}).`);
     }
     const peerBundle = (await pullResp.json()) as LanLibraryBundle;
     const localMerged = this.store.mergeLanLibraryBundle(peerBundle);
@@ -536,7 +536,7 @@ export class DeviceControlService {
     }
 
     if (!this.httpServer) {
-      throw new Error('Cihaz Kontrol Sistemi HTTP portu açılamadı.');
+      throw new Error('Could not open the Device Control System HTTP port.');
     }
 
     this.wss = new WebSocketServer({ noServer: true });
@@ -621,7 +621,7 @@ export class DeviceControlService {
     res: http.ServerResponse
   ): Promise<void> {
     if (!isAllowedLanClient(req)) {
-      this.sendJson(res, 403, { error: 'Bu isteğe izin verilmiyor.' });
+      this.sendJson(res, 403, { error: 'This request is not allowed.' });
       return;
     }
 
@@ -651,7 +651,7 @@ export class DeviceControlService {
           pin?: string;
           reverseToken?: string;
         };
-        // Sınır denetimi ile sayaç artışı arasında await olmamalı; yoksa eş zamanlı istekler sınırı aşar
+        // Do not await between checking the limit and incrementing the counter, or concurrent requests can exceed it.
         const now = Date.now();
         const attempt = this.pairAttempts.get(remoteIp);
         const globalFailures =
@@ -660,7 +660,7 @@ export class DeviceControlService {
           globalFailures >= PAIR_GLOBAL_MAX_ATTEMPTS ||
           (attempt && now < attempt.resetAt && attempt.count >= PAIR_MAX_ATTEMPTS)
         ) {
-          this.sendJson(res, 429, { error: 'Çok fazla hatalı deneme. Bir süre sonra tekrar deneyin.' });
+          this.sendJson(res, 429, { error: 'Too many failed attempts. Try again later.' });
           return;
         }
 
@@ -672,20 +672,20 @@ export class DeviceControlService {
             count: globalFailures + 1,
             resetAt: globalFailures ? this.globalPairFailures.resetAt : now + PAIR_GLOBAL_WINDOW_MS
           };
-          this.sendJson(res, 403, { error: 'Eşleşme kodu hatalı.' });
+          this.sendJson(res, 403, { error: 'Incorrect pairing code.' });
           return;
         }
         this.pairAttempts.delete(remoteIp);
 
         if (!isShortText(body.deviceId) || !isShortText(body.reverseToken)) {
-          this.sendJson(res, 400, { error: 'Eksik cihaz bilgisi.' });
+          this.sendJson(res, 400, { error: 'Missing device information.' });
           return;
         }
 
         const incomingToken = crypto.randomBytes(32).toString('hex');
         const record: PairedDeviceRecord = {
           deviceId: body.deviceId,
-          deviceName: isShortText(body.deviceName) ? body.deviceName : 'ASIO Cihazı',
+          deviceName: isShortText(body.deviceName) ? body.deviceName : 'ASIO device',
           platform: body.platform === 'android' ? 'android' : 'desktop',
           host: remoteIp || '127.0.0.1',
           port: Number(body.httpPort) || HTTP_PORT_START,
@@ -718,7 +718,7 @@ export class DeviceControlService {
 
       const peer = this.authenticateRequest(req, url);
       if (!peer) {
-        this.sendJson(res, 401, { error: 'Yetkisiz cihaz erişimi.' });
+        this.sendJson(res, 401, { error: 'Unauthorized device access.' });
         return;
       }
 
@@ -734,11 +734,11 @@ export class DeviceControlService {
       if (req.method === 'POST' && url.pathname === '/api/command') {
         const command = (await this.readJsonBody(req)) as RemoteCommandPayload;
         if (!this.isCurrentPeer(peer)) {
-          this.sendJson(res, 401, { error: 'Yetkisiz cihaz erişimi.' });
+          this.sendJson(res, 401, { error: 'Unauthorized device access.' });
           return;
         }
         if (!command?.action) {
-          this.sendJson(res, 400, { error: 'Komut eksik.' });
+          this.sendJson(res, 400, { error: 'Missing command.' });
           return;
         }
         this.onIncomingCommand?.(sanitizePeerCommand(command), peer.deviceId);
@@ -757,7 +757,7 @@ export class DeviceControlService {
       if (req.method === 'POST' && url.pathname === '/api/library/merge') {
         const bundle = (await this.readJsonBody(req)) as LanLibraryBundle;
         if (!this.isCurrentPeer(peer)) {
-          this.sendJson(res, 401, { error: 'Yetkisiz cihaz erişimi.' });
+          this.sendJson(res, 401, { error: 'Unauthorized device access.' });
           return;
         }
         const result = this.store.mergeLanLibraryBundle(bundle);
@@ -781,8 +781,8 @@ export class DeviceControlService {
       res.writeHead(404);
       res.end();
     } catch {
-      // Ayrıntı verilmez: hata metni dosya yolu içerebilir
-      this.sendJson(res, 500, { error: 'Sunucu hatası' });
+      // Omit details because the error message may contain a file path.
+      this.sendJson(res, 500, { error: 'Server error' });
     }
   }
 
@@ -850,7 +850,7 @@ export class DeviceControlService {
             const port = Number(data.httpPort) || HTTP_PORT_START;
             this.recordDiscovery({
               deviceId: data.deviceId,
-              deviceName: data.deviceName || 'ASIO Cihazı',
+              deviceName: data.deviceName || 'ASIO device',
               platform: data.platform === 'android' ? 'android' : 'desktop',
               host: rinfo.address,
               port,
@@ -1073,7 +1073,7 @@ export class DeviceControlService {
       req.on('data', (chunk: Buffer) => {
         total += chunk.length;
         if (total > limit) {
-          reject(new Error('İstek gövdesi çok büyük.'));
+          reject(new Error('Request body is too large.'));
           req.destroy();
           return;
         }
@@ -1084,7 +1084,7 @@ export class DeviceControlService {
           const text = Buffer.concat(chunks).toString('utf8');
           resolve(text ? JSON.parse(text) : {});
         } catch {
-          reject(new Error('Geçersiz JSON gövdesi.'));
+          reject(new Error('Invalid JSON body.'));
         }
       });
       req.on('error', reject);

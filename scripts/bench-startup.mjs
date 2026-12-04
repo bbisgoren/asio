@@ -108,7 +108,7 @@ async function runSingleBench(runIndex) {
   if (!target) {
     psWatcher.kill();
     killAsio();
-    throw new Error(`Run ${runIndex}: CDP hedefi 20s içinde açılmadı.`);
+    throw new Error(`Run ${runIndex}: CDP target did not open within 20s.`);
   }
 
   const ws = new WebSocket(target.webSocketDebuggerUrl);
@@ -146,7 +146,7 @@ async function runSingleBench(runIndex) {
         const h1 = document.querySelector('h1')?.textContent || '';
         const h2 = document.querySelector('h2')?.textContent || '';
         const hasBody = Boolean(root && root.innerHTML.length > 400);
-        if (h1.includes("ASIO'ya Hoş Geldin")) window.__asioSawEmptyFlash = true;
+        if (h1.includes('Welcome to ASIO')) window.__asioSawEmptyFlash = true;
         return {
           readyState: document.readyState,
           hasBody,
@@ -230,7 +230,7 @@ function median(values) {
 
 async function main() {
   if (!fs.existsSync(EXE_PATH)) {
-    throw new Error(`Eksik çalıştırılabilir dosya: ${EXE_PATH}`);
+    throw new Error(`Executable not found: ${EXE_PATH}`);
   }
 
   const mainBytes = fs.existsSync(MAIN_CJS) ? fs.statSync(MAIN_CJS).size : 0;

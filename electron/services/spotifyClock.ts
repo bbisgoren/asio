@@ -1,7 +1,7 @@
 /**
- * Spotify Connect `player_state.timestamp` sunucu saatine göredir. Bilgisayar saati
- * kayıksa `Date.now() - timestamp` farkı doğrudan şarkı konumuna eklenir; bu yüzden
- * konum, sunucu saatine çevrilmiş "şimdi" ile hesaplanır.
+ * Spotify Connect `player_state.timestamp` uses server time. If the local clock is
+ * skewed, the `Date.now() - timestamp` delta is added directly to the track position,
+ * so position is calculated using "now" converted to server time.
  */
 export interface ConnectPlayerPosition {
   timestamp?: string | number;
@@ -12,10 +12,10 @@ export interface ConnectPlayerPosition {
   is_paused?: boolean;
 }
 
-/** `Date` başlığı saniye hassasiyetlidir; bundan küçük farklar ölçüm gürültüsü sayılır. */
+/** The `Date` header has second-level precision; smaller differences are treated as measurement noise. */
 const DATE_HEADER_NOISE_MS = 750;
 
-/** Yeni gelen küme mesajındaki sunucu anından saat farkı (sunucu - yerel). */
+/** Clock offset (server - local) from the server timestamp in an incoming cluster message. */
 export function offsetFromServerTimestamp(
   serverTimestampMs: string | number | undefined,
   receivedAt: number
@@ -24,7 +24,7 @@ export function offsetFromServerTimestamp(
   return Number.isFinite(server) && server > 0 ? server - receivedAt : null;
 }
 
-/** HTTP `Date` başlığından yaklaşık saat farkı (sunucu - yerel). */
+/** Approximate clock offset (server - local) from an HTTP `Date` header. */
 export function offsetFromDateHeader(
   header: string | null | undefined,
   sentAt: number,
@@ -32,7 +32,7 @@ export function offsetFromDateHeader(
 ): number | null {
   const parsed = header ? Date.parse(header) : NaN;
   if (!Number.isFinite(parsed)) return null;
-  // Başlık saniyeye aşağı yuvarlanır; yarım saniye eklemek beklenen hatayı ortalar
+  // The header is rounded down to the second; adding half a second centers the expected error
   const offset = Math.round(parsed + 500 - (sentAt + receivedAt) / 2);
   return Math.abs(offset) < DATE_HEADER_NOISE_MS ? 0 : offset;
 }

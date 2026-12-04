@@ -33,7 +33,7 @@ interface TrackListProps {
   playlistIdForRemoval?: string;
   isLocalLibrary?: boolean;
   stickyTopClass?: string;
-  /** Verilirse satırlar sürüklenerek ve menüden sıralanır. */
+  /** When provided, rows can be reordered by dragging or via the menu. */
   onReorder?: (canonicalIds: string[]) => void;
 }
 
@@ -45,7 +45,7 @@ interface ActiveMenu {
 
 const MENU_WIDTH = 236;
 
-// Dar ekranda yalnız seçenekler düğmesi kalır; beğenme menüden yapılır.
+// On narrow screens only the options button stays visible; liking is done from the menu.
 const GRID =
   'gap-2.5 sm:gap-4 grid-cols-[24px_minmax(0,1fr)_28px_40px] sm:grid-cols-[32px_minmax(0,1.6fr)_84px_52px] lg:grid-cols-[32px_minmax(0,1.6fr)_minmax(0,1fr)_84px_52px]';
 
@@ -119,8 +119,8 @@ export function TrackList({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') closeMenu();
     };
-    // Yalnız parça listesini taşıyan bir alan kayarsa kapat. Menünün kendi listesi
-    // veya kendiliğinden kayan sözler paneli menüyü kapatmamalı.
+    // Only close if an ancestor scrolling container of the track list scrolls.
+    // Scrolling inside the menu itself or auto-scrolling lyrics should not close the menu.
     const onScroll = (e: Event) => {
       if ((e.target as Node).contains(rootRef.current)) closeMenu();
     };
@@ -136,7 +136,7 @@ export function TrackList({
     };
   }, [menu]);
 
-  // Her çizimde gerçek boyutu ölçüp menüyü pencere içinde tut ("Listeye ekle" açılınca büyür).
+  // Measure actual size on each render to keep the menu within the window ("Add to playlist" expands it).
   useLayoutEffect(() => {
     const el = menuRef.current;
     if (!menu || !el) return;
@@ -156,7 +156,7 @@ export function TrackList({
 
   const handleCreateAndAdd = async () => {
     if (!menu) return;
-    const title = newPlTitle.trim() || 'Yeni liste';
+    const title = newPlTitle.trim() || 'New playlist';
     const targetTrack = menu.track;
     closeMenu();
     const created = await createPlaylist(title);
@@ -171,10 +171,10 @@ export function TrackList({
         className={`frosted-bar sticky ${stickyTopClass} z-10 mb-1 grid ${GRID} items-center border-b border-white/[0.06] px-2.5 py-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-asio-faint`}
       >
         <span className="text-right">#</span>
-        <span>Başlık</span>
-        <span className="hidden lg:block">Albüm</span>
+        <span>Title</span>
+        <span className="hidden lg:block">Album</span>
         <span />
-        <span className="flex justify-end pr-1" aria-label="Süre">
+        <span className="flex justify-end pr-1" aria-label="Duration">
           <Clock size={14} />
         </span>
       </div>
@@ -218,7 +218,7 @@ export function TrackList({
                 <button
                   type="button"
                   onClick={() => (isCurrent ? togglePlayPause() : void playQueue(tracks, idx))}
-                  aria-label={isCurrent && isPlaying ? 'Duraklat' : `${track.title} çal`}
+                  aria-label={isCurrent && isPlaying ? 'Pause' : `Play ${track.title}`}
                   className="flex h-7 w-7 items-center justify-center text-asio-muted hover:text-white"
                 >
                   {isCurrent ? (
@@ -295,8 +295,8 @@ export function TrackList({
                       ? 'text-asio-accent opacity-100'
                       : 'text-asio-muted opacity-0 hover:text-white group-hover:opacity-100 focus-visible:opacity-100'
                   }`}
-                  aria-label={isFav ? 'Beğenilenlerden çıkar' : 'Beğen'}
-                  title={isFav ? 'Beğenilenlerden çıkar' : 'Beğen'}
+                  aria-label={isFav ? 'Remove from Liked Songs' : 'Like'}
+                  title={isFav ? 'Remove from Liked Songs' : 'Like'}
                 >
                   <LikeHeart trackId={track.canonicalId} isFavorite={isFav} size={15} />
                 </button>
@@ -308,8 +308,8 @@ export function TrackList({
                     if (menuActive) closeMenu();
                     else openMenuAt(track, rect.right - MENU_WIDTH, rect.bottom + 6);
                   }}
-                  aria-label="Şarkı seçenekleri"
-                  title="Seçenekler"
+                  aria-label="Song options"
+                  title="Options"
                   className={`flex h-7 w-7 items-center justify-center rounded-full text-asio-muted transition-opacity hover:bg-white/[0.08] hover:text-white ${
                     menuActive ? 'opacity-100 text-white' : 'opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100'
                   }`}
@@ -326,19 +326,19 @@ export function TrackList({
         })}
       </div>
 
-      {/* Gövdeye taşınır: dönüşüm uygulanan sayfa kutusu "fixed" konumunu kaydırıyor. */}
+      {/* Portaled to body: transformed page containers offset fixed positioning. */}
       {menu && createPortal(
         <div
           ref={menuRef}
           role="menu"
           onKeyDown={onMenuKeyDown}
-          aria-label="Şarkı menüsü"
+          aria-label="Song menu"
           style={{ width: MENU_WIDTH }}
           className="fixed z-50 max-h-[calc(100dvh-16px)] overflow-y-auto overscroll-contain rounded-xl bg-asio-popover p-1.5 shadow-2xl ring-1 ring-white/[0.1]"
         >
           <MenuItem
             icon={<Play size={15} />}
-            label="Sonra çal"
+            label="Play next"
             onClick={() => {
               playNext(menu.track);
               closeMenu();
@@ -346,7 +346,7 @@ export function TrackList({
           />
           <MenuItem
             icon={<Queue size={15} />}
-            label="Sıraya ekle"
+            label="Add to queue"
             onClick={() => {
               addToQueue(menu.track);
               closeMenu();
@@ -354,7 +354,7 @@ export function TrackList({
           />
           <MenuItem
             icon={<Heart size={15} weight={favSet.has(menu.track.canonicalId) ? 'fill' : 'regular'} />}
-            label={favSet.has(menu.track.canonicalId) ? 'Beğenilenlerden çıkar' : 'Beğenilenlere ekle'}
+            label={favSet.has(menu.track.canonicalId) ? 'Remove from Liked Songs' : 'Add to Liked Songs'}
             onClick={() => {
               void toggleFavorite(menu.track);
               closeMenu();
@@ -374,7 +374,7 @@ export function TrackList({
             className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] text-asio-text transition-colors hover:bg-white/[0.07]"
           >
             <ListPlus size={15} className="shrink-0 text-asio-muted" />
-            <span className="flex-1 truncate">Listeye ekle</span>
+            <span className="flex-1 truncate">Add to playlist</span>
             <CaretRight
               size={12}
               className={`text-asio-faint transition-transform ${playlistSubOpen ? 'rotate-90' : ''}`}
@@ -396,7 +396,7 @@ export function TrackList({
                         setCreatingNewPl(false);
                       }
                     }}
-                    placeholder="Yeni liste adı"
+                    placeholder="New playlist name"
                     className="h-7 min-w-0 flex-1 rounded-md bg-asio-elevated px-2 text-xs text-white placeholder-asio-faint outline-none focus:ring-1 focus:ring-white/40"
                   />
                   <button
@@ -404,7 +404,7 @@ export function TrackList({
                     onClick={() => void handleCreateAndAdd()}
                     className="rounded-md bg-asio-accent px-2 text-xs font-semibold text-asio-accent-ink"
                   >
-                    Ekle
+                    Add
                   </button>
                 </div>
               ) : (
@@ -415,13 +415,13 @@ export function TrackList({
                   className="flex w-full items-center gap-1.5 rounded-md px-2.5 py-1.5 text-left text-[12.5px] text-asio-muted hover:bg-white/[0.08] hover:text-white"
                 >
                   <Plus size={13} />
-                  Yeni liste oluştur…
+                  Create new playlist…
                 </button>
               )}
               <input
                 type="search"
-                aria-label="Listelerde ara"
-                placeholder="Listelerde ara…"
+                aria-label="Search playlists"
+                placeholder="Search playlists…"
                 value={playlistQuery}
                 onChange={(event) => setPlaylistQuery(event.target.value)}
                 className="my-1 w-full rounded-md bg-asio-elevated px-2.5 py-1.5 text-xs text-asio-text placeholder-asio-muted focus-visible:outline-2 focus-visible:outline-asio-accent"
@@ -429,7 +429,7 @@ export function TrackList({
               <div className="max-h-44 space-y-0.5 overflow-y-auto overscroll-contain">
                 {!writablePlaylists.length && (
                   <p role="status" className="px-2.5 py-1.5 text-xs text-asio-muted">
-                    {query ? 'Eşleşen liste yok.' : 'Eklenebilecek liste yok.'}
+                    {query ? 'No matching playlists.' : 'No playlists available.'}
                   </p>
                 )}
                 {writablePlaylists.map((pl) => (
@@ -462,7 +462,7 @@ export function TrackList({
               <MenuItem
                 key={artist.id}
                 icon={<MicrophoneStage size={15} />}
-                label={list.length > 1 ? `Sanatçıya git: ${artist.name}` : 'Sanatçıya git'}
+                label={list.length > 1 ? `Go to artist: ${artist.name}` : 'Go to artist'}
                 onClick={() => {
                   closeMenu();
                   void openArtist(artist);
@@ -472,7 +472,7 @@ export function TrackList({
           {(menu.track.spotifyAlbumId || menu.track.albumTitle) && (
             <MenuItem
               icon={<Disc size={15} />}
-              label="Albüme git"
+              label="Go to album"
               onClick={() => {
                 const track = menu.track;
                 closeMenu();
@@ -483,14 +483,14 @@ export function TrackList({
           {shareUrl(menu.track) && (
             <MenuItem
               icon={<LinkSimple size={15} />}
-              label="Bağlantıyı kopyala"
+              label="Copy link"
               onClick={() => {
                 const url = shareUrl(menu.track)!;
                 closeMenu();
                 void navigator.clipboard
                   .writeText(url)
-                  .then(() => showToast('Bağlantı kopyalandı'))
-                  .catch(() => showToast('Bağlantı kopyalanamadı'));
+                  .then(() => showToast('Link copied'))
+                  .catch(() => showToast('Could not copy link'));
               }}
             />
           )}
@@ -498,7 +498,7 @@ export function TrackList({
           {!demoMode && !menu.track.localPath && (
             <MenuItem
               icon={<ArrowsClockwise size={15} />}
-              label="Farklı sürüm seç…"
+              label="Choose another version…"
               onClick={() => {
                 openAltSourceModal(menu.track);
                 closeMenu();
@@ -509,7 +509,7 @@ export function TrackList({
           {isElectron && menu.track.localPath && (
             <MenuItem
               icon={<FolderOpen size={15} />}
-              label="Klasörde göster"
+              label="Show in folder"
               onClick={() => {
                 void showTrackInFolder(menu.track.localPath!);
                 closeMenu();
@@ -519,7 +519,7 @@ export function TrackList({
 
           <MenuItem
             icon={<Info size={15} />}
-            label="Şarkı bilgisi"
+            label="Song info"
             onClick={() => {
               openTrackInfo(menu.track);
               closeMenu();
@@ -530,7 +530,7 @@ export function TrackList({
             <>
               <div className="my-1 h-px bg-white/[0.06]" />
               {onReorder &&
-                ([['Yukarı taşı', -1], ['Aşağı taşı', 1]] as const).map(([label, step]) => (
+                ([['Move up', -1], ['Move down', 1]] as const).map(([label, step]) => (
                   <MenuItem
                     key={label}
                     icon={step < 0 ? <ArrowUp size={15} /> : <ArrowDown size={15} />}
@@ -545,7 +545,7 @@ export function TrackList({
               {playlistIdForRemoval && (
                 <MenuItem
                   icon={<Trash size={15} />}
-                  label="Listeden kaldır"
+                  label="Remove from playlist"
                   danger
                   onClick={() => {
                     void removeFromPlaylist(playlistIdForRemoval, menu.track.canonicalId);
@@ -556,7 +556,7 @@ export function TrackList({
               {isLocalLibrary && (
                 <MenuItem
                   icon={<Trash size={15} />}
-                  label="Bilgisayarım'dan kaldır"
+                  label="Remove from My Computer"
                   danger
                   onClick={() => {
                     void removeLocalTrack(menu.track.canonicalId);
@@ -573,7 +573,7 @@ export function TrackList({
   );
 }
 
-/** Spotify'daki "Şarkı bağlantısını kopyala"; Spotify kimliği yoksa YouTube Music bağlantısı. */
+/** Spotify's "Copy song link"; falls back to YouTube Music link when there is no Spotify ID. */
 function shareUrl(track: Track): string | null {
   if (track.spotifyId) return `https://open.spotify.com/track/${track.spotifyId}`;
   if (track.ytVideoId) return `https://music.youtube.com/watch?v=${track.ytVideoId}`;

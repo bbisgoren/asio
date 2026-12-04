@@ -26,7 +26,7 @@ const WEB: SpotifyWebEngineAuth = {
 
 type Listener = (method: string, params: Record<string, unknown>) => void;
 
-/** `sdk`: SDK sayfası açıldığında konsola düşecek satırlar. */
+/** `sdk`: lines logged to the console when the SDK page opens. */
 function fakeBrowser(sdk: string[]) {
   const calls: string[] = [];
   const urls: string[] = [];
@@ -96,10 +96,10 @@ async function withEngine(
 }
 
 test('Web mode opens the full player directly, never the SDK or a token request', async () => {
-  // SDK sayfası 'ready' verecek olsa da web modunda hiç açılmaz
+  // Even though the SDK page would emit 'ready', it is never opened in web mode
   await withEngine([`ASIO_SDK_READY:${SDK_DEVICE}`], async (engine, browser) => {
     let tokenRequests = 0;
-    // Fazladan verilen token sağlayıcısı da çağrılmamalı
+    // An extra token provider must not be called either
     const auth = { ...WEB, getAccessToken: async () => (tokenRequests++, 'web_token') };
     const result = await engine.ensureStarted(auth);
     assert.equal(result.ok && result.deviceId, FULL_DEVICE);
