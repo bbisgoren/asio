@@ -1,9 +1,9 @@
-# YouTube Music Web Player (Dahili Oynatıcı)
+# YouTube Music web player
 
-ASIO, YouTube Music parçalarını **harici bir tarayıcı (Edge/Chrome) açmadan** doğrudan kendi içindeki gizli, düşük bellekli bir Electron `BrowserWindow` (`persist:asio-ytmusic`) üzerinden oynatabilir.
+ASIO can play YouTube Music songs in its own hidden Electron `BrowserWindow` (`persist:asio-ytmusic`) without opening an external browser.
 
-## Nasıl Çalışır?
-- **Yalnızca Ses Kipi (Düşük RAM):** `music.youtube.com` yüklenirken CSS, yazı tipleri, kapak görselleri/küçük resimler ve telemetri ağ katmanında (`session.webRequest.onBeforeRequest`) engellenir; DOM tarafında `display: none` uygulanarak düzen/boyama (layout/paint) maliyeti ortadan kaldırılır.
-- **Akıllı Boşta Kapanma:** 90 saniye boyunca oynatma yapılmadığında veya Spotify / Bilgisayarım kaynağına geçildiğinde pencere yok edilerek **0 MB** bellek tüketimine düşer.
-- **Yedek Akış (Fallback):** Web Player başlatılamazsa veya demo modundaysa ASIO otomatik olarak dahili `LocalAudioProxy` (`SabrStream` / chunked stream) yoluna düşer.
+## How it works
 
+- Audio-only mode: while `music.youtube.com` loads, CSS, fonts, artwork, thumbnails and telemetry are blocked at the network layer (`session.webRequest.onBeforeRequest`), and `display: none` removes layout and paint cost.
+- Idle shutdown: after 90 seconds without playback, or when you switch to Spotify or local files, the window is destroyed.
+- Fallback: if the web player cannot start, or in demo mode, ASIO uses the built-in `LocalAudioProxy` stream.

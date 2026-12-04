@@ -1,14 +1,14 @@
-# Katkı
+# Contributing
 
-## Hata bildirimi
+## Reporting a bug
 
-Issue açarken ASIO'yu nasıl çalıştırdığını, Windows sürümünü, kaynağı (Spotify, YouTube Music, Apple Music, yerel) ve adımları yaz. Ekran görüntüsü eklerken hesap adını kapat. Oturum anahtarı, çerez ya da PIN paylaşma.
+Say how you run ASIO, your Windows version, the source involved (Spotify, YouTube Music, Apple Music, local files) and the steps. Hide your account name in screenshots. Never share session tokens, cookies or PINs.
 
-## Değişiklik gönderme
+## Sending a change
 
-1. Depoyu çatalla ve `main` üzerinden bir dal aç.
-2. Değişikliği tek konuda tut.
-3. Göndermeden önce çalıştır:
+1. Fork the repository and branch from `main`.
+2. Keep one topic per change.
+3. Before sending, run:
 
 ```powershell
 npm run typecheck
@@ -16,8 +16,8 @@ npm test
 npm run build
 ```
 
-Arayüz değiştiyse `npx playwright test` de çalıştır ve pull request'e ekran görüntüsü ekle.
+If the interface changed, also run `npx playwright test` and attach a screenshot to the pull request.
 
-## Üslup
+## Style
 
-TypeScript, mevcut dosyanın biçimine uy. Arayüz metinleri Türkçedir. Yeni bağımlılık eklemeden önce issue'da gerekçesini yaz.
+TypeScript, following the file you are editing. Interface text is in English. Explain in an issue before adding a dependency.

@@ -1,124 +1,124 @@
 <p align="center">
-  <img src="assets/banner.png" alt="ASIO: çalma listesi ekranı" width="100%">
+  <img src="assets/banner.png" alt="ASIO showing a playlist" width="100%">
 </p>
 
 <p align="center">
-  ASIO, Spotify, YouTube Music ve Apple Music kitaplıklarını bilgisayarındaki ses dosyalarıyla aynı arayüzde toplayan bir Windows müzik istemcisidir.
+  ASIO is a Windows music client that puts your Spotify, YouTube Music and Apple Music libraries next to the audio files on your PC.
 </p>
 
 <p align="center">
   <a href="https://github.com/bbisgoren/asio/actions/workflows/ci.yml"><img src="https://github.com/bbisgoren/asio/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/lisans-MIT-blue" alt="Lisans: MIT">
-  <img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.1-informational" alt="Sürüm 0.1">
-  <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D4" alt="Windows 10 ve 11">
+  <img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT">
+  <img src="https://img.shields.io/badge/version-0.1-informational" alt="Version 0.1">
+  <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D4" alt="Windows 10 and 11">
   <img src="https://img.shields.io/badge/Electron-34-47848F?logo=electron&logoColor=white" alt="Electron 34">
   <img src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black" alt="React 19">
   <img src="https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white" alt="TypeScript 5">
 </p>
 
 <p align="center">
-  <a href="#indir">İndir</a> ·
-  <a href="#önizleme">Önizleme</a> ·
-  <a href="#bellek-kullanımı">Bellek</a> ·
-  <a href="#özellikler">Özellikler</a> ·
-  <a href="#mimari">Mimari</a> ·
-  <a href="#kurulum">Kurulum</a> ·
-  <a href="#yol-haritası">Yol haritası</a> ·
-  <a href="docs/TEKNIK.md">Teknik rehber</a>
+  <a href="#download">Download</a> ·
+  <a href="#preview">Preview</a> ·
+  <a href="#memory-use">Memory</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="#build-from-source">Build</a> ·
+  <a href="#roadmap">Roadmap</a> ·
+  <a href="docs/TECHNICAL.md">Technical notes</a>
 </p>
 
-## İndir
+## Download
 
-[ASIO 0.1](https://github.com/bbisgoren/asio/releases/tag/v0.1), Windows 10 ve 11.
+[ASIO 0.1](https://github.com/bbisgoren/asio/releases/tag/v0.1) for Windows 10 and 11.
 
-| Bilgisayar | Kurulum | Taşınabilir |
+| Computer | Installer | Portable |
 | --- | --- | --- |
-| 64 bit (Intel, AMD) | [Setup x64](https://github.com/bbisgoren/asio/releases/download/v0.1/ASIO-0.1-Setup-x64.exe) | [Portable x64](https://github.com/bbisgoren/asio/releases/download/v0.1/ASIO-0.1-Portable-x64.exe) |
-| 32 bit | [Setup ia32](https://github.com/bbisgoren/asio/releases/download/v0.1/ASIO-0.1-Setup-ia32.exe) | [Portable ia32](https://github.com/bbisgoren/asio/releases/download/v0.1/ASIO-0.1-Portable-ia32.exe) |
-| ARM64 (denenmedi) | [Setup arm64](https://github.com/bbisgoren/asio/releases/download/v0.1/ASIO-0.1-Setup-arm64.exe) | [Portable arm64](https://github.com/bbisgoren/asio/releases/download/v0.1/ASIO-0.1-Portable-arm64.exe) |
+| 64-bit (Intel, AMD) | [Setup x64](https://github.com/bbisgoren/asio/releases/download/v0.1/ASIO-0.1-Setup-x64.exe) | [Portable x64](https://github.com/bbisgoren/asio/releases/download/v0.1/ASIO-0.1-Portable-x64.exe) |
+| 32-bit | [Setup ia32](https://github.com/bbisgoren/asio/releases/download/v0.1/ASIO-0.1-Setup-ia32.exe) | [Portable ia32](https://github.com/bbisgoren/asio/releases/download/v0.1/ASIO-0.1-Portable-ia32.exe) |
+| ARM64 (untested) | [Setup arm64](https://github.com/bbisgoren/asio/releases/download/v0.1/ASIO-0.1-Setup-arm64.exe) | [Portable arm64](https://github.com/bbisgoren/asio/releases/download/v0.1/ASIO-0.1-Portable-arm64.exe) |
 
-Paketlerde Windows kod imzası yoktur, SmartScreen uyarı gösterebilir. Dosya özetleri [SHA256SUMS.txt](https://github.com/bbisgoren/asio/releases/download/v0.1/SHA256SUMS.txt) içindedir.
+The packages have no Windows code signature, so SmartScreen may warn you. Checksums are in [SHA256SUMS.txt](https://github.com/bbisgoren/asio/releases/download/v0.1/SHA256SUMS.txt).
 
-## Önizleme
+## Preview
 
-![Çalma, arama, sözler ve tema ayarları](assets/demo.gif)
+![Playing, search, lyrics and theme settings](assets/demo.gif)
 
-[Yüksek kaliteli video (MP4, 41 sn, sessiz)](assets/demo.mp4). Bu sayfadaki bütün görüntüler demo modundan alındı; şarkılar, sanatçılar ve sözler kurgudur.
+[Full quality video (MP4, 40 s, silent)](assets/demo.mp4). Everything on this page was captured in demo mode. The songs, artists and lyrics are made up.
 
 | | |
 | --- | --- |
-| ![Çalma listesi](assets/screenshots/playlist.png) | ![Arama sonuçları](assets/screenshots/search.png) |
-| ![Sanatçı sayfası](assets/screenshots/artist.png) | ![Sıra paneli](assets/screenshots/queue.png) |
-| ![Zamanlı şarkı sözleri](assets/screenshots/lyrics.png) | ![Liste taşıma](assets/screenshots/transfer.png) |
-| ![Görünüm ayarları](assets/screenshots/appearance.png) | ![Açık tema](assets/screenshots/light.png) |
+| ![Playlist](assets/screenshots/playlist.png) | ![Search results](assets/screenshots/search.png) |
+| ![Artist page](assets/screenshots/artist.png) | ![Queue panel](assets/screenshots/queue.png) |
+| ![Synced lyrics](assets/screenshots/lyrics.png) | ![Playlist transfer](assets/screenshots/transfer.png) |
+| ![Appearance settings](assets/screenshots/appearance.png) | ![Light theme](assets/screenshots/light.png) |
 
-## Özellikler
+## Features
 
-### Kaynaklar
+### Sources
 
-| Kaynak | Kitaplık ve listeler | Çalma | Yazma | Gereken |
+| Source | Library and playlists | Playback | Writes back | Needs |
 | --- | --- | --- | --- | --- |
-| Spotify | Var | ASIO içinde | Beğeni ve listeler | Premium hesap, VMP imzalı derleme |
-| YouTube Music | Var | ASIO içinde | Yok (salt okunur) | Reklamsız dinleme için Premium |
-| Apple Music | Var | Yok; şarkı başka bir kaynaktan çalınır | Beğeni ve listeler | Apple hesabı |
-| Bilgisayarındaki dosyalar | Var | ASIO içinde | Dosyalara dokunulmaz | FLAC, WAV, MP3, M4A, OGG, OPUS |
+| Spotify | Yes | Inside ASIO | Likes and playlists | Premium account, VMP signed build |
+| YouTube Music | Yes | Inside ASIO | No (read only) | Premium for ad-free listening |
+| Apple Music | Yes | No, the song plays from another source | Likes and playlists | Apple account |
+| Files on your PC | Yes | Inside ASIO | Files are left untouched | FLAC, WAV, MP3, M4A, OGG, OPUS |
 
-Spotify için API anahtarı ya da Client ID gerekmez. Açılan pencerede kendi hesabınla giriş yaparsın.
+Spotify needs no API key or Client ID. You sign in with your own account in a window ASIO opens.
 
-### Dinleme
+### Listening
 
-Farklı kaynaklardan gelen şarkılar aynı kuyrukta çalar. Sıradaki şarkıları sürükleyerek yeniden dizebilir, kuyruk bitince benzer şarkılarla devam etmesini isteyebilirsin. Uyku zamanlayıcısı, karıştırma ve tekrar modları çalar çubuğundan ve Ayarlar'dan yönetilir. Şarkı sözleri LRCLIB'den gelir; zaman damgalı sözlerde bir satıra tıklamak şarkıyı o noktaya sarar.
+Songs from different sources share one queue. Drag to reorder it, or let ASIO continue with similar songs when it runs out. The player bar and Settings hold the sleep timer, shuffle and repeat. Lyrics come from LRCLIB. With time-stamped lyrics, clicking a line jumps to that moment.
 
-### Kitaplık
+### Library
 
-Sanatçı ve albüm sayfaları, kaydedilen albümler ve takip edilen sanatçılar vardır. Listeyi Spotify'da, Apple Music'te ya da yalnız ASIO'da oluşturabilirsin. Liste taşıma ekranı herkese açık bir bağlantıyı okur, şarkıları ISRC ve ad benzerliğiyle eşleştirir ve seçtiğin hedefe aktarır.
+There are artist and album pages, saved albums and followed artists. You can create a playlist on Spotify, on Apple Music or only in ASIO. The transfer screen reads a public link, matches songs by ISRC and name similarity, and copies them to the destination you pick.
 
-### Masaüstü
+### Desktop
 
-Kapatınca tepside çalmaya devam etme, mini oynatıcı, genel medya tuşları, Windows ile başlatma (paketli sürümde), yerel ağdan cihaz kontrolü, koyu ve açık tema. Pencere daraldıkça düzen tam, kompakt ve mobil görünüme geçer. Arayüz şimdilik yalnız Türkçedir.
+Keep playing in the tray after closing the window, use a mini player and global media keys, start with Windows (packaged builds) and control other devices on your network. Dark and light themes are included. The layout switches between full, compact and mobile as the window narrows. The interface is in English.
 
-## Bellek kullanımı
+## Memory use
 
-![Boşta bellek: ASIO 95 MB, YouTube Music web 441 MB, Spotify masaüstü 538 MB](assets/ram.png)
+![Idle memory: ASIO 95 MB, YouTube Music web 441 MB, Spotify desktop 538 MB](assets/ram.png)
 
-| Uygulama | Ortanca | Üç tur | Süreç | Oturum |
+| App | Median | Three runs | Processes | Session |
 | --- | ---: | ---: | ---: | --- |
-| ASIO 0.1 (x64) | 95 MB | 93 - 116 | 4 | Hesap bilgileri kayıtlı; Spotify oturumu ölçüm sırasında doğrulanmadı |
-| YouTube Music web (Brave) | 441 MB | 437 - 445 | 10 | Giriş yapılı, ayrı profil |
-| Spotify masaüstü 1.3.12 | 538 MB | 537 - 544 | 7 | Kurulu uygulama, giriş yapılı |
+| ASIO 0.1 (x64) | 95 MB | 93 - 116 | 4 | Account data stored; the Spotify session was not verified during the run |
+| YouTube Music web (Brave) | 441 MB | 437 - 445 | 10 | Signed in, separate profile |
+| Spotify desktop 1.3.12 | 538 MB | 537 - 544 | 7 | Installed app, signed in |
 
-Bu ölçüm yalnız boşta durumu gösterir. Müzik çalarken ölçüm yapılmadı; ASIO Spotify çalarken gizli bir web oynatıcı daha açtığı için kullanımı belirgin biçimde artar. Pencereler ekranda görünmüyordu (ASIO gizli, Spotify simge durumunda, Brave başsız). YouTube Music'in resmî masaüstü istemcisi olmadığı için web sürümü ölçüldü.
+These are idle figures. Nothing was measured during playback, and ASIO uses noticeably more while playing Spotify because it opens a hidden web player. No window was visible (ASIO hidden, Spotify minimized, Brave headless). YouTube Music has no official desktop client, so the web version was measured.
 
-Yöntem: her uygulama açıldıktan 100 saniye sonra, süreçlerinin özel çalışma kümesi toplandı. 4 Aralık 2026, Windows 11 Pro, Ryzen 9 9955HX, 32 GB RAM. Sonuçlar bilgisayara, hesaba ve sürüme göre değişir.
+Method: 100 seconds after launch, the private working set of each app's processes was summed. 4 December 2026, Windows 11 Pro, Ryzen 9 9955HX, 32 GB RAM, using the earlier Turkish language build of ASIO 0.1. Results vary with hardware, account and version.
 
-## Mimari
+## Architecture
 
 ```mermaid
 flowchart TD
-  UI[React arayüzü] --> P[preload: window.asio]
-  P --> M[Electron ana süreç]
-  M --> S[Spotify: gizli web oynatıcı, Widevine]
-  M --> Y[YouTube Music: web oynatıcı ve yedek akış]
-  M --> A[Apple Music: kitaplık ve listeler]
-  M --> L[Yerel dosyalar: tarayıcı ve ses sunucusu]
-  M --> D[(Yerel depo: JSON ve DPAPI)]
-  M --> N[Yerel ağ cihaz kontrolü]
+  UI[React interface] --> P[preload: window.asio]
+  P --> M[Electron main process]
+  M --> S[Spotify: hidden web player, Widevine]
+  M --> Y[YouTube Music: web player and fallback stream]
+  M --> A[Apple Music: library and playlists]
+  M --> L[Local files: scanner and audio server]
+  M --> D[(Local store: JSON and DPAPI)]
+  M --> N[LAN device control]
 ```
 
-![Mimari görseli](assets/architecture.png)
+![Architecture diagram](assets/architecture.png)
 
-Arayüz Node API'lerine erişmez; her istek `preload.ts` içindeki köprüden ana sürece gider. Spotify sesi, görünmeyen bir pencerede çalışan web oynatıcıdan gelir ve 90 saniye boşta kalınca pencere kapatılır. Ayrıntılar [teknik rehberde](docs/TEKNIK.md).
+The interface has no access to Node APIs. Every request goes through the bridge in `preload.ts` to the main process. Spotify audio comes from a web player in an invisible window, which closes after 90 seconds of inactivity. More in the [technical notes](docs/TECHNICAL.md).
 
-## Kurulum
+## Build from source
 
-### Gereksinimler
+### Requirements
 
-- Windows 10 veya 11 (x64)
-- Node.js 22 LTS ve npm 10 (Node 26'da Electron arşivi açılırken sorun görüldü)
+- Windows 10 or 11 (x64)
+- Node.js 22 LTS and npm 10 (extracting Electron failed on Node 26)
 - Git
-- Spotify'dan ses almak için Python 3 ve ücretsiz bir Castlabs EVS hesabı
+- For Spotify audio: Python 3 and a free Castlabs EVS account
 
-### Çalıştırma
+### Run
 
 ```powershell
 git clone https://github.com/bbisgoren/asio.git
@@ -127,17 +127,17 @@ npm install
 npm run dev
 ```
 
-Hesap bağlamadan arayüzü denemek için tarayıcıda demo modu:
+To try the interface in a browser without connecting any account:
 
 ```powershell
 npm run dev:renderer
 ```
 
-Sonra `http://localhost:5173` adresini aç.
+Then open `http://localhost:5173`.
 
-### Spotify için Widevine imzası
+### Widevine signature for Spotify
 
-Spotify ses lisansını yalnız VMP imzalı uygulamalara verir. ASIO bu yüzden [Castlabs Electron](https://github.com/castlabs/electron-releases) kullanır. İmzasız derlemede Spotify şarkıları çalmaz, diğer kaynaklar çalışır.
+Spotify only licenses audio to VMP signed applications, so ASIO uses [Castlabs Electron](https://github.com/castlabs/electron-releases). In an unsigned build Spotify songs do not play; the other sources work.
 
 ```powershell
 python -m venv .venv-evs
@@ -146,57 +146,57 @@ python -m venv .venv-evs
 .venv-evs\Scripts\python -m castlabs_evs.vmp sign-pkg node_modules\electron\dist
 ```
 
-Hesabın varsa `signup` yerine `reauth` kullan. Son komutu Electron her yeniden kurulduğunda tekrarla.
+Use `reauth` instead of `signup` if you already have an account. Repeat the last command whenever Electron is reinstalled.
 
-### Kurulum paketi
+### Package
 
 ```powershell
 npm run dist:win
 ```
 
-NSIS kurulum dosyası ve taşınabilir `.exe` `release/` klasörüne yazılır. Paketleme sırasında VMP imzası otomatik atılır (`scripts/evs-sign.cjs`), imza doğrulanmazsa paket üretilmez. Windows kod imzası yoktur, bu yüzden SmartScreen uyarı gösterebilir.
+The NSIS installer and the portable `.exe` are written to `release/`. Packaging applies the VMP signature (`scripts/evs-sign.cjs`) and stops if it cannot be verified.
 
-## Kullanım
+## Usage
 
-Ayarlar > Bağlantılar bölümünden hesaplarını bağla. Yerel müzik için Bilgisayarım sayfasından klasör ekle. Spotify'da kendi geliştirici uygulamanı kullanmak istersen Client ID'yi Ayarlar > Gelişmiş altına girebilirsin (Redirect URI: `http://127.0.0.1:43821/callback`).
+Connect accounts under Settings > Connections. Add music folders on the My Computer page. To use your own Spotify developer app, enter its Client ID under Settings > Advanced (Redirect URI: `http://127.0.0.1:43821/callback`).
 
-| Kısayol | İşlev |
+| Shortcut | Action |
 | --- | --- |
-| `Space` | Oynat veya duraklat |
-| `Ctrl+K` | Arama kutusu |
-| `←` `→` | 5 saniye geri veya ileri sar |
-| `Ctrl+←` `Ctrl+→` | Önceki veya sonraki şarkı |
-| `Ctrl+↑` `Ctrl+↓` | Ses |
-| `M` `S` `R` | Sessize al, karıştır, tekrar |
-| `F` `L` `Q` | Tam ekran, sözler, sıra |
-| `Alt+←` `Alt+→` | Sayfalarda geri ve ileri |
-| `?` | Kısayol listesi |
+| `Space` | Play or pause |
+| `Ctrl+K` | Search box |
+| `←` `→` | Seek 5 seconds |
+| `Ctrl+←` `Ctrl+→` | Previous or next song |
+| `Ctrl+↑` `Ctrl+↓` | Volume |
+| `M` `S` `R` | Mute, shuffle, repeat |
+| `F` `L` `Q` | Full screen, lyrics, queue |
+| `Alt+←` `Alt+→` | Back and forward |
+| `?` | Shortcut list |
 
-## Yol haritası
+## Roadmap
 
-- [ ] Podcast arama ve dinleme
-- [ ] Ses seviyesi eşitleme
-- [ ] Kitaplıkta arama, sıralama ve klasörler
-- [ ] Yerel dinleme istatistikleri
-- [ ] İngilizce arayüz
-- [ ] Çalma sırasında bellek ölçümü
-- [ ] Desteklenen bir Electron sürümüne yükseltme (34 artık güncelleme almıyor)
-- [ ] Yerel ağ kontrolünde şifreleme
+- [ ] Podcast search and playback
+- [ ] Volume normalization
+- [ ] Search, sorting and folders in the library
+- [ ] Local listening statistics
+- [ ] Turkish as a selectable language
+- [ ] Memory measurements during playback
+- [ ] Upgrade to a supported Electron release (34 no longer gets updates)
+- [ ] Encryption for LAN control
 
-## Bilinen sınırlar
+## Known limits
 
-- Spotify ve YouTube Music bağlantısı resmî olmayan web uçlarına dayanır. Bu servisler değişince bozulabilir ve kullanım koşulları açısından risk sana aittir.
-- Yerel ağdan cihaz kontrolü şifresizdir. Güvenmediğin ağlarda Ayarlar > Uygulama altından kapat.
-- Çevrimdışı indirme yoktur.
+- Spotify and YouTube Music support relies on unofficial web endpoints. It can break when those services change, and any risk under their terms of use is yours.
+- LAN device control is not encrypted. Turn it off under Settings > App on networks you do not trust.
+- There are no offline downloads.
 
-## Katkı
+## Contributing
 
-Hata bildirimi ve katkı adımları [CONTRIBUTING.md](CONTRIBUTING.md) dosyasında.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for bug reports and pull requests.
 
-## Yasal not
+## Legal
 
-ASIO bağımsız bir açık kaynak projesidir. Spotify AB, Google LLC ya da Apple Inc. ile bağlantısı yoktur. Ticari markalar sahiplerine aittir.
+ASIO is an independent open source project. It is not affiliated with Spotify AB, Google LLC or Apple Inc. Trademarks belong to their owners.
 
-## Lisans
+## License
 
 [MIT](LICENSE)

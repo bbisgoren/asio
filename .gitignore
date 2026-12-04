@@ -11,13 +11,13 @@ release/
 test-results/
 playwright-report/
 
-# Castlabs EVS imzalama aracı (yerel)
+# Castlabs EVS signing tool (local)
 .venv-evs/
 
-# Eski paket çıktısı
+# Old package output
 release-new/
 
-# Video üretim ara dosyaları
+# Video working files
 *.aep
 *.mov
 *.jsx
