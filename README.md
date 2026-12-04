@@ -9,7 +9,7 @@
 <p align="center">
   <a href="https://github.com/bbisgoren/asio/actions/workflows/ci.yml"><img src="https://github.com/bbisgoren/asio/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <img src="https://img.shields.io/badge/lisans-MIT-blue" alt="Lisans: MIT">
-  <img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.1.0-informational" alt="Sürüm 0.1.0">
+  <img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.1-informational" alt="Sürüm 0.1">
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D4" alt="Windows 10 ve 11">
   <img src="https://img.shields.io/badge/Electron-34-47848F?logo=electron&logoColor=white" alt="Electron 34">
   <img src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black" alt="React 19">
@@ -29,15 +29,15 @@
 
 ## İndir
 
-[ASIO 0.1.0](https://github.com/bbisgoren/asio/releases/tag/v0.1.0), Windows 10 ve 11.
+[ASIO 0.1](https://github.com/bbisgoren/asio/releases/tag/v0.1), Windows 10 ve 11.
 
 | Bilgisayar | Kurulum | Taşınabilir |
 | --- | --- | --- |
-| 64 bit (Intel, AMD) | [Setup x64](https://github.com/bbisgoren/asio/releases/download/v0.1.0/ASIO-0.1.0-Setup-x64.exe) | [Portable x64](https://github.com/bbisgoren/asio/releases/download/v0.1.0/ASIO-0.1.0-Portable-x64.exe) |
-| 32 bit | [Setup ia32](https://github.com/bbisgoren/asio/releases/download/v0.1.0/ASIO-0.1.0-Setup-ia32.exe) | [Portable ia32](https://github.com/bbisgoren/asio/releases/download/v0.1.0/ASIO-0.1.0-Portable-ia32.exe) |
-| ARM64 (denenmedi) | [Setup arm64](https://github.com/bbisgoren/asio/releases/download/v0.1.0/ASIO-0.1.0-Setup-arm64.exe) | [Portable arm64](https://github.com/bbisgoren/asio/releases/download/v0.1.0/ASIO-0.1.0-Portable-arm64.exe) |
+| 64 bit (Intel, AMD) | [Setup x64](https://github.com/bbisgoren/asio/releases/download/v0.1/ASIO-0.1-Setup-x64.exe) | [Portable x64](https://github.com/bbisgoren/asio/releases/download/v0.1/ASIO-0.1-Portable-x64.exe) |
+| 32 bit | [Setup ia32](https://github.com/bbisgoren/asio/releases/download/v0.1/ASIO-0.1-Setup-ia32.exe) | [Portable ia32](https://github.com/bbisgoren/asio/releases/download/v0.1/ASIO-0.1-Portable-ia32.exe) |
+| ARM64 (denenmedi) | [Setup arm64](https://github.com/bbisgoren/asio/releases/download/v0.1/ASIO-0.1-Setup-arm64.exe) | [Portable arm64](https://github.com/bbisgoren/asio/releases/download/v0.1/ASIO-0.1-Portable-arm64.exe) |
 
-Paketlerde Windows kod imzası yoktur, SmartScreen uyarı gösterebilir. Dosya özetleri [SHA256SUMS.txt](https://github.com/bbisgoren/asio/releases/download/v0.1.0/SHA256SUMS.txt) içindedir.
+Paketlerde Windows kod imzası yoktur, SmartScreen uyarı gösterebilir. Dosya özetleri [SHA256SUMS.txt](https://github.com/bbisgoren/asio/releases/download/v0.1/SHA256SUMS.txt) içindedir.
 
 ## Önizleme
 
@@ -83,7 +83,7 @@ Kapatınca tepside çalmaya devam etme, mini oynatıcı, genel medya tuşları, 
 
 | Uygulama | Ortanca | Üç tur | Süreç | Oturum |
 | --- | ---: | ---: | ---: | --- |
-| ASIO 0.1.0 (x64) | 95 MB | 93 - 116 | 4 | Hesap bilgileri kayıtlı; Spotify oturumu ölçüm sırasında doğrulanmadı |
+| ASIO 0.1 (x64) | 95 MB | 93 - 116 | 4 | Hesap bilgileri kayıtlı; Spotify oturumu ölçüm sırasında doğrulanmadı |
 | YouTube Music web (Brave) | 441 MB | 437 - 445 | 10 | Giriş yapılı, ayrı profil |
 | Spotify masaüstü 1.3.12 | 538 MB | 537 - 544 | 7 | Kurulu uygulama, giriş yapılı |
 
