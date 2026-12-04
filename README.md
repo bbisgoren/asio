@@ -9,7 +9,7 @@
 <p align="center">
   <a href="https://github.com/barisisgoren/asio/actions/workflows/ci.yml"><img src="https://github.com/barisisgoren/asio/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <img src="https://img.shields.io/badge/lisans-MIT-blue" alt="Lisans: MIT">
-  <img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-1.0.0-informational" alt="Sürüm 1.0.0">
+  <img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-0.1.0-informational" alt="Sürüm 0.1.0">
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D4" alt="Windows 10 ve 11">
   <img src="https://img.shields.io/badge/Electron-34-47848F?logo=electron&logoColor=white" alt="Electron 34">
   <img src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black" alt="React 19">
