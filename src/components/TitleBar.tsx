@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Code, MagnifyingGlass, Minus, SpeakerSlash, Square, X } from '@phosphor-icons/react';
+import { CaretLeft, CaretRight, PictureInPicture, Code, MagnifyingGlass, Minus, SpeakerSlash, Square, X } from '@phosphor-icons/react';
 import { getAsioBridge } from '../data/demoData';
 import { useAppStore } from '../store/useAppStore';
 import { AsioLogo } from './PlatformIcons';
@@ -35,6 +35,11 @@ export function TitleBar({ compact = false }: TitleBarProps) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [setView]);
 
+  const goBack = useAppStore((s) => s.goBack);
+  const goForward = useAppStore((s) => s.goForward);
+  const canBack = useAppStore((s) => s.viewHistory.length > 0);
+  const canForward = useAppStore((s) => s.viewFuture.length > 0);
+
   const initial = (spotifyAuth.displayName ?? 'A').trim().charAt(0).toUpperCase() || 'A';
 
   return (
@@ -43,15 +48,30 @@ export function TitleBar({ compact = false }: TitleBarProps) {
         compact ? 'h-10 grid-cols-[1fr_auto] pl-4 pr-1' : 'h-12 grid-cols-[1fr_minmax(0,520px)_1fr] gap-3 pl-5 pr-2'
       }`}
     >
-      <button
-        type="button"
-        onClick={() => setView({ type: 'home' })}
-        className="app-no-drag flex w-fit items-center gap-2 text-[17px] font-bold tracking-[-0.04em] text-asio-text"
-        title="Ana Sayfa"
-      >
-        <AsioLogo size={24} />
-        <span>ASIO</span>
-      </button>
+      <div className="flex items-center gap-3">
+        <button
+          type="button"
+          onClick={() => setView({ type: 'home' })}
+          className="app-no-drag flex w-fit items-center gap-2 text-[17px] font-bold tracking-[-0.04em] text-asio-text"
+          title="Ana Sayfa"
+        >
+          <AsioLogo size={24} />
+          <span>ASIO</span>
+        </button>
+        <div className="app-no-drag flex gap-1">
+          {isElectron && (
+            <button type="button" onClick={() => void getAsioBridge().window.toggleMini()} aria-label="Mini oynatıcı" title="Mini oynatıcı" className="flex h-7 w-7 items-center justify-center rounded-full bg-white/[0.06] text-asio-text hover:bg-white/[0.12]">
+              <PictureInPicture size={14} />
+            </button>
+          )}
+          <button type="button" onClick={goBack} disabled={!canBack} aria-label="Geri" title="Geri (Alt+←)" className="flex h-7 w-7 items-center justify-center rounded-full bg-white/[0.06] text-asio-text hover:bg-white/[0.12] disabled:opacity-30">
+            <CaretLeft size={14} />
+          </button>
+          <button type="button" onClick={goForward} disabled={!canForward} aria-label="İleri" title="İleri (Alt+→)" className="flex h-7 w-7 items-center justify-center rounded-full bg-white/[0.06] text-asio-text hover:bg-white/[0.12] disabled:opacity-30">
+            <CaretRight size={14} />
+          </button>
+        </div>
+      </div>
 
       {!compact && (
         <label className="app-no-drag relative flex h-8 items-center" title="Ara (Ctrl+K)">

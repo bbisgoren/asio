@@ -140,3 +140,21 @@ test('LocalDataStore preserves non-Spotify secrets when clearing Spotify tokens 
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('playlist personalization is validated and survives a remote sync', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'asio-pl-'));
+  try {
+    const store = new LocalDataStore(dir);
+    const base = { id: 'sp:list', title: 'Uzak', source: 'SPOTIFY' as const, trackCount: 0, tracks: [], lastSyncedAt: 1 };
+    store.upsertPlaylists([base]);
+    store.updatePlaylist('sp:list', { color: '#0f9d6e', pinned: true, customArtworkUrl: 'https://evil/x.png' });
+    assert.equal(store.getPlaylist('sp:list')?.customArtworkUrl, undefined);
+    store.upsertPlaylists([{ ...base, title: 'Uzak yeni ad' }]);
+    const after = store.getPlaylist('sp:list');
+    assert.equal(after?.title, 'Uzak yeni ad');
+    assert.equal(after?.color, '#0f9d6e');
+    assert.equal(after?.pinned, true);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

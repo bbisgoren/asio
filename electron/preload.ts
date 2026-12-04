@@ -1,15 +1,20 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import type {
+  AlbumPageData,
   AppBootstrapPayload,
   AppSettings,
   AppleMusicAuthState,
+  ArtistPageData,
   AsioRemoteDevice,
+  CatalogSearchResult,
   DeviceControlLocalInfo,
   DiscoverFeed,
   LibrarySnapshot,
   PlaybackSource,
   PlaybackStreamInfo,
   Playlist,
+  PlaylistPatch,
+  PlaylistTarget,
   RemoteCommandPayload,
   RemotePlaybackState,
   SearchFilter,
@@ -34,6 +39,8 @@ export interface AsioBridge {
     minimize: () => Promise<void>;
     maximize: () => Promise<void>;
     close: () => Promise<void>;
+    /** Mini oynatıcıyı açıp kapatır; açık olup olmadığını döndürür. */
+    toggleMini: () => Promise<boolean>;
     toggleDevTools: () => Promise<void>;
     onTrayMediaAction: (cb: (action: 'toggle' | 'next' | 'prev') => void) => () => void;
   };
@@ -70,6 +77,17 @@ export interface AsioBridge {
   search: {
     unified: (query: string, filter: SearchFilter) => Promise<Track[]>;
   };
+  catalog: {
+    search: (query: string) => Promise<CatalogSearchResult>;
+    getSaved: () => Promise<Pick<CatalogSearchResult, 'albums' | 'artists'>>;
+    getArtist: (artistId: string) => Promise<ArtistPageData>;
+    getAlbum: (albumId: string) => Promise<AlbumPageData>;
+    /** Kimliği bilinmeyen sanatçı/albüm için Spotify kimliği (bulunamazsa null). */
+    findArtist: (name: string) => Promise<string | null>;
+    findAlbum: (title: string, artistName: string) => Promise<string | null>;
+    setArtistFollowed: (artistId: string, follow: boolean) => Promise<void>;
+    setAlbumSaved: (albumId: string, saved: boolean) => Promise<void>;
+  };
   discover: {
     getFeed: (forceRefresh?: boolean) => Promise<DiscoverFeed>;
   };
@@ -84,7 +102,9 @@ export interface AsioBridge {
     pushPlaylistToConnected: (playlistId: string) => Promise<LibrarySnapshot>;
     toggleFavorite: (track: Track) => Promise<{ isFavorite: boolean; snapshot: LibrarySnapshot }>;
     recordPlay: (track: Track) => Promise<LibrarySnapshot>;
-    createPlaylist: (title: string, description?: string) => Promise<LibrarySnapshot>;
+    createPlaylist: (title: string, description?: string, target?: PlaylistTarget) => Promise<LibrarySnapshot>;
+    updatePlaylist: (playlistId: string, patch: PlaylistPatch) => Promise<LibrarySnapshot>;
+    reorderPlaylist: (playlistId: string, canonicalIds: string[]) => Promise<LibrarySnapshot>;
     importPlaylistUrl: (url: string) => Promise<{ playlist: Playlist; snapshot: LibrarySnapshot }>;
     renamePlaylist: (playlistId: string, title: string) => Promise<LibrarySnapshot>;
     deletePlaylist: (playlistId: string) => Promise<LibrarySnapshot>;
@@ -125,6 +145,7 @@ export interface AsioBridge {
       seek: (positionMs: number) => Promise<void>;
       setVolume: (volumePercent: number) => Promise<void>;
       getState: () => Promise<SpotifyPlaybackState | null>;
+      getTrack: (trackId: string) => Promise<Track | null>;
       getDevices: () => Promise<SpotifyDevice[]>;
       openClient: () => Promise<void>;
     };
@@ -182,6 +203,12 @@ const api: AsioBridge = {
     minimize: () => ipcRenderer.invoke('window:minimize'),
     maximize: () => ipcRenderer.invoke('window:maximize'),
     close: () => ipcRenderer.invoke('window:close'),
+    toggleMini: async () => {
+      const mini = await ipcRenderer.invoke('window:toggleMini');
+      // Gizli ya da kaplanmış pencere boyut olayı göndermeyebilir; düzen yine de güncellensin
+      setTimeout(() => window.dispatchEvent(new Event('resize')), 150);
+      return mini;
+    },
     toggleDevTools: () => ipcRenderer.invoke('window:toggleDevTools'),
     onTrayMediaAction: (cb) => {
       const listener = (_event: unknown, action: 'toggle' | 'next' | 'prev') => cb(action);
@@ -217,6 +244,16 @@ const api: AsioBridge = {
   search: {
     unified: (query, filter) => ipcRenderer.invoke('search:unified', query, filter)
   },
+  catalog: {
+    search: (query) => ipcRenderer.invoke('catalog:search', query),
+    getSaved: () => ipcRenderer.invoke('catalog:saved'),
+    getArtist: (artistId) => ipcRenderer.invoke('catalog:artist', artistId),
+    getAlbum: (albumId) => ipcRenderer.invoke('catalog:album', albumId),
+    findArtist: (name) => ipcRenderer.invoke('catalog:findArtist', name),
+    findAlbum: (title, artistName) => ipcRenderer.invoke('catalog:findAlbum', title, artistName),
+    setArtistFollowed: (artistId, follow) => ipcRenderer.invoke('catalog:followArtist', artistId, follow),
+    setAlbumSaved: (albumId, saved) => ipcRenderer.invoke('catalog:saveAlbum', albumId, saved)
+  },
   discover: {
     getFeed: (forceRefresh) => ipcRenderer.invoke('discover:feed', forceRefresh)
   },
@@ -236,8 +273,11 @@ const api: AsioBridge = {
     pushPlaylistToConnected: (playlistId) => ipcRenderer.invoke('library:pushPlaylist', playlistId),
     toggleFavorite: (track) => ipcRenderer.invoke('library:toggleFavorite', track),
     recordPlay: (track) => ipcRenderer.invoke('library:recordPlay', track),
-    createPlaylist: (title, description) =>
-      ipcRenderer.invoke('library:createPlaylist', title, description),
+    createPlaylist: (title, description, target) =>
+      ipcRenderer.invoke('library:createPlaylist', title, description, target),
+    updatePlaylist: (playlistId, patch) => ipcRenderer.invoke('library:updatePlaylist', playlistId, patch),
+    reorderPlaylist: (playlistId, canonicalIds) =>
+      ipcRenderer.invoke('library:reorderPlaylist', playlistId, canonicalIds),
     importPlaylistUrl: (url) => ipcRenderer.invoke('library:importUrl', url),
     renamePlaylist: (playlistId, title) =>
       ipcRenderer.invoke('library:renamePlaylist', playlistId, title),
@@ -288,6 +328,7 @@ const api: AsioBridge = {
       seek: (positionMs) => ipcRenderer.invoke('playback:spotify:seek', positionMs),
       setVolume: (volumePercent) => ipcRenderer.invoke('playback:spotify:volume', volumePercent),
       getState: () => ipcRenderer.invoke('playback:spotify:state'),
+      getTrack: (trackId) => ipcRenderer.invoke('playback:spotify:track', trackId),
       getDevices: () => ipcRenderer.invoke('playback:spotify:devices'),
       openClient: () => ipcRenderer.invoke('playback:spotify:openClient')
     },

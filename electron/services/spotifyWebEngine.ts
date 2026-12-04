@@ -19,6 +19,7 @@ import {
   type SdkPageError,
   type SdkPlayerServer
 } from './spotifySdkServer';
+import { hasInternalWidevine, INTERNAL_PLAYER, launchInternalPlayer } from './spotifyInternalPlayer';
 
 export type SpotifyWebEngineAuth =
   | { mode: 'web'; spDc: string }
@@ -37,6 +38,8 @@ export type CdpSession = Pick<CdpClient, 'send' | 'onEvent' | 'close'>;
 export interface BrowserLaunch {
   child: ChildProcess;
   connect(): Promise<CdpSession>;
+  /** Süreç ağacı ölçülemeyen (ASIO içi) oynatıcının bellek ölçümü. */
+  memory?: () => SpotifyEngineMemory;
 }
 
 export interface SpotifyWebEngineOptions {
@@ -54,6 +57,8 @@ export interface SpotifyEngineMemory {
   /** Windows'ta özel bellek (PrivateMemorySize64) toplamı, MB. */
   mb: number;
   processCount: number;
+  /** ASIO içi oynatıcıda bu bellek ASIO süreçlerinin ölçümüne zaten dahildir. */
+  includedInApp?: boolean;
 }
 
 /**
@@ -159,8 +164,9 @@ export const AUDIO_ONLY_DOM_SCRIPT = `(() => {
   } catch {}
 })();`;
 
+/** Castlabs Electron varsa Spotify ASIO'nun içinde çalar; yoksa Edge/Chrome aranır. */
 function defaultResolveBrowser(): string | null {
-  return resolveChromiumBrowser('edge-first');
+  return hasInternalWidevine() ? INTERNAL_PLAYER : resolveChromiumBrowser('edge-first');
 }
 
 function defaultLaunchBrowser(
@@ -168,6 +174,7 @@ function defaultLaunchBrowser(
   args: string[],
   profileDir: string
 ): BrowserLaunch {
+  if (browserPath === INTERNAL_PLAYER) return launchInternalPlayer();
   const child = spawn(browserPath, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
   return {
     child,
@@ -221,8 +228,13 @@ export class SpotifyWebEngine {
   /** Çıkışta istenen profil silme henüz başarılmadıysa yeni tarayıcı açılmaz. */
   private profileWipePending = false;
   private activePath: 'sdk-pkce' | 'full' | null = null;
+  private launchMemory: (() => SpotifyEngineMemory) | null = null;
+  private internalPlayer = false;
   private deviceId: string | null = null;
   private lastError = '';
+  /** Şarkı lisansı (POST + authorization) yanıtları; sertifika isteği ve ön kontrol sayılmaz. */
+  private licenseResults: Array<'ok' | 'denied'> = [];
+  private stopLicenseWatch: (() => void) | null = null;
   private generation = 0;
   private startPromise: Promise<SpotifyWebEngineStartResult> | null = null;
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
@@ -255,6 +267,43 @@ export class SpotifyWebEngine {
     return this.deviceId;
   }
 
+  getLicenseResultCount(): number {
+    return this.licenseResults.length;
+  }
+
+  /**
+   * `afterCount`tan sonraki ilk şarkı lisansı sonucunu bekler. Spotify lisansı reddederse
+   * (HTTP 4xx) web oynatıcı şarkıyı atlar ve kendi önerilerine geçer; bunu yakalamak için kullanılır.
+   */
+  async waitForLicenseResult(afterCount: number, timeoutMs: number): Promise<'ok' | 'denied' | 'unknown'> {
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) {
+      const result = this.licenseResults[afterCount];
+      if (result) return result;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    return 'unknown';
+  }
+
+  private watchPlaybackLicenses(cdp: CdpSession): void {
+    this.licenseResults = [];
+    const pending = new Set<string>();
+    this.stopLicenseWatch?.();
+    this.stopLicenseWatch = cdp.onEvent((method, params) => {
+      const requestId = String(params.requestId ?? '');
+      if (method === 'Network.requestWillBeSent') {
+        const req = params.request as { url?: string; method?: string; headers?: Record<string, string> } | undefined;
+        const hasAuth = Object.keys(req?.headers ?? {}).some((h) => h.toLowerCase() === 'authorization');
+        if (req?.method === 'POST' && hasAuth && req.url?.includes('/widevine-license/')) pending.add(requestId);
+      } else if (method === 'Network.responseReceived' && pending.has(requestId)) {
+        pending.delete(requestId);
+        const status = Number((params.response as { status?: number } | undefined)?.status ?? 0);
+        this.licenseResults.push(status >= 400 && status < 500 ? 'denied' : 'ok');
+        if (status >= 400) console.warn(`[spotify-engine] Widevine lisansı reddedildi (HTTP ${status})`);
+      }
+    });
+  }
+
   getLastError(): string {
     return this.lastError;
   }
@@ -278,6 +327,7 @@ export class SpotifyWebEngine {
 
   getMemoryUsageMb(): Promise<SpotifyEngineMemory> {
     const empty: SpotifyEngineMemory = { mb: 0, processCount: 0 };
+    if (this.launchMemory) return Promise.resolve(this.isRunning() ? this.launchMemory() : empty);
     const rootPid = this.proc?.pid;
     if (!this.isRunning() || !rootPid || process.platform !== 'win32') {
       return Promise.resolve(empty);
@@ -404,6 +454,8 @@ export class SpotifyWebEngine {
     try {
       launch = this.launchBrowser(browserPath, args, this.profileDir);
       this.proc = launch.child;
+      this.launchMemory = launch.memory ?? null;
+      this.internalPlayer = browserPath === INTERNAL_PLAYER;
     } catch (err) {
       this.lastError = err instanceof Error ? err.message : String(err);
       return { ok: false, reason: 'START_FAILED', detail: this.lastError };
@@ -429,6 +481,7 @@ export class SpotifyWebEngine {
       }
 
       this.cdp = cdp;
+      this.watchPlaybackLicenses(cdp);
       await cdp.send('Page.enable');
       await cdp.send('Network.enable');
       await cdp.send('Runtime.enable');
@@ -461,7 +514,8 @@ export class SpotifyWebEngine {
 
   getPathDiagnostic(): string {
     if (!this.deviceId) return '';
-    return this.activePath === 'sdk-pkce' ? 'Web Playback SDK (PKCE)' : 'Tam web oynatıcı';
+    const host = this.internalPlayer ? 'ASIO içi' : 'Edge/Chrome';
+    return `${this.activePath === 'sdk-pkce' ? 'Web Playback SDK (PKCE)' : 'Tam web oynatıcı'} · ${host}`;
   }
 
   /** Süresi sınırlı ve stop() ile hemen iptal edilebilen bekleme. */
@@ -655,6 +709,9 @@ export class SpotifyWebEngine {
 
   private cleanupHandles(): void {
     this.clearIdleTimer();
+    this.launchMemory = null;
+    this.stopLicenseWatch?.();
+    this.stopLicenseWatch = null;
     this.deviceId = null;
     this.closeSdk();
 

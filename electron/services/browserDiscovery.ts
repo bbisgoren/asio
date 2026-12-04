@@ -1,4 +1,4 @@
-import { execFile, type ChildProcess } from 'node:child_process';
+import { execFile, execFileSync, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import NodeWebSocket from 'ws';
@@ -25,10 +25,17 @@ export interface CdpCookie {
 /**
  * Sistemde kurulu gerçek Chromium tarayıcısını bulur (`ASIO_CHROME_PATH` önceliklidir).
  * Spotify Widevine için `edge-first`, Google oturum açma için `chrome-first` kullanılır.
+ * Brave yalnız Google girişinde sayılır: Spotify'ın istediği Widevine bileşeni onda yoktur.
  */
 export function resolveChromiumBrowser(order: BrowserOrder = 'edge-first'): string | null {
   const fromEnv = process.env.ASIO_CHROME_PATH?.trim();
   if (fromEnv && fs.existsSync(fromEnv)) return fromEnv;
+
+  // Google girişi kullanıcının varsayılan tarayıcısıyla açılır
+  if (order === 'chrome-first') {
+    const preferred = defaultChromiumBrowser();
+    if (preferred) return preferred;
+  }
 
   const localAppData = process.env.LOCALAPPDATA ?? '';
   const edgeCandidates = [
@@ -46,15 +53,61 @@ export function resolveChromiumBrowser(order: BrowserOrder = 'edge-first'): stri
       : [])
   ];
 
+  const braveCandidates = [
+    'C:\\Program Files\\BraveSoftware\\Brave-Browser\\Application\\brave.exe',
+    'C:\\Program Files (x86)\\BraveSoftware\\Brave-Browser\\Application\\brave.exe',
+    ...(localAppData
+      ? [path.join(localAppData, 'BraveSoftware', 'Brave-Browser', 'Application', 'brave.exe')]
+      : [])
+  ];
+
   const ordered =
     order === 'chrome-first'
-      ? [...chromeCandidates, ...edgeCandidates]
+      ? [...chromeCandidates, ...edgeCandidates, ...braveCandidates]
       : [...edgeCandidates, ...chromeCandidates];
 
   for (const candidate of ordered) {
     if (fs.existsSync(candidate)) return candidate;
   }
   return null;
+}
+
+/** ASIO'nun giriş için yönetebildiği (CDP destekli) tarayıcı dosyaları. */
+const AUTOMATABLE_BROWSERS = new Set(['chrome.exe', 'msedge.exe', 'brave.exe', 'vivaldi.exe', 'chromium.exe']);
+
+/** Kayıt defterindeki açma komutundan (`"C:\...\brave.exe" --single-argument %1`) exe yolunu alır. */
+export function parseBrowserCommand(command: string): string | null {
+  const match = /^\s*(?:"([^"]+\.exe)"|(.+?\.exe))/i.exec(command);
+  const exe = match?.[1] ?? match?.[2];
+  if (!exe) return null;
+  return AUTOMATABLE_BROWSERS.has(path.win32.basename(exe).toLowerCase()) ? exe : null;
+}
+
+function readRegistryValue(key: string, name: string | null): string | null {
+  try {
+    const out = execFileSync('reg', ['query', key, ...(name === null ? ['/ve'] : ['/v', name])], {
+      encoding: 'utf8',
+      windowsHide: true,
+      stdio: ['ignore', 'pipe', 'ignore'],
+      timeout: 3000
+    });
+    return /REG_(?:EXPAND_)?SZ\s+(.+?)\s*$/m.exec(out)?.[1] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Windows'un varsayılan tarayıcısı; Chromium tabanlı değilse (ör. Firefox) null. */
+export function defaultChromiumBrowser(): string | null {
+  if (process.platform !== 'win32') return null;
+  const progId = readRegistryValue(
+    'HKCU\\Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\https\\UserChoice',
+    'ProgId'
+  );
+  if (!progId || !/^[\w.-]+$/.test(progId)) return null;
+  const command = readRegistryValue(`HKCR\\${progId}\\shell\\open\\command`, null);
+  const exe = command ? parseBrowserCommand(command) : null;
+  return exe && fs.existsSync(exe) ? exe : null;
 }
 
 export function killPidTree(pid: number): void {

@@ -26,7 +26,7 @@ test('ana sayfa açılır ve bölümler görünür', async ({ page }) => {
 test('kenar çubuğu gezinmesi tüm sayfaları açar', async ({ page }) => {
   await page.getByTitle('Keşfet', { exact: true }).first().click();
   await page.waitForTimeout(200);
-  await page.getByTitle('Bağlantılar', { exact: true }).first().click();
+  await page.getByRole('complementary').getByTitle('Ayarlar', { exact: true }).first().click();
   await page.getByRole('button', { name: 'Listeleri taşı', exact: true }).click();
   await expect(page.getByText('Bir listeyi başka uygulamaya taşı')).toBeVisible();
   await page.getByTitle('Ana Sayfa', { exact: true }).first().click();
@@ -97,7 +97,7 @@ test('sıra paneli sekmeleri değişir', async ({ page }) => {
   await page.getByRole('banner').getByRole('textbox').fill('Gece');
   await page.getByText('Gece Frekansı').first().dblclick();
   await page.getByLabel('Sıradaki').click();
-  for (const tab of ['Sözler', 'Benzer', 'Sıradaki']) {
+  for (const tab of ['Sözler', 'Sıradaki']) {
     await page.getByRole('tab', { name: tab }).click();
     await expect(page.getByRole('tab', { name: tab })).toHaveAttribute('aria-selected', 'true');
   }
@@ -119,7 +119,7 @@ test('tam ekran oynatıcı sekmeleri ve Esc ile çıkış', async ({ page }) => 
 });
 
 test('ayarlar: dinleme kaynakları ve gelişmiş sekmesi', async ({ page }) => {
-  await page.getByTitle('Bağlantılar', { exact: true }).first().click();
+  await page.getByRole('complementary').getByTitle('Ayarlar', { exact: true }).first().click();
   await page.getByRole('button', { name: 'Dinleme' }).click();
   const primaryGroup = page.getByRole('radiogroup', { name: 'Varsayılan ses kaynağı' });
   for (const name of ['Otomatik', 'Spotify (Premium)', 'YouTube Music', 'Bilgisayarım']) {
@@ -133,16 +133,19 @@ test('ayarlar: dinleme kaynakları ve gelişmiş sekmesi', async ({ page }) => {
   const demo = page.getByRole('switch', { name: 'Demo modu', exact: true });
   const latency = page.getByRole('radiogroup', { name: 'Demo gecikmesi' });
   await expect(developer).toHaveAttribute('aria-checked', 'false');
-  await expect(silentLock).toBeDisabled();
-  await expect(latency.getByRole('radio', { name: '300 ms', exact: true })).toBeDisabled();
-  // Tarayıcıda demo hep açık ve kapatılamaz.
-  await expect(demo).toHaveAttribute('aria-checked', 'true');
-  await expect(demo).toBeDisabled();
+  // Geliştirici modu kapalıyken geliştirici satırları gösterilmez.
+  await expect(silentLock).toHaveCount(0);
+  await expect(demo).toHaveCount(0);
+  await expect(latency).toHaveCount(0);
 
   await developer.click();
   await expect(developer).toHaveAttribute('aria-checked', 'true');
+  // Sessiz kilit varsayılan olarak kapalıdır; mod açılınca müzik susmaz.
   await expect(silentLock).toBeEnabled();
-  await expect(silentLock).toHaveAttribute('aria-checked', 'true');
+  await expect(silentLock).toHaveAttribute('aria-checked', 'false');
+  // Tarayıcıda demo hep açık ve kapatılamaz.
+  await expect(demo).toHaveAttribute('aria-checked', 'true');
+  await expect(demo).toBeDisabled();
   await latency.getByRole('radio', { name: '300 ms', exact: true }).click();
   await expect(latency.getByRole('radio', { name: '300 ms', exact: true })).toHaveAttribute(
     'aria-checked',

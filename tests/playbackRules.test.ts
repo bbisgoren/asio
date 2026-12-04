@@ -1,3 +1,4 @@
+import { shuffleNext, shufflePrevious, type ShuffleState } from '../electron/playbackRules';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { effectiveTrackPin, resolveRequestedSource } from '../electron/playbackRules';
@@ -62,4 +63,19 @@ test('play state guard ignores a lagging report after pause, then trusts the eng
     evaluateEngineReport(guard, { ...report, isPlaying: false }, 400).settledPlaying,
     false
   );
+});
+
+test('shuffle visits every track once, honours upNext and goes back to what actually played', () => {
+  const ids = ['a', 'b', 'c'];
+  let state: ShuffleState = { history: [], upNext: ['c'] };
+  const first = shuffleNext(ids, 0, state, false, () => 0);
+  assert.equal(first.index, 2);
+  const second = shuffleNext(ids, 2, first.state, false, () => 0);
+  assert.equal(second.index, 1);
+  const end = shuffleNext(ids, 1, second.state, false, () => 0);
+  assert.equal(end.index, null);
+  assert.equal(shufflePrevious(ids, second.state).index, 2);
+  assert.equal(shuffleNext(ids, 1, second.state, true, () => 0).index, 0);
+  state = { history: [], upNext: [] };
+  assert.equal(shufflePrevious(ids, state).index, null);
 });

@@ -373,6 +373,7 @@ function createDemoBridge(): AsioBridge {
       close: async () => {
         await realElectronBridge?.window.close();
       },
+      toggleMini: async () => (await realElectronBridge?.window.toggleMini()) ?? false,
       toggleDevTools: async () => {
         await realElectronBridge?.window.toggleDevTools();
       },
@@ -530,6 +531,70 @@ function createDemoBridge(): AsioBridge {
         });
       }
     },
+    catalog: (() => {
+      // Demo kataloğu: demo parçalarındaki sanatçı ve albümlerden türetilir
+      const albumId = (title: string) => `demo_album:${title.toLocaleLowerCase('tr').replace(/[^\p{L}\p{N}]+/gu, '-')}`;
+      const albumsOf = (tracks: Track[]) => {
+        const seen = new Map<string, { id: string; title: string; artistNames: string; year: number; type: string; artworkUrl?: string }>();
+        for (const t of tracks) {
+          if (!t.albumTitle || seen.has(t.albumTitle)) continue;
+          seen.set(t.albumTitle, {
+            id: albumId(t.albumTitle),
+            title: t.albumTitle,
+            artistNames: t.artists.map((x) => x.name).join(', '),
+            year: 2025,
+            type: 'ALBUM',
+            artworkUrl: t.artworkUrl
+          });
+        }
+        return [...seen.values()];
+      };
+      const artistsOf = (tracks: Track[]) => {
+        const seen = new Map<string, { id: string; name: string; imageUrl?: string }>();
+        for (const t of tracks) for (const a of t.artists) if (!seen.has(a.id)) seen.set(a.id, { id: a.id, name: a.name, imageUrl: t.artworkUrl });
+        return [...seen.values()];
+      };
+      const followed = new Set<string>();
+      const saved = new Set<string>();
+      return {
+        getSaved: async () => {
+          await simulateLatency();
+          const all = allKnownTracks();
+          return {
+            albums: albumsOf(all).filter((a) => saved.has(a.id)),
+            artists: artistsOf(all).filter((a) => followed.has(a.id))
+          };
+        },
+        search: async (query: string) => {
+          await simulateLatency();
+          const q = query.trim().toLocaleLowerCase('tr');
+          const hits = q ? allKnownTracks().filter((t) => t.title.toLocaleLowerCase('tr').includes(q) || t.artists.some((a) => a.name.toLocaleLowerCase('tr').includes(q)) || (t.albumTitle?.toLocaleLowerCase('tr').includes(q) ?? false)) : [];
+          return {
+            albums: albumsOf(hits),
+            artists: artistsOf(hits),
+            playlists: snapshot.playlists.filter((p) => p.title.toLocaleLowerCase('tr').includes(q)).slice(0, 4).map((p) => ({ id: p.id, title: p.title, ownerName: 'Demo', artworkUrl: p.tracks[0]?.artworkUrl }))
+          };
+        },
+        getArtist: async (artistId: string) => {
+          await simulateLatency();
+          const tracks = allKnownTracks().filter((t) => t.artists.some((a) => a.id === artistId));
+          const name = tracks[0]?.artists.find((a) => a.id === artistId)?.name;
+          if (!name) throw new Error('Sanatçı bulunamadı.');
+          const others = artistsOf(allKnownTracks()).filter((a) => a.id !== artistId).slice(0, 4);
+          return { id: artistId, name, imageUrl: tracks[0]?.artworkUrl, followers: 12840, monthlyListeners: 48210, isFollowing: followed.has(artistId), topTracks: tracks, albums: albumsOf(tracks), singles: [], related: others };
+        },
+        getAlbum: async (id: string) => {
+          await simulateLatency();
+          const tracks = allKnownTracks().filter((t) => t.albumTitle && albumId(t.albumTitle) === id);
+          if (tracks.length === 0) throw new Error('Albüm bulunamadı.');
+          return { id, title: tracks[0].albumTitle!, artists: tracks[0].artists, artworkUrl: tracks[0].artworkUrl, year: 2025, label: 'ASIO Demo', type: 'ALBUM', isSaved: saved.has(id), tracks };
+        },
+        findArtist: async (name: string) => artistsOf(allKnownTracks()).find((a) => a.name.toLocaleLowerCase('tr') === name.trim().toLocaleLowerCase('tr'))?.id ?? null,
+        findAlbum: async (title: string) => albumsOf(allKnownTracks()).find((a) => a.title === title.trim())?.id ?? null,
+        setArtistFollowed: async (id: string, follow: boolean) => void (follow ? followed.add(id) : followed.delete(id)),
+        setAlbumSaved: async (id: string, isSaved: boolean) => void (isSaved ? saved.add(id) : saved.delete(id))
+      };
+    })(),
     discover: {
       getFeed: async (): Promise<DiscoverFeed> => {
         await simulateLatency();
@@ -697,6 +762,24 @@ function createDemoBridge(): AsioBridge {
         };
         snapshot = { ...snapshot, playlists: [pl, ...snapshot.playlists] };
         return { playlist: pl, snapshot: structuredClone(snapshot) };
+      },
+      updatePlaylist: async (playlistId, patch) => {
+        snapshot = {
+          ...snapshot,
+          playlists: snapshot.playlists.map((pl) => (pl.id === playlistId ? { ...pl, ...patch } : pl))
+        };
+        return structuredClone(snapshot);
+      },
+      reorderPlaylist: async (playlistId, ids) => {
+        snapshot = {
+          ...snapshot,
+          playlists: snapshot.playlists.map((pl) =>
+            pl.id === playlistId
+              ? { ...pl, tracks: [...pl.tracks].sort((a, b) => ids.indexOf(a.canonicalId) - ids.indexOf(b.canonicalId)) }
+              : pl
+          )
+        };
+        return structuredClone(snapshot);
       },
       renamePlaylist: async (playlistId, title) => {
         const trimmed = title.trim();
@@ -952,6 +1035,7 @@ function createDemoBridge(): AsioBridge {
         seek: async () => {},
         setVolume: async () => {},
         getState: async () => null,
+        getTrack: async (trackId: string) => allKnownTracks().find((t) => t.spotifyId === trackId) ?? null,
         getDevices: async () => [
           { id: 'demo-pc', name: 'Demo Bilgisayar', type: 'Computer', isActive: true, volumePercent: 85 }
         ],

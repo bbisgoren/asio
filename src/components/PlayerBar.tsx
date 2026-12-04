@@ -1,5 +1,5 @@
 import { thumbUrl } from '../lib/artwork';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState, type CSSProperties } from 'react';
 import {
   ArrowsInSimple,
   ArrowsOutSimple,
@@ -19,7 +19,7 @@ import {
 } from '@phosphor-icons/react';
 import { useSeekScrub } from '../hooks/useSeekScrub';
 import { useAppStore } from '../store/useAppStore';
-import { formatArtists, formatDuration } from '../types/asio';
+import { formatDuration } from '../types/asio';
 import { DeviceControlPopover } from './DeviceControlPopover';
 import { useMenuKeyboard } from '../hooks/useMenuKeyboard';
 import { LikeHeart } from './MicroAnimations';
@@ -66,6 +66,8 @@ export function PlayerBar({ compact = false }: PlayerBarProps) {
   const closeFullscreen = useAppStore((s) => s.closeFullscreen);
   const setFullscreenTab = useAppStore((s) => s.setFullscreenTab);
   const toggleFavorite = useAppStore((s) => s.toggleFavorite);
+  const openArtist = useAppStore((s) => s.openArtist);
+  const openAlbum = useAppStore((s) => s.openAlbum);
   const openTrackInfo = useAppStore((s) => s.openTrackInfo);
   const sleepTimerEndsAt = useAppStore((s) => s.sleepTimerEndsAt);
   const sleepTimerEndOfTrack = useAppStore((s) => s.sleepTimerEndOfTrack);
@@ -138,7 +140,11 @@ export function PlayerBar({ compact = false }: PlayerBarProps) {
     }`;
 
   return (
-    <footer className="mx-3 mt-2.5 grid h-[76px] shrink-0 grid-cols-[1fr_minmax(0,1.3fr)_1fr] items-center gap-4 rounded-[14px] bg-asio-surface px-4 select-none">
+    <footer
+      className={`mx-3 mt-2.5 grid h-[76px] shrink-0 items-center rounded-[14px] bg-asio-surface px-4 select-none ${
+        compact ? 'grid-cols-[minmax(0,1fr)_minmax(210px,1.1fr)_auto] gap-3' : 'grid-cols-[1fr_minmax(0,1.3fr)_1fr] gap-4'
+      }`}
+    >
       {/* Şimdi çalan */}
       <div
         onContextMenu={(e) => {
@@ -159,8 +165,25 @@ export function PlayerBar({ compact = false }: PlayerBarProps) {
               </div>
             )}
             <div className="min-w-0">
-              <div className="truncate text-[13.5px] font-medium text-asio-text">{currentTrack.title}</div>
-              <div className="truncate text-[12.5px] text-asio-faint">{formatArtists(currentTrack.artists)}</div>
+              {/* Spotify'daki gibi: başlık albüme, sanatçı adı sanatçı sayfasına götürür */}
+              <button
+                type="button"
+                onClick={() => void openAlbum(currentTrack)}
+                disabled={!currentTrack.spotifyAlbumId && !currentTrack.albumTitle}
+                className="block max-w-full truncate text-left text-[13.5px] font-medium text-asio-text enabled:hover:underline"
+              >
+                {currentTrack.title}
+              </button>
+              <div className="truncate text-[12.5px] text-asio-faint">
+                {currentTrack.artists.map((artist, i) => (
+                  <Fragment key={artist.id}>
+                    {i > 0 && ', '}
+                    <button type="button" onClick={() => void openArtist(artist)} className="hover:text-asio-text hover:underline">
+                      {artist.name}
+                    </button>
+                  </Fragment>
+                ))}
+              </div>
               {playbackError && <div className="truncate text-[11.5px] text-amber-300">{playbackError}</div>}
             </div>
             <button
@@ -181,7 +204,7 @@ export function PlayerBar({ compact = false }: PlayerBarProps) {
 
       {/* Kontroller */}
       <div className="group flex flex-col items-center gap-1.5">
-        <div className="flex items-center gap-5">
+        <div className={`flex items-center ${compact ? 'gap-2' : 'gap-5'}`}>
           <button
             type="button"
             onClick={toggleShuffle}
@@ -370,7 +393,8 @@ export function PlayerBar({ compact = false }: PlayerBarProps) {
           step={0.01}
           value={isMuted ? 0 : volume}
           onChange={(e) => setVolume(Number(e.target.value))}
-          className={`asio-slider ${compact ? 'w-16' : 'w-24'}`}
+          className={`asio-slider asio-volume ${compact ? 'w-16' : 'w-24'}`}
+          style={{ '--asio-fill': `${Math.round((isMuted ? 0 : volume) * 100)}%` } as CSSProperties}
         />
         <button
           type="button"

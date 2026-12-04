@@ -1,25 +1,20 @@
 import { thumbUrl } from '../lib/artwork';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { AlbumCard, ArtistCard, Shelf } from '../components/CatalogShelf';
+import { getAsioBridge } from '../data/demoData';
+import type { CatalogSearchResult } from '../types/asio';
 import { Desktop, Heart, MusicNote, Plus } from '@phosphor-icons/react';
 import { AppleMusicGlyph, SpotifyGlyph, YouTubeMusicGlyph } from '../components/PlatformIcons';
+import { playlistArtwork, sortPlaylists } from '../lib/playlist';
 import { useAppStore } from '../store/useAppStore';
 
 /** Mobil düzende "Kitaplık" sekmesi. */
 export function LibraryPage() {
+  const openPlaylistDialog = useAppStore((s) => s.openPlaylistDialog);
   const library = useAppStore((s) => s.library);
   const localFilesEnabled = useAppStore((s) => s.settings.localFilesEnabled);
   const setView = useAppStore((s) => s.setView);
-  const createPlaylist = useAppStore((s) => s.createPlaylist);
 
-  const [creating, setCreating] = useState(false);
-  const [title, setTitle] = useState('');
-
-  const submit = async () => {
-    const trimmed = title.trim();
-    if (trimmed) await createPlaylist(trimmed);
-    setTitle('');
-    setCreating(false);
-  };
 
   return (
     <div className="px-4 pb-6 pt-4">
@@ -62,7 +57,7 @@ export function LibraryPage() {
             }
           />
         )}
-        {library.playlists.map((pl) => (
+        {sortPlaylists(library.playlists).map((pl) => (
           <Row
             key={pl.id}
             title={pl.title}
@@ -78,10 +73,13 @@ export function LibraryPage() {
             }
             onClick={() => setView({ type: 'playlist', playlistId: pl.id })}
             cover={
-              pl.artworkUrl ? (
-                <img src={thumbUrl(pl.artworkUrl, 300)} loading="lazy" decoding="async" alt="" className="h-full w-full object-cover" />
+              playlistArtwork(pl) ? (
+                <img src={thumbUrl(playlistArtwork(pl)!, 300)} loading="lazy" decoding="async" alt="" className="h-full w-full object-cover" />
               ) : (
-                <div className="flex h-full w-full items-center justify-center bg-asio-elevated text-asio-faint">
+                <div
+                  style={pl.color ? { backgroundColor: pl.color, color: '#fff' } : undefined}
+                  className="flex h-full w-full items-center justify-center bg-asio-elevated text-asio-faint"
+                >
                   <MusicNote size={18} />
                 </div>
               )
@@ -89,37 +87,67 @@ export function LibraryPage() {
           />
         ))}
 
-        {creating ? (
-          <div className="mt-2 flex gap-2">
-            <input
-              autoFocus
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') void submit();
-                if (e.key === 'Escape') setCreating(false);
-              }}
-              placeholder="Liste adı"
-              className="h-10 flex-1 rounded-xl bg-asio-elevated px-3 text-sm text-white placeholder-asio-faint outline-none focus:ring-1 focus:ring-white/40"
-            />
-            <button type="button" onClick={() => void submit()} className="rounded-xl bg-white px-4 text-sm font-semibold text-black">
-              Ekle
-            </button>
-          </div>
-        ) : (
-          <Row
-            title="Yeni liste"
-            subtitle="Boş bir liste oluştur"
-            onClick={() => setCreating(true)}
-            cover={
-              <div className="flex h-full w-full items-center justify-center bg-white/[0.07] text-asio-muted">
-                <Plus size={20} />
-              </div>
-            }
-          />
-        )}
+        <Row
+          title="Yeni liste"
+          subtitle="ASIO, Spotify veya Apple Music"
+          onClick={() => openPlaylistDialog({ mode: 'create' })}
+          cover={
+            <div className="flex h-full w-full items-center justify-center bg-white/[0.07] text-asio-muted">
+              <Plus size={20} />
+            </div>
+          }
+        />
       </div>
+
+      <SavedCatalog />
     </div>
+  );
+}
+
+/** Spotify'da kaydedilen albümler ve takip edilen sanatçılar. */
+function SavedCatalog() {
+  const setView = useAppStore((s) => s.setView);
+  const connected = useAppStore((s) => s.spotifyAuth.isConnected || s.settings.demoMode);
+  const [saved, setSaved] = useState<Pick<CatalogSearchResult, 'albums' | 'artists'> | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if (!connected) return;
+    let cancelled = false;
+    setFailed(false);
+    getAsioBridge()
+      .catalog.getSaved()
+      .then((result) => !cancelled && setSaved(result))
+      .catch(() => !cancelled && setFailed(true));
+    return () => {
+      cancelled = true;
+    };
+  }, [connected]);
+
+  if (!connected) return <p className="mt-8 text-[13px] text-asio-muted">Albümlerin ve sanatçıların için Spotify hesabını bağla.</p>;
+  if (failed) return <p className="mt-8 text-[13px] text-asio-muted">Kaydettiklerin yüklenemedi. Spotify bağlantını kontrol et.</p>;
+  if (!saved) return <p className="mt-8 text-[13px] text-asio-faint">Yükleniyor…</p>;
+
+  return (
+    <>
+      {saved.albums.length > 0 && (
+        <Shelf title="Kaydedilen albümler">
+          {saved.albums.map((album) => (
+            <AlbumCard key={album.id} album={album} showArtist onOpen={(a) => setView({ type: 'album', albumId: a.id })} />
+          ))}
+        </Shelf>
+      )}
+      {saved.artists.length > 0 && (
+        <Shelf title="Takip edilen sanatçılar">
+          {saved.artists.map((artist) => (
+            <ArtistCard key={artist.id} artist={artist} onOpen={(a) => setView({ type: 'artist', artistId: a.id })} />
+          ))}
+        </Shelf>
+      )}
+      {saved.albums.length === 0 && saved.artists.length === 0 && (
+        <p className="mt-8 text-[13px] text-asio-muted">Albüm veya sanatçı sayfasından kaydettiklerin burada görünür.</p>
+      )}
+    </>
   );
 }
 

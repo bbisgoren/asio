@@ -8,10 +8,12 @@ import {
   Heart,
   House,
   MusicNote,
-  PlugsConnected,
+  GearSix,
+  VinylRecord,
   Plus,
   X
 } from '@phosphor-icons/react';
+import { playlistArtwork, sortPlaylists } from '../lib/playlist';
 import { useAppStore } from '../store/useAppStore';
 import type { AppView, Playlist } from '../types/asio';
 import { AppleMusicGlyph, SpotifyGlyph, YouTubeMusicGlyph } from './PlatformIcons';
@@ -43,11 +45,9 @@ export function Sidebar({ compact = false }: SidebarProps) {
   const appleAuth = useAppStore((s) => s.appleAuth);
   const ytMusicAuth = useAppStore((s) => s.ytMusicAuth);
   const localFilesEnabled = useAppStore((s) => s.settings.localFilesEnabled);
-  const createPlaylist = useAppStore((s) => s.createPlaylist);
+  const openPlaylistDialog = useAppStore((s) => s.openPlaylistDialog);
   const mergePlaylists = useAppStore((s) => s.mergePlaylists);
 
-  const [isCreating, setIsCreating] = useState(false);
-  const [newTitle, setNewTitle] = useState('');
   const [isMergeOpen, setIsMergeOpen] = useState(false);
   const [compactActionsOpen, setCompactActionsOpen] = useState(false);
   const compactActions = useRef<HTMLDivElement>(null);
@@ -55,17 +55,15 @@ export function Sidebar({ compact = false }: SidebarProps) {
   const onCompactActionsKeyDown = useMenuKeyboard(compact && compactActionsOpen, compactActions);
 
   useEffect(() => {
-    if (!compact || (!compactActionsOpen && !isCreating)) return;
+    if (!compact || !compactActionsOpen) return;
     const onDown = (event: PointerEvent) => {
       if (!compactActions.current?.contains(event.target as Node)) {
         setCompactActionsOpen(false);
-        setIsCreating(false);
       }
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setCompactActionsOpen(false);
-        setIsCreating(false);
         compactTrigger.current?.focus();
       }
     };
@@ -75,7 +73,7 @@ export function Sidebar({ compact = false }: SidebarProps) {
       document.removeEventListener('pointerdown', onDown);
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [compact, compactActionsOpen, isCreating]);
+  }, [compact, compactActionsOpen]);
 
   useEffect(() => {
     if (!isMergeOpen) return;
@@ -88,14 +86,6 @@ export function Sidebar({ compact = false }: SidebarProps) {
   const [mergeTitle, setMergeTitle] = useState('Yeni liste');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
-  const handleCreate = async () => {
-    const trimmed = newTitle.trim();
-    if (trimmed) await createPlaylist(trimmed);
-    setNewTitle('');
-    setIsCreating(false);
-    if (compact) compactTrigger.current?.focus();
-  };
-
   const handleMergeConfirm = async () => {
     if (selectedIds.length < 2) return;
     await mergePlaylists(mergeTitle.trim() || 'Yeni liste', selectedIds);
@@ -106,36 +96,13 @@ export function Sidebar({ compact = false }: SidebarProps) {
   const navItems: Array<{ view: AppView; label: string; icon: typeof House; active: boolean; isConnections?: boolean }> = [
     { view: { type: 'home' }, label: 'Ana Sayfa', icon: House, active: view.type === 'home' },
     { view: { type: 'search' }, label: 'Keşfet', icon: Compass, active: view.type === 'search' },
-    { view: { type: 'accounts' }, label: 'Bağlantılar', icon: PlugsConnected, active: view.type === 'accounts', isConnections: true }
+    { view: { type: 'accounts' }, label: 'Ayarlar', icon: GearSix, active: view.type === 'accounts', isConnections: true }
   ];
 
   const openMerge = () => {
     setSelectedIds(library.playlists.slice(0, 2).map((playlist) => playlist.id));
     setIsMergeOpen(true);
   };
-
-  const createForm = (
-    <div className="mb-2 flex gap-1.5 px-1">
-      <input
-        autoFocus
-        value={newTitle}
-        onChange={(e) => setNewTitle(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') void handleCreate();
-          if (e.key === 'Escape') setIsCreating(false);
-        }}
-        placeholder="Liste adı"
-        className="w-full rounded-lg bg-asio-elevated px-3 py-1.5 text-xs text-white placeholder-asio-faint outline-none focus:ring-1 focus:ring-white/40"
-      />
-      <button
-        type="button"
-        onClick={() => void handleCreate()}
-        className="rounded-lg bg-white px-3 text-xs font-semibold text-black hover:bg-white/90"
-      >
-        Ekle
-      </button>
-    </div>
-  );
 
   const isLiked = view.type === 'liked';
 
@@ -183,23 +150,21 @@ export function Sidebar({ compact = false }: SidebarProps) {
               aria-haspopup="menu"
               aria-expanded={compactActionsOpen}
               onClick={() => {
-                setIsCreating(false);
                 setCompactActionsOpen((open) => !open);
               }}
               className="grid h-11 w-11 place-items-center rounded-lg text-asio-muted hover:bg-white/[0.07] hover:text-white"
             >
               <Plus size={18} aria-hidden="true" />
             </button>
-            {(compactActionsOpen || isCreating) && (
+            {compactActionsOpen && (
               <div className="absolute left-full top-0 z-50 ml-2 w-56 rounded-xl bg-asio-popover p-1.5 shadow-2xl ring-1 ring-white/[0.1]">
-                {isCreating ? createForm : (
                   <div role="menu" aria-label="Liste işlemleri" onKeyDown={onCompactActionsKeyDown}>
                     <button
                       type="button"
                       role="menuitem"
                       onClick={() => {
                         setCompactActionsOpen(false);
-                        setIsCreating(true);
+                        openPlaylistDialog({ mode: 'create' });
                       }}
                       className="flex min-h-10 w-full items-center gap-2 rounded-lg px-2.5 text-left text-sm text-asio-text hover:bg-white/[0.07]"
                     >
@@ -221,7 +186,6 @@ export function Sidebar({ compact = false }: SidebarProps) {
                       </button>
                     )}
                   </div>
-                )}
               </div>
             )}
           </div>
@@ -244,7 +208,7 @@ export function Sidebar({ compact = false }: SidebarProps) {
               )}
               <button
                 type="button"
-                onClick={() => setIsCreating((v) => !v)}
+                onClick={() => openPlaylistDialog({ mode: 'create' })}
                 className="flex h-7 w-7 items-center justify-center rounded-full text-asio-faint transition-colors hover:bg-white/[0.07] hover:text-white"
                 aria-label="Yeni liste oluştur"
                 title="Yeni liste oluştur"
@@ -254,8 +218,6 @@ export function Sidebar({ compact = false }: SidebarProps) {
             </div>
           </div>
         )}
-
-        {!compact && isCreating && createForm}
 
         <div className={`min-h-0 flex-1 overflow-y-auto ${compact ? 'flex flex-col items-center gap-1' : 'space-y-0.5'}`}>
           <LibraryItem
@@ -267,6 +229,18 @@ export function Sidebar({ compact = false }: SidebarProps) {
             cover={
               <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-asio-accent to-rose-800">
                 <Heart size={16} weight="fill" className="text-white" />
+              </div>
+            }
+          />
+          <LibraryItem
+            compact={compact}
+            active={view.type === 'library'}
+            title="Albümler ve sanatçılar"
+            subtitle="Kaydettiklerin"
+            onClick={() => setView({ type: 'library' })}
+            cover={
+              <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-indigo-500 to-violet-800">
+                <VinylRecord size={16} weight="fill" className="text-white" />
               </div>
             }
           />
@@ -284,7 +258,7 @@ export function Sidebar({ compact = false }: SidebarProps) {
               }
             />
           )}
-          {library.playlists.map((pl) => (
+          {sortPlaylists(library.playlists).map((pl) => (
             <LibraryItem
               key={pl.id}
               compact={compact}
@@ -294,10 +268,13 @@ export function Sidebar({ compact = false }: SidebarProps) {
               badge={<PlaylistSourceIcons pl={pl} />}
               onClick={() => setView({ type: 'playlist', playlistId: pl.id })}
               cover={
-                pl.artworkUrl ? (
-                  <img src={thumbUrl(pl.artworkUrl, 64)} loading="lazy" decoding="async" alt="" className="h-full w-full object-cover" />
+                playlistArtwork(pl) ? (
+                  <img src={thumbUrl(playlistArtwork(pl)!, 64)} loading="lazy" decoding="async" alt="" className="h-full w-full object-cover" />
                 ) : (
-                  <div className="flex h-full w-full items-center justify-center bg-asio-elevated text-asio-faint">
+                  <div
+                    style={pl.color ? { backgroundColor: pl.color, color: '#fff' } : undefined}
+                    className="flex h-full w-full items-center justify-center bg-asio-elevated text-asio-faint"
+                  >
                     <MusicNote size={16} />
                   </div>
                 )

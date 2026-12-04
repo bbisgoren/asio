@@ -122,6 +122,56 @@ input[type='range'].asio-slider:focus-visible::-webkit-slider-thumb {
   opacity: 1;
 }
 
+/* Ses çubuğu: dolu kısım görünür; tıklama/tekerlekte yumuşak akar, sürüklerken anında izler */
+@property --asio-fill {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 0%;
+}
+
+input[type='range'].asio-slider.asio-volume {
+  height: 16px;
+  transition: --asio-fill 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+input[type='range'].asio-slider.asio-volume:active {
+  transition: none;
+}
+
+input[type='range'].asio-slider.asio-volume::-webkit-slider-runnable-track {
+  background: linear-gradient(
+    to right,
+    var(--asio-volume-color, #f4f4f5) var(--asio-fill),
+    rgba(255, 255, 255, 0.18) var(--asio-fill)
+  );
+}
+
+input[type='range'].asio-slider.asio-volume:hover,
+input[type='range'].asio-slider.asio-volume:focus-visible {
+  --asio-volume-color: #ff7a59;
+}
+
+input[type='range'].asio-slider.asio-volume::-webkit-slider-thumb {
+  opacity: 0.9;
+  transform: scale(0.8);
+}
+
+input[type='range'].asio-slider.asio-volume:hover::-webkit-slider-thumb,
+input[type='range'].asio-slider.asio-volume:focus-visible::-webkit-slider-thumb {
+  opacity: 1;
+  transform: scale(1.1);
+}
+
+input[type='range'].asio-slider.asio-volume:active::-webkit-slider-thumb {
+  transform: scale(1.3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  input[type='range'].asio-slider.asio-volume {
+    transition: none;
+  }
+}
+
 .asio-seek-fill {
   transform-origin: left center;
   will-change: transform;
@@ -458,4 +508,159 @@ input[type='range'].asio-slider.asio-slider-touch:active::-webkit-slider-thumb {
 :is([role="menuitem"], [role="option"]):focus-visible {
   outline: 2px solid var(--color-asio-accent);
   outline-offset: -2px;
+}
+
+/* ---- Açık tema ----
+   Tailwind'in white rengi (text-white, bg-white/x) açık temada koyu mürekkebe döner. */
+:root[data-theme='light'] {
+  color-scheme: light;
+  --color-white: #18181b;
+  --color-asio-bg: #e9e9ed;
+  --color-asio-surface: #f8f8fa;
+  --color-asio-elevated: #ececf0;
+  --color-asio-popover: #ffffff;
+  --color-asio-text: #18181b;
+  --color-asio-muted: #4b4b55;
+  --color-asio-faint: #66666f;
+  --asio-frame: #e9e9ed;
+  --asio-panel: #f8f8fa;
+  --asio-elevated: #ececf0;
+  --asio-hover: rgba(24, 24, 27, 0.07);
+  --color-amber-300: #92400e;
+  --color-rose-300: #be123c;
+  --color-rose-200: #9f1239;
+}
+:root[data-theme='light'] body,
+:root[data-theme='light'] #root {
+  color: #18181b;
+}
+:root[data-theme='light'] .frosted-bar {
+  background: #f8f8fa;
+}
+:root[data-theme='light'] .text-black,
+:root[data-theme='light'] .bg-rose-500.text-white {
+  color: #ffffff;
+}
+:root[data-theme='light'] ::-webkit-scrollbar-thumb {
+  background-color: rgba(24, 24, 27, 0.2);
+}
+:root[data-theme='light'] input[type='range'].asio-slider::-webkit-slider-runnable-track {
+  background: rgba(24, 24, 27, 0.18);
+}
+:root[data-theme='light'] input[type='range'].asio-slider::-webkit-slider-thumb {
+  background: #18181b;
+}
+:root[data-theme='light'] input[type='range'].asio-slider.asio-volume::-webkit-slider-runnable-track {
+  background: linear-gradient(to right, var(--asio-volume-color, #3f3f46) var(--asio-fill), rgba(24, 24, 27, 0.18) var(--asio-fill));
+}
+input[type='range'].asio-slider.asio-volume:hover,
+input[type='range'].asio-slider.asio-volume:focus-visible {
+  --asio-volume-color: var(--asio-accent);
+}
+
+/* Görsel üstü yüzeyler her temada koyu */
+:root[data-theme] .theme-dark {
+  --color-white: #ffffff;
+  --color-asio-bg: #09090b;
+  --color-asio-surface: #111113;
+  --color-asio-elevated: #18181b;
+  --color-asio-popover: #1c1c20;
+  --color-asio-text: #f4f4f5;
+  --color-asio-muted: #a1a1aa;
+  --color-asio-faint: #8b8b94;
+  color: #f4f4f5;
+}
+
+/* Sıkı liste görünümü */
+:root[data-density='compact'] .asio-track-row {
+  height: 42px;
+}
+
+/* ---- Hareket ---- */
+.asio-menu-enter,
+[role='menu'] {
+  animation: asio-menu-in 150ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes asio-menu-in {
+  from { opacity: 0; transform: translateY(-4px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Kart ve düğmeler basma tepkisi verir */
+button[aria-label$='albümünü aç'],
+button[aria-label$='sayfasını aç'],
+button[aria-label$='listesini aç'],
+.asio-card {
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+button[aria-label$='albümünü aç']:hover,
+button[aria-label$='sayfasını aç']:hover,
+button[aria-label$='listesini aç']:hover,
+.asio-card:hover {
+  transform: translateY(-3px);
+}
+button:not(:disabled):active {
+  scale: 0.97;
+}
+input[type='range'] + button:active,
+.asio-track-row button:active {
+  scale: 0.94;
+}
+
+/* Raflar ve listeler sırayla belirir (yalnız ilk öğeler) */
+.asio-track-row {
+  animation: asio-row-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.asio-track-row:nth-child(2) { animation-delay: 20ms; }
+.asio-track-row:nth-child(3) { animation-delay: 40ms; }
+.asio-track-row:nth-child(4) { animation-delay: 60ms; }
+.asio-track-row:nth-child(5) { animation-delay: 80ms; }
+.asio-track-row:nth-child(n + 6) { animation-delay: 100ms; }
+@keyframes asio-row-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Uygulama ayarı ve işletim sistemi tercihi: hareketi kapat */
+:root[data-motion='reduced'] *,
+:root[data-motion='reduced'] *::before,
+:root[data-motion='reduced'] *::after {
+  animation-duration: 1ms !important;
+  animation-delay: 0ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 1ms !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+}
+
+/* İskelet: her karede yeniden boyama yerine yalnız saydamlık nabzı */
+.asio-skeleton {
+  background: color-mix(in srgb, var(--color-white) 8%, transparent);
+  animation: asio-pulse-soft 1.3s ease-in-out infinite;
+}
+@keyframes asio-pulse-soft {
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 1; }
+}
+
+/* Tam ekran: duraklatınca kapak hafifçe küçülür */
+.asio-fs-cover {
+  transition: scale 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 320ms ease;
+}
+.asio-fs-cover[data-playing='false'] {
+  scale: 0.92;
+  opacity: 0.85;
+}
+
+/* Renkli degrade karolardaki simgeler beyaz kalır */
+:root[data-theme='light'] [class*='bg-gradient-to-br'] > svg {
+  color: #ffffff;
 }

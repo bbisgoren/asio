@@ -62,7 +62,7 @@ test('UAT-1: Bağlantılar sayfasında link ile liste ekleme ve çalma listesi y
   page
 }) => {
   // Bağlantılar sayfasında hızlı link ile liste ekle
-  await page.getByTitle('Bağlantılar', { exact: true }).first().click();
+  await page.getByRole('complementary').getByTitle('Ayarlar', { exact: true }).first().click();
   const urlInput = page.getByPlaceholder(/open\.spotify\.com\/playlist/);
   await urlInput.fill('https://open.spotify.com/playlist/demo123');
   await page.getByRole('button', { name: 'Kitaplığıma Ekle' }).click();
@@ -118,7 +118,7 @@ test('UAT-2: Şarkı bilgi penceresi, alternatif kaynak (YouTube URL) ve beğeni
 });
 
 test('UAT-3: Listeleri Taşı (Shift) uçtan uca sihirbaz akışı', async ({ page }) => {
-  await page.getByTitle('Bağlantılar', { exact: true }).first().click();
+  await page.getByRole('complementary').getByTitle('Ayarlar', { exact: true }).first().click();
   await page.getByRole('button', { name: 'Listeleri taşı', exact: true }).click();
   await page.getByRole('button', { name: 'Kitaplığından seç' }).click();
   await expect(page.getByText(/Aktarmak istediğin kaynak çalma listesini seç/)).toBeVisible();
@@ -153,14 +153,15 @@ test('UAT-4: Bilgisayarım, Listeleri Birleştir ve Ayarlar tüm sekmeleri', asy
   await expect(mergeDialog).toBeHidden();
 
   // Ayarlar > Kitaplık ve Gelişmiş sekmeleri
-  await page.getByTitle('Bağlantılar', { exact: true }).first().click();
+  await page.getByRole('complementary').getByTitle('Ayarlar', { exact: true }).first().click();
   await page.getByRole('button', { name: 'Kitaplık' }).click();
   await expect(page.getByText('Kitaplığı otomatik güncelle')).toBeVisible();
 
   await page.getByRole('button', { name: 'Gelişmiş', exact: true }).click();
   await expect(page.getByRole('switch', { name: 'Geliştirici modu', exact: true })).toBeVisible();
   await expect(page.getByText('Dosya biçimi tercihi')).toBeVisible();
-  await expect(page.getByText('Öncelikli ses kaynağı')).toBeVisible();
+  // Kaynak seçimi tek yerde: Dinleme sekmesi
+  await expect(page.getByText('Öncelikli ses kaynağı')).toHaveCount(0);
   await page.getByRole('button', { name: /Özel API bağlantıları/ }).click();
   await expect(page.getByText('YouTube Music (Google OAuth istemcisi)')).toBeVisible();
 });
@@ -214,7 +215,7 @@ test('UAT-6: Masaüstü (1280x820), Kompakt (900x700) ve Mobil (390x780) görsel
       await page.getByRole('button', { name: /Ayarlar|Bağlantılar/i }).first().click();
       await assertCleanLayout(page, `${vp.name} Settings`);
     } else {
-      for (const nav of ['Keşfet', 'Bağlantılar']) {
+      for (const nav of ['Keşfet', 'Ayarlar']) {
         await page.getByTitle(nav, { exact: true }).first().click();
         await page.waitForTimeout(200);
         await assertCleanLayout(page, `${vp.name} ${nav}`);

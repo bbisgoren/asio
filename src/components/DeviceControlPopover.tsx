@@ -13,10 +13,12 @@ import { useAppStore } from '../store/useAppStore';
 
 interface DeviceControlPopoverProps {
   placement?: 'up' | 'down';
+  /** Ayarlar sayfasında düğmesiz, sürekli açık panel. */
+  inline?: boolean;
 }
 
 /** ASIO Cihaz Kontrol Sistemi — Ağdaki Android/PC cihazlarını keşfet, eşleştir, kontrol et ve aktar. */
-export function DeviceControlPopover({ placement = 'up' }: DeviceControlPopoverProps) {
+export function DeviceControlPopover({ placement = 'up', inline = false }: DeviceControlPopoverProps) {
   const localDeviceInfo = useAppStore((s) => s.localDeviceInfo);
   const remoteDevices = useAppStore((s) => s.remoteDevices);
   const activeRemoteDeviceId = useAppStore((s) => s.activeRemoteDeviceId);
@@ -31,7 +33,8 @@ export function DeviceControlPopover({ placement = 'up' }: DeviceControlPopoverP
   const syncDeviceLibrary = useAppStore((s) => s.syncDeviceLibrary);
   const showToast = useAppStore((s) => s.showToast);
 
-  const [open, setOpen] = useState(false);
+  const [popoverOpen, setOpen] = useState(false);
+  const open = inline || popoverOpen;
   const [pinForDevice, setPinForDevice] = useState<Record<string, string>>({});
   const [manualOpen, setManualOpen] = useState(false);
   const [manualAddress, setManualAddress] = useState('');
@@ -46,7 +49,7 @@ export function DeviceControlPopover({ placement = 'up' }: DeviceControlPopoverP
   }, [open, refreshDevices]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || inline) return;
     const onDown = (e: MouseEvent) => {
       if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
     };
@@ -105,6 +108,7 @@ export function DeviceControlPopover({ placement = 'up' }: DeviceControlPopoverP
 
   return (
     <div ref={rootRef} className="relative">
+      {!inline && (
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -129,14 +133,19 @@ export function DeviceControlPopover({ placement = 'up' }: DeviceControlPopoverP
           <span className="max-w-[100px] truncate text-[11.5px]">{activeDevice.deviceName}</span>
         )}
       </button>
+      )}
 
       {open && (
         <div
           role="dialog"
           aria-label="Cihaz Kontrol Sistemi"
-          className={`asio-popover-enter absolute right-0 z-40 w-[360px] max-w-[calc(100vw-24px)] rounded-[14px] bg-asio-popover p-3 shadow-2xl ring-1 ring-white/[0.08] ${
-            placement === 'up' ? 'bottom-full mb-3' : 'top-full mt-3'
-          }`}
+          className={
+            inline
+              ? 'w-full rounded-[14px] bg-white/[0.03] p-3 ring-1 ring-white/[0.06]'
+              : `asio-popover-enter absolute right-0 z-40 w-[360px] max-w-[calc(100vw-24px)] rounded-[14px] bg-asio-popover p-3 shadow-2xl ring-1 ring-white/[0.08] ${
+                  placement === 'up' ? 'bottom-full mb-3' : 'top-full mt-3'
+                }`
+          }
         >
           <div className="flex items-center justify-between px-1 pb-2.5">
             <div>

@@ -125,7 +125,7 @@ export function DevPanel() {
   return (
     <aside
       aria-label="Geliştirici paneli"
-      className="fixed bottom-24 right-3 z-40 w-[300px] max-w-[calc(100vw-24px)] overflow-hidden rounded-lg border border-white/10 bg-[#0d1014]/95 text-[11.5px] text-white shadow-2xl backdrop-blur"
+      className="theme-dark fixed bottom-24 right-3 z-40 w-[300px] max-w-[calc(100vw-24px)] overflow-hidden rounded-lg border border-white/10 bg-[#0d1014]/95 text-[11.5px] text-white shadow-2xl backdrop-blur"
     >
       <header className="flex items-center gap-2 px-2.5 py-1.5">
         <button

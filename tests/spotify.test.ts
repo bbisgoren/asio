@@ -361,7 +361,7 @@ test('SpotifyService playTrackForAsio enforces Spotify Premium and skips /me/pla
   }
 });
 
-test('SpotifyService playTrackForAsio reports NO_ACTIVE_DEVICE when Premium user has no devices', async () => {
+test('SpotifyService asks for a fallback when there is no browser engine and no Spotify device', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'asio-sp-nodev-'));
   const origFetch = globalThis.fetch;
   globalThis.fetch = (async () =>
@@ -380,7 +380,9 @@ test('SpotifyService playTrackForAsio reports NO_ACTIVE_DEVICE when Premium user
     const sp = new SpotifyService(store, fakeEngine());
     const res = await sp.playTrackForAsio(SAMPLE_TRACK);
     assert.equal(res.ok, false);
-    assert.equal(res.errorCode, 'NO_ACTIVE_DEVICE');
+    // Tarayıcı motoru da yoksa hata yerine YouTube Music / Spotify uygulaması seçimi istenir
+    assert.equal(res.errorCode, 'FALLBACK_CHOICE_REQUIRED');
+    assert.match(res.message ?? '', /Edge veya Google Chrome/);
   } finally {
     globalThis.fetch = origFetch;
     fs.rmSync(dir, { recursive: true, force: true });
@@ -689,7 +691,7 @@ test('SpotifyService Web mode syncs liked songs, playlists, and searches via Pat
   }
 });
 
-test('SpotifyService Web mode renames and deletes remote playlists via spclient and Pathfinder', async () => {
+test('SpotifyService Web mode renames and deletes remote playlists via spclient', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'asio-sp-web-pl-mut-'));
   const origFetch = globalThis.fetch;
   const calls: Array<{ url: string; method: string; body: unknown }> = [];
@@ -707,6 +709,7 @@ test('SpotifyService Web mode renames and deletes remote playlists via spclient 
   try {
     const store = new LocalDataStore(dir);
     store.updateSecrets({
+      spotifyUserId: 'user_1',
       spotifyAccessToken: 'tok_web',
       spotifyClientToken: 'ct_web',
       spotifyExpiresAt: Date.now() + 3600_000,
@@ -721,9 +724,43 @@ test('SpotifyService Web mode renames and deletes remote playlists via spclient 
     assert.ok(renameCall);
     assert.equal(renameCall.method, 'POST');
 
-    const deleteCall = calls.find((c) => c.url.includes('api-partner.spotify.com/pathfinder/v2/query'));
+    // Silme: listeyi kök listeden çıkaran REM işlemi
+    const deleteCall = calls.find((c) => c.url.includes('/rootlist/changes'));
     assert.ok(deleteCall);
-    assert.equal((deleteCall.body as { operationName?: string })?.operationName, 'removeFromLibrary');
+    const [op] = (deleteCall.body as { deltas: Array<{ ops: Array<{ kind: string; rem: { items: Array<{ uri: string }> } }> }> })
+      .deltas[0].ops;
+    assert.equal(op.kind, 'REM');
+    assert.equal(op.rem.items[0].uri, 'spotify:playlist:pl_123');
+  } finally {
+    globalThis.fetch = origFetch;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+
+test('SpotifyService stops the engine and asks for a fallback when Spotify denies the audio license', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'asio-sp-license-'));
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = (async () => new Response(null, { status: 204 })) as typeof fetch;
+  try {
+    const log: string[] = [];
+    let starts = 0;
+    const engine = fakeEngine({ ok: true, deviceId: 'web_dev' }, log);
+    const origStart = engine.ensureStarted;
+    engine.ensureStarted = async (auth) => (starts++, origStart(auth));
+    engine.getLicenseResultCount = () => 0;
+    engine.waitForLicenseResult = async () => 'denied';
+    const sp = new SpotifyService(premiumStore(dir), engine);
+
+    const first = await sp.playTrackForAsio(SAMPLE_TRACK);
+    assert.equal(first.errorCode, 'FALLBACK_CHOICE_REQUIRED');
+    assert.match(first.message ?? '', /Edge veya Google Chrome/);
+    assert.ok(log.includes('stop'));
+
+    // Reddedilen tarayıcı bir sonraki şarkıda yeniden denenmez
+    const second = await sp.playTrackForAsio({ ...SAMPLE_TRACK, canonicalId: 'sp:t2', spotifyId: 't2' });
+    assert.equal(second.errorCode, 'FALLBACK_CHOICE_REQUIRED');
+    assert.equal(starts, 1);
   } finally {
     globalThis.fetch = origFetch;
     fs.rmSync(dir, { recursive: true, force: true });

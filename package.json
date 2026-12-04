@@ -1,7 +1,7 @@
 {
   "name": "asio-desktop",
   "version": "1.0.0",
-  "description": "ASIO (All Songs In One) — Unified Spotify, Apple Music & Local Lossless Desktop Music Client for Windows",
+  "description": "ASIO (All Songs In One): Spotify, YouTube Music, Apple Music and local files in one Windows desktop client",
   "license": "MIT",
   "author": "ASIO Contributors",
   "main": "dist-electron/main.cjs",
@@ -14,7 +14,7 @@
     "pack": "npm run build && electron-builder --dir",
     "dist:win": "npm run build && electron-builder --win nsis portable",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test tests/matcher.test.ts tests/shift.test.ts tests/audioQuality.test.ts tests/audioProxy.test.ts tests/localMusic.test.ts tests/store.test.ts tests/spotify.test.ts tests/youtubeAccount.test.ts tests/ytMusicWebEngine.test.ts tests/playbackRules.test.ts tests/spotifyEngine.test.ts tests/deviceControl.test.ts",
+    "test": "tsx --test tests/matcher.test.ts tests/shift.test.ts tests/audioQuality.test.ts tests/audioProxy.test.ts tests/localMusic.test.ts tests/store.test.ts tests/spotify.test.ts tests/youtubeAccount.test.ts tests/ytMusicWebEngine.test.ts tests/playbackRules.test.ts tests/spotifyEngine.test.ts tests/deviceControl.test.ts tests/lyricsSync.test.ts tests/security.test.ts tests/spotifyCatalog.test.ts",
     "test:e2e": "playwright test"
   },
   "dependencies": {
@@ -33,7 +33,7 @@
     "@vitejs/plugin-react": "^4.3.4",
     "bgutils-js": "^4.0.3",
     "concurrently": "^9.1.2",
-    "electron": "^34.2.0",
+    "electron": "github:castlabs/electron-releases#v34.5.8+wvcus",
     "electron-builder": "^26.18.0",
     "esbuild": "^0.25.0",
     "googlevideo": "^5.0.1",
@@ -91,6 +91,9 @@
     },
     "portable": {
       "artifactName": "${productName}-${version}-Portable.${ext}"
-    }
+    },
+    "electronDist": "node_modules/electron/dist",
+    "electronVersion": "34.5.8",
+    "afterSign": "scripts/evs-sign.cjs"
   }
 }

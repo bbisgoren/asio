@@ -14,6 +14,7 @@ import type {
   RemotePlaybackState,
   Track
 } from '../types';
+import { isLocalNetworkAddress } from './lanGuard';
 import { getAudioMimeType } from './localMusic';
 import { sanitizePeerTrack, stripLanTrackTransport, type LocalDataStore } from './store';
 
@@ -25,6 +26,11 @@ const DISCOVER_INTERVAL_MS = 10_000;
 const PEER_STALE_MS = 35_000;
 const PAIR_MAX_ATTEMPTS = 5;
 const PAIR_WINDOW_MS = 60_000;
+// IP değiştirerek denemeyi engelleyen, tüm cihazlar için ortak sınır
+const PAIR_GLOBAL_MAX_ATTEMPTS = 20;
+const PAIR_GLOBAL_WINDOW_MS = 10 * 60_000;
+const PAIR_BODY_LIMIT = 8 * 1024;
+const BODY_LIMIT = 8 * 1024 * 1024;
 
 interface DiscoveredPeer {
   deviceId: string;
@@ -69,6 +75,18 @@ function sanitizePeerState(state: RemotePlaybackState): RemotePlaybackState {
   };
 }
 
+/**
+ * ASIO istemcileri `Origin` göndermez; gönderen istek bir web sayfasından gelir.
+ * Yerel ağ dışındaki adresler de reddedilir.
+ */
+function isAllowedLanClient(req: http.IncomingMessage): boolean {
+  return !req.headers.origin && isLocalNetworkAddress(req.socket.remoteAddress ?? '');
+}
+
+function isShortText(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0 && value.length <= 200;
+}
+
 function getLocalIpv4Addresses(): Array<{ address: string; netmask: string; broadcast: string }> {
   const result: Array<{ address: string; netmask: string; broadcast: string }> = [];
   const interfaces = os.networkInterfaces();
@@ -108,6 +126,7 @@ export class DeviceControlService {
   private readonly outboundSockets = new Map<string, OutboundPeerSocket>();
   private readonly inboundClients = new Map<NodeWebSocket, PairedDeviceRecord>();
   private readonly pairAttempts = new Map<string, { count: number; resetAt: number }>();
+  private globalPairFailures = { count: 0, resetAt: 0 };
 
   private localState: RemotePlaybackState | null = null;
   private onDevicesUpdated?: (devices: AsioRemoteDevice[]) => void;
@@ -524,7 +543,7 @@ export class DeviceControlService {
     this.httpServer.on('upgrade', (req, socket, head) => {
       try {
         const url = new URL(req.url ?? '/', `http://127.0.0.1:${this.httpPort}`);
-        if (url.pathname !== '/ws') {
+        if (url.pathname !== '/ws' || !isAllowedLanClient(req)) {
           socket.destroy();
           return;
         }
@@ -601,11 +620,8 @@ export class DeviceControlService {
     req: http.IncomingMessage,
     res: http.ServerResponse
   ): Promise<void> {
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
-    if (req.method === 'OPTIONS') {
-      res.writeHead(204);
-      res.end();
+    if (!isAllowedLanClient(req)) {
+      this.sendJson(res, 403, { error: 'Bu isteğe izin verilmiyor.' });
       return;
     }
 
@@ -627,7 +643,7 @@ export class DeviceControlService {
       }
 
       if (req.method === 'POST' && url.pathname === '/api/pair') {
-        const body = (await this.readJsonBody(req)) as {
+        const body = (await this.readJsonBody(req, PAIR_BODY_LIMIT)) as {
           deviceId?: string;
           deviceName?: string;
           platform?: RemoteDevicePlatform;
@@ -638,21 +654,30 @@ export class DeviceControlService {
         // Sınır denetimi ile sayaç artışı arasında await olmamalı; yoksa eş zamanlı istekler sınırı aşar
         const now = Date.now();
         const attempt = this.pairAttempts.get(remoteIp);
-        if (attempt && now < attempt.resetAt && attempt.count >= PAIR_MAX_ATTEMPTS) {
-          this.sendJson(res, 429, { error: 'Çok fazla hatalı deneme. 1 dakika sonra tekrar deneyin.' });
+        const globalFailures =
+          now < this.globalPairFailures.resetAt ? this.globalPairFailures.count : 0;
+        if (
+          globalFailures >= PAIR_GLOBAL_MAX_ATTEMPTS ||
+          (attempt && now < attempt.resetAt && attempt.count >= PAIR_MAX_ATTEMPTS)
+        ) {
+          this.sendJson(res, 429, { error: 'Çok fazla hatalı deneme. Bir süre sonra tekrar deneyin.' });
           return;
         }
 
         const identity = this.store.getDeviceControlIdentity();
-        if (!body.pin || !constantTimePinEqual(body.pin, identity.pin)) {
+        if (typeof body.pin !== 'string' || !constantTimePinEqual(body.pin, identity.pin)) {
           const prevCount = attempt && now < attempt.resetAt ? attempt.count : 0;
           this.pairAttempts.set(remoteIp, { count: prevCount + 1, resetAt: now + PAIR_WINDOW_MS });
+          this.globalPairFailures = {
+            count: globalFailures + 1,
+            resetAt: globalFailures ? this.globalPairFailures.resetAt : now + PAIR_GLOBAL_WINDOW_MS
+          };
           this.sendJson(res, 403, { error: 'Eşleşme kodu hatalı.' });
           return;
         }
         this.pairAttempts.delete(remoteIp);
 
-        if (!body.deviceId || !body.reverseToken) {
+        if (!isShortText(body.deviceId) || !isShortText(body.reverseToken)) {
           this.sendJson(res, 400, { error: 'Eksik cihaz bilgisi.' });
           return;
         }
@@ -660,7 +685,7 @@ export class DeviceControlService {
         const incomingToken = crypto.randomBytes(32).toString('hex');
         const record: PairedDeviceRecord = {
           deviceId: body.deviceId,
-          deviceName: body.deviceName || 'ASIO Cihazı',
+          deviceName: isShortText(body.deviceName) ? body.deviceName : 'ASIO Cihazı',
           platform: body.platform === 'android' ? 'android' : 'desktop',
           host: remoteIp || '127.0.0.1',
           port: Number(body.httpPort) || HTTP_PORT_START,
@@ -755,8 +780,9 @@ export class DeviceControlService {
 
       res.writeHead(404);
       res.end();
-    } catch (err) {
-      this.sendJson(res, 500, { error: err instanceof Error ? err.message : 'Sunucu hatası' });
+    } catch {
+      // Ayrıntı verilmez: hata metni dosya yolu içerebilir
+      this.sendJson(res, 500, { error: 'Sunucu hatası' });
     }
   }
 
@@ -1040,13 +1066,13 @@ export class DeviceControlService {
     res.end(JSON.stringify(payload));
   }
 
-  private readJsonBody(req: http.IncomingMessage): Promise<unknown> {
+  private readJsonBody(req: http.IncomingMessage, limit = BODY_LIMIT): Promise<unknown> {
     return new Promise((resolve, reject) => {
       const chunks: Buffer[] = [];
       let total = 0;
       req.on('data', (chunk: Buffer) => {
         total += chunk.length;
-        if (total > 8 * 1024 * 1024) {
+        if (total > limit) {
           reject(new Error('İstek gövdesi çok büyük.'));
           req.destroy();
           return;

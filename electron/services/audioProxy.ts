@@ -324,7 +324,6 @@ export class LocalAudioProxy {
         'Content-Type': firstResp.headers.get('content-type') ?? resolved.mimeType,
         'Content-Length': String(buf.length),
         'Accept-Ranges': 'bytes',
-        'Access-Control-Allow-Origin': '*'
       });
       res.end(buf);
       return;
@@ -342,7 +341,6 @@ export class LocalAudioProxy {
       'Content-Range': `bytes ${reqStart}-${finalEnd}/${total}`,
       'Content-Length': String(finalEnd - reqStart + 1),
       'Accept-Ranges': 'bytes',
-      'Access-Control-Allow-Origin': '*'
     });
 
     const firstBuf = Buffer.from(await firstResp.arrayBuffer());
@@ -397,7 +395,6 @@ export class LocalAudioProxy {
       'Content-Type': art.mimeType,
       'Content-Length': String(art.data.length),
       'Cache-Control': 'public, max-age=3600',
-      'Access-Control-Allow-Origin': '*'
     });
     res.end(art.data);
   }
@@ -434,7 +431,6 @@ export class LocalAudioProxy {
           'Accept-Ranges': 'bytes',
           'Content-Length': String(chunkSize),
           'Content-Type': mimeType,
-          'Access-Control-Allow-Origin': '*'
         });
         const fileStream = fs.createReadStream(filePath, { start, end });
         req.on('close', () => fileStream.destroy());
@@ -447,7 +443,6 @@ export class LocalAudioProxy {
       'Accept-Ranges': 'bytes',
       'Content-Length': String(total),
       'Content-Type': mimeType,
-      'Access-Control-Allow-Origin': '*'
     });
     const fileStream = fs.createReadStream(filePath);
     req.on('close', () => fileStream.destroy());
@@ -726,7 +721,6 @@ export class LocalAudioProxy {
         res.writeHead(200, {
           'Content-Type': buf.mimeType,
           'Accept-Ranges': 'bytes',
-          'Access-Control-Allow-Origin': '*'
         });
 
         let offset = 0;
@@ -774,7 +768,6 @@ export class LocalAudioProxy {
       'Content-Length': String(finalEnd - reqStart + 1),
       'Accept-Ranges': 'bytes',
       'Content-Type': buf.mimeType,
-      'Access-Control-Allow-Origin': '*'
     });
 
     let offset = reqStart;

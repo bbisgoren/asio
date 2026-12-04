@@ -256,7 +256,9 @@ export function SourceMenu({ hideCodec = false, placement = 'up' }: SourceMenuPr
                 ) : (
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-asio-faint">
-                      Dahili hafif Spotify motoru hazır (çalındığında otomatik başlar)
+                      {spotifyNeedsDevice
+                        ? 'Cihaz bulunamadı. ASIO içinde çalmak için Microsoft Edge veya Google Chrome gerekli.'
+                        : 'Cihazlar denetleniyor…'}
                     </span>
                   </div>
                 )}

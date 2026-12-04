@@ -2,6 +2,7 @@ import { thumbUrl } from '../lib/artwork';
 import { useEffect, useRef } from 'react';
 import { ArrowsInSimple, Disc, MicrophoneStage, MusicNote, UserCircle } from '@phosphor-icons/react';
 import { findActiveLyricIndex, getTrackVisualMeta } from '../data/demoContent';
+import { useLiveTimeMs } from '../hooks/useLiveTime';
 import { useSyncedLyrics } from '../hooks/useSyncedLyrics';
 import { useAppStore, type FullscreenTab } from '../store/useAppStore';
 import { formatArtists } from '../types/asio';
@@ -20,21 +21,35 @@ export function FullscreenPlayer() {
   const setFullscreenTab = useAppStore((s) => s.setFullscreenTab);
   const closeFullscreen = useAppStore((s) => s.closeFullscreen);
   const seekTo = useAppStore((s) => s.seekTo);
+  const isPlaying = useAppStore((s) => s.isPlaying);
 
   const visualMeta = getTrackVisualMeta(currentTrack);
-  const { lines, isLoading } = useSyncedLyrics(currentTrack);
-  const activeLineIndex = findActiveLyricIndex(lines, currentTimeMs);
+  const { lines, isSynced, isLoading } = useSyncedLyrics(currentTrack);
+  const lyricTimeMs = useLiveTimeMs(isSynced && activeTab === 'lyrics');
+  const activeLineIndex = isSynced ? findActiveLyricIndex(lines, lyricTimeMs) : -1;
   const activeLineRef = useRef<HTMLButtonElement | null>(null);
+  const manualScrollUntilRef = useRef(0);
+
+  const pauseAutoScroll = () => {
+    manualScrollUntilRef.current = Date.now() + 5000;
+  };
 
   useEffect(() => {
-    if (activeTab === 'lyrics' && activeLineRef.current) {
-      activeLineRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
-  }, [activeLineIndex, activeTab]);
+    manualScrollUntilRef.current = 0;
+  }, [currentTrack?.canonicalId]);
+
+  useEffect(() => {
+    if (!isSynced || activeTab !== 'lyrics' || !activeLineRef.current) return;
+    if (Date.now() < manualScrollUntilRef.current) return;
+    activeLineRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [activeLineIndex, activeTab, isSynced]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') closeFullscreen();
+      if (e.key !== 'Escape') return;
+      const s = useAppStore.getState();
+      if (s.altSourceTrack || s.infoTrack || s.isShortcutsOpen || s.spotifyFallbackPrompt) return;
+      closeFullscreen();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -45,7 +60,7 @@ export function FullscreenPlayer() {
   return (
     <section
       aria-label="Tam ekran oynatıcı"
-      className="asio-fullscreen-enter relative mx-3 mt-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-[14px] bg-[#0d0d10] select-none"
+      className="theme-dark asio-fullscreen-enter relative mx-3 mt-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-[14px] bg-[#0d0d10] select-none"
     >
       {/* Çerçevesiz pencereyi sürüklemek için ince şerit */}
       <div className="app-drag absolute inset-x-0 top-0 z-10 h-10" aria-hidden="true" />
@@ -102,7 +117,8 @@ export function FullscreenPlayer() {
               key={currentTrack.canonicalId}
               src={currentTrack.artworkUrl}
               alt={currentTrack.title}
-              className="asio-cover-enter relative aspect-square w-[min(460px,52vh)] rounded-2xl object-cover shadow-[0_40px_90px_rgba(0,0,0,0.55)]"
+              data-playing={isPlaying}
+              className="asio-cover-enter asio-fs-cover relative aspect-square w-[min(460px,52vh)] rounded-2xl object-cover shadow-[0_40px_90px_rgba(0,0,0,0.55)]"
             />
           ) : (
             <div key={currentTrack?.canonicalId} className="asio-cover-enter relative flex aspect-square w-[min(420px,50vh)] items-center justify-center rounded-2xl bg-black/30 text-white/40">
@@ -146,7 +162,14 @@ export function FullscreenPlayer() {
               </div>
             </div>
           )}
-          <div className="min-h-0 flex-1 overflow-y-auto px-10 pb-32 pt-10 md:pl-[16%] md:pr-[12%]">
+          <div
+            onWheel={pauseAutoScroll}
+            onTouchMove={pauseAutoScroll}
+            onPointerDown={(e) => {
+              if (e.target === e.currentTarget) pauseAutoScroll();
+            }}
+            className="min-h-0 flex-1 overflow-y-auto px-10 pb-32 pt-10 md:pl-[16%] md:pr-[12%]"
+          >
             {!currentTrack ? (
               <div className="pt-10 text-2xl font-bold text-white/50">Sözleri görmek için bir şarkı çal.</div>
             ) : isLoading ? (
@@ -157,7 +180,7 @@ export function FullscreenPlayer() {
               </div>
             ) : lines.length === 0 ? (
               <div className="pt-10 text-2xl font-bold text-white/60">Bu şarkının sözleri bulunamadı.</div>
-            ) : (
+            ) : isSynced ? (
               <div className="space-y-6">
                 {lines.map((line, idx) => {
                   const isActive = idx === activeLineIndex;
@@ -176,6 +199,14 @@ export function FullscreenPlayer() {
                     </button>
                   );
                 })}
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {lines.map((line, idx) => (
+                  <p key={idx} className="text-[clamp(20px,2.2vw,28px)] font-medium leading-[1.55] text-white/80">
+                    {line.text}
+                  </p>
+                ))}
               </div>
             )}
           </div>

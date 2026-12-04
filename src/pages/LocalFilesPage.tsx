@@ -26,6 +26,7 @@ export function LocalFilesPage() {
   const importLocalPaths = useAppStore((s) => s.importLocalPaths);
   const rescanLocalFolders = useAppStore((s) => s.rescanLocalFolders);
   const removeLocalFolder = useAppStore((s) => s.removeLocalFolder);
+  const showToast = useAppStore((s) => s.showToast);
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [filterQuery, setFilterQuery] = useState('');
@@ -81,17 +82,19 @@ export function LocalFilesPage() {
     setIsDragging(false);
     const files = Array.from(e.dataTransfer.files ?? []);
     if (files.length === 0) return;
-    const bridge = getAsioBridge();
-    const paths = files
-      .map((f) => bridge.local.getPathForDroppedFile(f))
-      .filter((p): p is string => Boolean(p));
-    if (paths.length > 0) {
-      setBusy(true);
-      try {
+    setBusy(true);
+    try {
+      const bridge = getAsioBridge();
+      const paths = files
+        .map((f) => bridge.local.getPathForDroppedFile(f))
+        .filter((p): p is string => Boolean(p));
+      if (paths.length > 0) {
         await importLocalPaths(paths);
-      } finally {
-        setBusy(false);
       }
+    } catch {
+      showToast('Müzik eklenemedi. Tekrar dene.');
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -100,6 +103,8 @@ export function LocalFilesPage() {
     setBusy(true);
     try {
       await fn();
+    } catch {
+      showToast('Müzik eklenemedi. Tekrar dene.');
     } finally {
       setBusy(false);
     }

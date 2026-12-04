@@ -256,8 +256,8 @@ export class SyncEngine {
     return this.store.getLibrarySnapshot();
   }
 
-  async syncCreatePlaylist(playlist: Playlist): Promise<void> {
-    const targets = this.getWritableTargets();
+  async syncCreatePlaylist(playlist: Playlist, only?: SyncTarget): Promise<void> {
+    const targets = this.getWritableTargets().filter((t) => !only || t === only);
     if (targets.length === 0) return;
 
     const multiTargetSync = this.store.getSettings().crossPlatformSync;
@@ -279,8 +279,9 @@ export class SyncEngine {
           );
           this.store.linkPlaylistRemoteId(playlist.id, 'APPLE_MUSIC', created.id);
         }
-      } catch {
-        // Non-fatal: local playlist remains created
+      } catch (err) {
+        // Yerel liste kalır; neden uçbirime yazılır
+        console.warn(`Çalma listesi ${target} hesabında oluşturulamadı:`, err instanceof Error ? err.message : err);
       }
     }
     this.onSnapshotUpdated?.(this.store.getLibrarySnapshot());

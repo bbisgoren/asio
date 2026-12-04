@@ -12,6 +12,7 @@ import {
   type PairedDeviceRecord,
   type PlaybackSource,
   type Playlist,
+  type PlaylistPatch,
   type SyncJob,
   type SyncTarget,
   type Track,
@@ -64,13 +65,27 @@ interface PersistedLibrary {
   settings: AppSettings;
 }
 
-function isSafeStorageReady(): boolean {
-  try {
-    return typeof safeStorage?.isEncryptionAvailable === 'function' && safeStorage.isEncryptionAvailable();
-  } catch {
-    return false;
-  }
+/** Gizli bilgi dosyasının şifreleme katmanı (testlerde sahtesi verilebilir). */
+export interface SecretCodec {
+  isAvailable(): boolean;
+  encrypt(text: string): Buffer;
+  decrypt(data: Buffer): string;
+  /** Yalnız Electron dışında (birim testleri) açıktır. */
+  allowPlaintext: boolean;
 }
+
+const safeStorageCodec: SecretCodec = {
+  isAvailable() {
+    try {
+      return typeof safeStorage?.isEncryptionAvailable === 'function' && safeStorage.isEncryptionAvailable();
+    } catch {
+      return false;
+    }
+  },
+  encrypt: (text) => safeStorage.encryptString(text),
+  decrypt: (data) => safeStorage.decryptString(data),
+  allowPlaintext: !process.versions.electron
+};
 
 /**
  * Writes data to a temporary sibling file first, backs up any existing target to `.bak`,
@@ -152,7 +167,10 @@ export class LocalDataStore {
   private secrets: PersistedSecrets;
   private readonly sessionPins = new Set<string>();
 
-  constructor(customDirPath?: string) {
+  constructor(
+    customDirPath?: string,
+    private readonly secretCodec: SecretCodec = safeStorageCodec
+  ) {
     this.dirPath =
       customDirPath ??
       path.join(typeof app?.getPath === 'function' ? app.getPath('userData') : process.cwd(), 'asio-data');
@@ -308,9 +326,18 @@ export class LocalDataStore {
       try {
         if (!fs.existsSync(candidate)) continue;
         const raw = fs.readFileSync(candidate);
-        const jsonStr = isSafeStorageReady()
-          ? safeStorage.decryptString(raw)
-          : raw.toString('utf8');
+        if (!this.secretCodec.isAvailable()) {
+          return JSON.parse(raw.toString('utf8')) as PersistedSecrets;
+        }
+        let jsonStr: string;
+        try {
+          jsonStr = this.secretCodec.decrypt(raw);
+        } catch {
+          // Eski sürümün düz metin yazdığı dosya: hemen şifrelenir
+          const legacy = JSON.parse(raw.toString('utf8')) as PersistedSecrets;
+          this.encryptLegacySecrets(legacy);
+          return legacy;
+        }
         return JSON.parse(jsonStr) as PersistedSecrets;
       } catch {
         // Try backup next
@@ -319,12 +346,25 @@ export class LocalDataStore {
     return {};
   }
 
+  /** Yedek de düz metin kalmasın diye şifreli içerik `.bak` üzerine de yazılır. */
+  private encryptLegacySecrets(secrets: PersistedSecrets): void {
+    try {
+      const payload = this.secretCodec.encrypt(JSON.stringify(secrets));
+      writeFileAtomic(this.secretsPath, payload);
+      fs.writeFileSync(`${this.secretsPath}.bak`, payload);
+    } catch {
+      // Dosya kilitliyse sonraki kayıtta tekrar denenir
+    }
+  }
+
   private saveSecrets(): void {
     const jsonStr = JSON.stringify(this.secrets);
-    const payload = isSafeStorageReady()
-      ? safeStorage.encryptString(jsonStr)
-      : Buffer.from(jsonStr, 'utf8');
-    writeFileAtomic(this.secretsPath, payload);
+    if (this.secretCodec.isAvailable()) {
+      writeFileAtomic(this.secretsPath, this.secretCodec.encrypt(jsonStr));
+    } else if (this.secretCodec.allowPlaintext) {
+      writeFileAtomic(this.secretsPath, Buffer.from(jsonStr, 'utf8'));
+    }
+    // Şifreleme yoksa bilgiler yalnız bellekte kalır; diske düz metin yazılmaz
   }
 
   // --- Tracks & Mappings ---
@@ -617,7 +657,8 @@ export class LocalDataStore {
       this.upsertTracks(pl.tracks);
       const idx = this.library.playlists.findIndex((p) => p.id === pl.id);
       if (idx >= 0) {
-        this.library.playlists[idx] = pl;
+        const { customArtworkUrl, color, pinned } = this.library.playlists[idx];
+        this.library.playlists[idx] = { ...pl, customArtworkUrl, color, pinned };
       } else {
         this.library.playlists.push(pl);
       }
@@ -651,6 +692,33 @@ export class LocalDataStore {
     if (!pl) return undefined;
     pl.title = trimmed;
     pl.lastSyncedAt = Date.now();
+    this.saveLibrary();
+    return pl;
+  }
+
+  updatePlaylist(playlistId: string, patch: PlaylistPatch): Playlist | undefined {
+    const pl = this.library.playlists.find((p) => p.id === playlistId);
+    if (!pl) return undefined;
+    if (typeof patch.title === 'string' && patch.title.trim()) pl.title = patch.title.trim().slice(0, 100);
+    if (typeof patch.description === 'string') pl.description = patch.description.trim().slice(0, 300) || undefined;
+    if ('color' in patch) pl.color = /^#[0-9a-f]{6}$/i.test(patch.color ?? '') ? patch.color : undefined;
+    if ('customArtworkUrl' in patch) {
+      const url = patch.customArtworkUrl ?? '';
+      pl.customArtworkUrl = url.startsWith('data:image/') && url.length < 400_000 ? url : undefined;
+    }
+    if ('pinned' in patch) pl.pinned = Boolean(patch.pinned);
+    this.saveLibrary();
+    return pl;
+  }
+
+  /** Yalnız verilen kimlikler yeni sırayla gelir; listede olup verilmeyen parça sonda kalır. */
+  reorderPlaylist(playlistId: string, canonicalIds: string[]): Playlist | undefined {
+    const pl = this.library.playlists.find((p) => p.id === playlistId);
+    if (!pl || pl.source !== 'LOCAL') return undefined;
+    const rank = new Map(canonicalIds.map((id, i) => [id, i]));
+    pl.tracks = [...pl.tracks].sort(
+      (a, b) => (rank.get(a.canonicalId) ?? Number.MAX_SAFE_INTEGER) - (rank.get(b.canonicalId) ?? Number.MAX_SAFE_INTEGER)
+    );
     this.saveLibrary();
     return pl;
   }

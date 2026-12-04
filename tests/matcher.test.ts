@@ -1,3 +1,4 @@
+import { pickSameSong } from '../electron/services/matcher';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -77,4 +78,19 @@ test('deduplicateTracks merges Spotify metadata with YouTube Music videoId', () 
   assert.equal(merged[0].spotifyId, 'sp_am_1');
   assert.equal(merged[0].ytVideoId, 'bpOSxM0rNPM');
   assert.equal(merged[0].artworkUrl, 'https://spotify.img/am.jpg');
+});
+
+test('pickSameSong rejects a different song by the same artist', () => {
+  const make = (title: string, artist: string, durationMs = 200_000) => ({
+    canonicalId: title, title, artists: [{ id: artist, name: artist }], durationMs
+  });
+  const wanted = make('Yediverenim', 'Funda Arar');
+  assert.equal(pickSameSong(wanted, [make('Yak Gel', 'Funda Arar')]), null);
+  assert.equal(pickSameSong(wanted, [make('Yediverenim', 'Başka Biri')]), null);
+  assert.equal(
+    pickSameSong(wanted, [make('Yak Gel', 'Funda Arar'), make('Yediverenim', 'Funda Arar')])?.title,
+    'Yediverenim'
+  );
+  const video = make('Funda Arar - Yediverenim (Official Video)', 'Funda Arar');
+  assert.equal(pickSameSong(video, [make('Yediverenim', 'Funda Arar')])?.title, 'Yediverenim');
 });

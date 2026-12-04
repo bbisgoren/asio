@@ -2,6 +2,7 @@ import { thumbUrl } from '../lib/artwork';
 import { useEffect, useRef } from 'react';
 import { ArrowsOutSimple, MusicNote, Play, X } from '@phosphor-icons/react';
 import { findActiveLyricIndex } from '../data/demoContent';
+import { useLiveTimeMs } from '../hooks/useLiveTime';
 import { useSyncedLyrics } from '../hooks/useSyncedLyrics';
 import { useAppStore, type RightPanelTab } from '../store/useAppStore';
 import { formatArtists, formatDuration, type Track } from '../types/asio';
@@ -11,7 +12,7 @@ interface QueueDrawerProps {
   overlay?: boolean;
 }
 
-/** Sağ yan panel: Sıradaki | Sözler | Benzer */
+/** Sağ yan panel: Sıradaki | Sözler */
 export function QueueDrawer({ overlay = false }: QueueDrawerProps) {
   const isQueueOpen = useAppStore((s) => s.isQueueOpen);
   const toggleQueue = useAppStore((s) => s.toggleQueue);
@@ -24,35 +25,41 @@ export function QueueDrawer({ overlay = false }: QueueDrawerProps) {
   const library = useAppStore((s) => s.library);
   const playQueue = useAppStore((s) => s.playQueue);
   const removeFromQueue = useAppStore((s) => s.removeFromQueue);
+  const moveInQueue = useAppStore((s) => s.moveInQueue);
+  const clearUpcoming = useAppStore((s) => s.clearUpcoming);
+  const autoplay = useAppStore((s) => s.settings.autoplay);
+  const updateSettings = useAppStore((s) => s.updateSettings);
+  const dragFrom = useRef<number | null>(null);
   const seekTo = useAppStore((s) => s.seekTo);
   const openFullscreen = useAppStore((s) => s.openFullscreen);
   const openTrackInfo = useAppStore((s) => s.openTrackInfo);
 
-  const { lines: syncedLyrics, isLoading: isLyricsLoading } = useSyncedLyrics(currentTrack);
-  const activeLyricIdx = findActiveLyricIndex(syncedLyrics, currentTimeMs);
+  const { lines: syncedLyrics, isSynced, isLoading: isLyricsLoading } = useSyncedLyrics(currentTrack);
+  const lyricTimeMs = useLiveTimeMs(isSynced && isQueueOpen && activeTab === 'lyrics');
+  const activeLyricIdx = isSynced ? findActiveLyricIndex(syncedLyrics, lyricTimeMs) : -1;
   const activeLyricRef = useRef<HTMLButtonElement | null>(null);
+  const manualScrollUntilRef = useRef(0);
+
+  const pauseAutoScroll = () => {
+    manualScrollUntilRef.current = Date.now() + 5000;
+  };
 
   useEffect(() => {
-    if (isQueueOpen && activeTab === 'lyrics' && activeLyricRef.current) {
-      activeLyricRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
-  }, [activeLyricIdx, activeTab, isQueueOpen]);
+    manualScrollUntilRef.current = 0;
+  }, [currentTrack?.canonicalId]);
+
+  useEffect(() => {
+    if (!isSynced || !isQueueOpen || activeTab !== 'lyrics' || !activeLyricRef.current) return;
+    if (Date.now() < manualScrollUntilRef.current) return;
+    activeLyricRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [activeLyricIdx, activeTab, isQueueOpen, isSynced]);
 
   if (!isQueueOpen) return null;
 
   const upcoming = currentIndex >= 0 ? queue.slice(currentIndex + 1) : [];
-  const relatedTracks = Array.from(
-    new Map(
-      [...library.recentTracks, ...library.favorites, ...library.playlists.flatMap((p) => p.tracks)]
-        .filter((t) => t.canonicalId !== currentTrack?.canonicalId)
-        .map((t) => [t.canonicalId, t])
-    ).values()
-  ).slice(0, 8);
-
   const tabs: Array<{ id: RightPanelTab; label: string }> = [
     { id: 'upnext', label: 'Sıradaki' },
-    { id: 'lyrics', label: 'Sözler' },
-    { id: 'related', label: 'Benzer' }
+    { id: 'lyrics', label: 'Sözler' }
   ];
 
   const panel = (
@@ -103,20 +110,49 @@ export function QueueDrawer({ overlay = false }: QueueDrawerProps) {
               <TrackRow track={currentTrack} highlighted />
             </>
           )}
-          <div className="mb-1.5 mt-4 px-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-asio-faint">Sırada</div>
+          <div className="mb-1.5 mt-4 flex items-center justify-between px-1.5">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-asio-faint">Sırada</span>
+            {upcoming.length > 0 && (
+              <button type="button" onClick={clearUpcoming} className="text-[11.5px] text-asio-muted hover:text-white">
+                Temizle
+              </button>
+            )}
+          </div>
           {upcoming.length === 0 ? (
             <div className="px-1.5 py-4 text-xs text-asio-faint">Sırada başka şarkı yok.</div>
           ) : (
             upcoming.map((track, idx) => (
-              <TrackRow
+              <div
                 key={`${track.canonicalId}-${idx}`}
-                track={track}
-                onClick={() => void playQueue(queue, currentIndex + 1 + idx)}
-                onRemove={() => removeFromQueue(currentIndex + 1 + idx)}
-                onContextMenu={() => openTrackInfo(track)}
-              />
+                draggable
+                onDragStart={(e) => {
+                  dragFrom.current = currentIndex + 1 + idx;
+                  e.dataTransfer.effectAllowed = 'move';
+                  e.dataTransfer.setData('text/plain', track.canonicalId);
+                }}
+                onDragOver={(e) => dragFrom.current !== null && e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  if (dragFrom.current !== null) moveInQueue(dragFrom.current, currentIndex + 1 + idx);
+                  dragFrom.current = null;
+                }}
+                onDragEnd={() => {
+                  dragFrom.current = null;
+                }}
+              >
+                <TrackRow
+                  track={track}
+                  onClick={() => void playQueue(queue, currentIndex + 1 + idx)}
+                  onRemove={() => removeFromQueue(currentIndex + 1 + idx)}
+                  onContextMenu={() => openTrackInfo(track)}
+                />
+              </div>
             ))
           )}
+          <label className="mt-4 flex items-center justify-between gap-3 border-t border-white/[0.06] px-1.5 pt-3 text-xs text-asio-muted">
+            Sıra bitince benzer şarkılar çal
+            <input type="checkbox" checked={autoplay} onChange={() => void updateSettings({ autoplay: !autoplay })} />
+          </label>
         </div>
       )}
 
@@ -131,7 +167,14 @@ export function QueueDrawer({ overlay = false }: QueueDrawerProps) {
               </div>
             </div>
           )}
-          <div className="mt-5 min-h-0 flex-1 overflow-y-auto pr-1">
+          <div
+            onWheel={pauseAutoScroll}
+            onTouchMove={pauseAutoScroll}
+            onPointerDown={(e) => {
+              if (e.target === e.currentTarget) pauseAutoScroll();
+            }}
+            className="mt-5 min-h-0 flex-1 overflow-y-auto pr-1"
+          >
             {!currentTrack ? (
               <div className="py-6 text-sm text-asio-faint">Sözleri görmek için bir şarkı çal.</div>
             ) : isLyricsLoading ? (
@@ -141,25 +184,35 @@ export function QueueDrawer({ overlay = false }: QueueDrawerProps) {
                 ))}
               </div>
             ) : syncedLyrics.length > 0 ? (
-              <div className="space-y-3.5 pb-10">
-                {syncedLyrics.map((line, i) => {
-                  const isActive = i === activeLyricIdx;
-                  const isPast = activeLyricIdx >= 0 && i < activeLyricIdx;
-                  return (
-                    <button
-                      key={`${line.timeMs}-${i}`}
-                      ref={isActive ? activeLyricRef : null}
-                      type="button"
-                      onClick={() => seekTo(line.timeMs)}
-                      className={`block w-full text-left text-[19px] font-semibold leading-[1.3] tracking-[-0.015em] transition-colors ${
-                        isActive ? 'text-white' : isPast ? 'text-white/25 hover:text-white/60' : 'text-white/40 hover:text-white/75'
-                      }`}
-                    >
+              isSynced ? (
+                <div className="space-y-3.5 pb-10">
+                  {syncedLyrics.map((line, i) => {
+                    const isActive = i === activeLyricIdx;
+                    const isPast = activeLyricIdx >= 0 && i < activeLyricIdx;
+                    return (
+                      <button
+                        key={`${line.timeMs}-${i}`}
+                        ref={isActive ? activeLyricRef : null}
+                        type="button"
+                        onClick={() => seekTo(line.timeMs)}
+                        className={`block w-full text-left text-[19px] font-semibold leading-[1.3] tracking-[-0.015em] transition-colors ${
+                          isActive ? 'text-white' : isPast ? 'text-white/25 hover:text-white/60' : 'text-white/40 hover:text-white/75'
+                        }`}
+                      >
+                        {line.text}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="space-y-3 pb-10">
+                  {syncedLyrics.map((line, i) => (
+                    <p key={i} className="text-[15.5px] leading-[1.6] text-white/80">
                       {line.text}
-                    </button>
-                  );
-                })}
-              </div>
+                    </p>
+                  ))}
+                </div>
+              )
             ) : (
               <div className="py-6 text-sm text-asio-faint">Bu şarkının sözleri bulunamadı.</div>
             )}
@@ -179,17 +232,6 @@ export function QueueDrawer({ overlay = false }: QueueDrawerProps) {
         </div>
       )}
 
-      {activeTab === 'related' && (
-        <div key="related" className="asio-page-enter mt-4 min-h-0 flex-1 overflow-y-auto">
-          {relatedTracks.length === 0 ? (
-            <div className="px-1.5 py-4 text-xs text-asio-faint">Henüz öneri yok.</div>
-          ) : (
-            relatedTracks.map((track, idx) => (
-              <TrackRow key={track.canonicalId} track={track} onClick={() => void playQueue(relatedTracks, idx)} />
-            ))
-          )}
-        </div>
-      )}
     </aside>
   );
 

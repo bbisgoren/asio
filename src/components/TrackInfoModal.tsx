@@ -27,6 +27,7 @@ export function TrackInfoModal() {
       setDetailsOpen(false);
       return;
     }
+    setStreamInfo(null);
     let cancelled = false;
     getAsioBridge()
       .playback.getStreamInfo(track)

@@ -14,7 +14,27 @@ export type PlaybackSource = 'local' | 'ytmusic' | 'spotify';
 
 export type RepeatModeSetting = 'off' | 'all' | 'one';
 
+export type ThemeMode = 'dark' | 'light' | 'system';
+export type AccentColor = 'coral' | 'green' | 'blue' | 'purple' | 'pink' | 'amber';
+
 export interface AppSettings {
+  /** Görünüm kişiselleştirmesi */
+  theme: ThemeMode;
+  /** Pencere kapatılınca tepside çalmaya devam et */
+  /** Premium Spotify varsayılan kaynak olarak bir kez uygulandı mı */
+  spotifyDefaultApplied: boolean;
+  closeToTray: boolean;
+  /** Windows oturumu açılınca ASIO'yu başlat (yalnız paketli sürüm) */
+  launchAtLogin: boolean;
+  /** Klavyedeki medya tuşlarını sistem genelinde dinle */
+  globalMediaKeys: boolean;
+  /** Yerel ağdan cihaz kontrolü sunucusu */
+  lanControl: boolean;
+  /** Sıra bitince benzer şarkılarla devam et */
+  autoplay: boolean;
+  accentColor: AccentColor;
+  reduceMotion: boolean;
+  compactRows: boolean;
   demoMode: boolean;
   audioQuality: AudioQuality;
   preferredAudioCodec: PreferredAudioCodec;
@@ -60,10 +80,20 @@ export type SpotifyFallback = 'ask' | 'ytmusic' | 'app';
 export type DemoLatency = 0 | 300 | 1500;
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
+  theme: 'dark',
+  spotifyDefaultApplied: false,
+  closeToTray: false,
+  launchAtLogin: false,
+  globalMediaKeys: true,
+  lanControl: true,
+  autoplay: true,
+  accentColor: 'coral',
+  reduceMotion: false,
+  compactRows: false,
   demoMode: false,
   advancedMode: false,
   developerMode: false,
-  devSilentLock: true,
+  devSilentLock: false,
   demoLatencyMs: 0,
   demoFailPlayback: false,
   demoFailSync: false,
@@ -76,7 +106,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   preferredPrimarySource: 'local',
   spotifyFallback: 'ask',
   localFilesEnabled: true,
-  crossPlatformSync: true,
+  crossPlatformSync: false,
   volume: 0.85,
   isMuted: false,
   isShuffled: false,
@@ -98,6 +128,8 @@ export interface Track {
   isrc?: string;
   isExplicit?: boolean;
   spotifyId?: string;
+  /** Spotify albüm kimliği ("Albüme git" için). */
+  spotifyAlbumId?: string;
   appleId?: string;
   ytVideoId?: string;
   isOfficialTopicChannel?: boolean;
@@ -139,6 +171,16 @@ export interface PlaybackStreamInfo {
   availableLocalTrack?: Track;
 }
 
+export type PlaylistTarget = 'ASIO' | 'SPOTIFY' | 'APPLE_MUSIC' | 'YOUTUBE_MUSIC';
+
+export interface PlaylistPatch {
+  title?: string;
+  description?: string;
+  customArtworkUrl?: string;
+  color?: string;
+  pinned?: boolean;
+}
+
 export interface Playlist {
   id: string;
   title: string;
@@ -146,6 +188,10 @@ export interface Playlist {
   artworkUrl?: string;
   source: Platform;
   remoteId?: string;
+  /** Kişiselleştirme: yalnız ASIO'da saklanır, eşitleme korur. */
+  customArtworkUrl?: string;
+  color?: string;
+  pinned?: boolean;
   /** Uzak sağlayıcıdan bilinen parça ekleme izni. */
   canAddTracks?: boolean;
   linkedRemoteIds?: {
@@ -449,4 +495,59 @@ export interface LanLibraryBundle {
   favorites: Track[];
   playlists: Playlist[];
   mappings: TrackMapping[];
+}
+
+/** Spotify kataloğundaki albüm/single (sanatçı sayfası, arama). */
+export interface CatalogAlbumSummary {
+  id: string;
+  title: string;
+  artistNames?: string;
+  year?: number;
+  /** ALBUM, SINGLE, EP, COMPILATION */
+  type?: string;
+  artworkUrl?: string;
+}
+
+export interface CatalogArtistSummary {
+  id: string;
+  name: string;
+  imageUrl?: string;
+}
+
+export interface CatalogPlaylistSummary {
+  id: string;
+  title: string;
+  ownerName?: string;
+  artworkUrl?: string;
+}
+
+export interface ArtistPageData {
+  id: string;
+  name: string;
+  imageUrl?: string;
+  followers?: number;
+  monthlyListeners?: number;
+  isFollowing: boolean;
+  topTracks: Track[];
+  albums: CatalogAlbumSummary[];
+  singles: CatalogAlbumSummary[];
+  related: CatalogArtistSummary[];
+}
+
+export interface AlbumPageData {
+  id: string;
+  title: string;
+  artists: ArtistSummary[];
+  artworkUrl?: string;
+  year?: number;
+  label?: string;
+  type?: string;
+  isSaved: boolean;
+  tracks: Track[];
+}
+
+export interface CatalogSearchResult {
+  albums: CatalogAlbumSummary[];
+  artists: CatalogArtistSummary[];
+  playlists: CatalogPlaylistSummary[];
 }

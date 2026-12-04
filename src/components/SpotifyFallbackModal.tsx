@@ -10,6 +10,7 @@ export function SpotifyFallbackModal() {
 
   useEffect(() => {
     if (!prompt) return;
+    setRemember(false);
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') dismiss();
     };
@@ -53,7 +54,7 @@ export function SpotifyFallbackModal() {
           “{prompt.title}” nereden çalınsın?
         </h3>
         <p className="mt-1.5 text-[13px] text-asio-muted">
-          Spotify bu şarkıyı ASIO içinde çalmaya izin vermiyor.
+          {prompt.reason ?? 'Spotify bu şarkıyı ASIO içinde çalmaya izin vermiyor.'}
         </p>
 
         <div className="mt-4 space-y-2">

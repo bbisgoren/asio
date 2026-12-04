@@ -28,16 +28,12 @@ export function useLayoutMode(): LayoutMode {
   );
 
   useEffect(() => {
-    let frame = 0;
-    const onResize = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => setMode((prev) => modeFor(window.innerWidth, prev)));
-    };
+    // Ekran yenileme döngüsüne bağlı değildir: gizli ya da tepsideki pencere de doğru düzende kalır.
+    // Aynı mod dönerse React yeniden çizmez.
+    const onResize = () => setMode((prev) => modeFor(window.innerWidth, prev));
     window.addEventListener('resize', onResize);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener('resize', onResize);
-    };
+    onResize();
+    return () => window.removeEventListener('resize', onResize);
   }, []);
 
   return mode;

@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { app, BrowserWindow, session } from 'electron';
+import { app, session } from 'electron';
 import {
   type CdpClient,
   type CdpCookie,
@@ -589,96 +589,13 @@ export class YouTubeMusicService {
     }
 
     const browserPath = this.resolveBrowser();
-    if (browserPath) {
-      return this.connectWithBrowserWindowLogin(browserPath);
-    }
-
-    const ses = session.fromPartition(YT_MUSIC_PARTITION);
-    return new Promise<YouTubeMusicAuthState>((resolve, reject) => {
-      let settled = false;
-      let checking = false;
-
-      const loginWin = new BrowserWindow({
-        width: 520,
-        height: 720,
-        title: 'YouTube Music ile Giriş Yap — ASIO',
-        backgroundColor: '#121212',
-        autoHideMenuBar: true,
-        webPreferences: {
-          partition: YT_MUSIC_PARTITION,
-          contextIsolation: true,
-          nodeIntegration: false
-        }
-      });
-
-      const finish = (err: Error | null, state?: YouTubeMusicAuthState) => {
-        if (settled) return;
-        settled = true;
-        clearInterval(pollTimer);
-        if (!loginWin.isDestroyed()) {
-          loginWin.close();
-        }
-        if (err) reject(err);
-        else resolve(state!);
-      };
-
-      const verifyAndComplete = async () => {
-        if (settled || checking || loginWin.isDestroyed() || loginWin.webContents.isLoading()) return;
-        checking = true;
-        try {
-          const currentUrl = loginWin.webContents.getURL();
-          if (!currentUrl.includes('music.youtube.com')) return;
-
-          const cookies = await ses.cookies.get({ url: 'https://music.youtube.com' });
-          const sapisid = cookies.find(
-            (c) => (c.name === 'SAPISID' || c.name === '__Secure-3PAPISID') && c.value.length > 10
-          )?.value;
-          if (!sapisid) return;
-
-          const loggedOutLink = await loginWin.webContents
-            .executeJavaScript(`Boolean(document.querySelector('a.sign-in-link[href*="ServiceLogin"]'))`)
-            .catch(() => false);
-          if (loggedOutLink) return;
-
-          const accountName = (await loginWin.webContents
-            .executeJavaScript(
-              `(() => {
-                const btn = document.querySelector('ytmusic-settings-button button[aria-label], yt-img-shadow#img img[alt]');
-                const raw = btn?.getAttribute?.('aria-label') || btn?.getAttribute?.('alt') || '';
-                return raw.trim() || '';
-              })()`
-            )
-            .catch(() => '')) as string;
-
-          const cookieHeader = cookies.map((c) => `${c.name}=${c.value}`).join('; ');
-          this.store?.updateSecrets({
-            ytMusicCookies: cookieHeader,
-            ytMusicSapisid: sapisid,
-            ytMusicAccountName: sanitizeYouTubeAccountName(accountName) || DEFAULT_ACCOUNT_NAME
-          });
-          finish(null, this.getAuthState());
-        } catch {
-          // Oturum tamamlanana kadar kontrol et
-        } finally {
-          checking = false;
-        }
-      };
-
-      const pollTimer = setInterval(() => {
-        void verifyAndComplete();
-      }, 1000);
-
-      loginWin.on('closed', () => {
-        if (!settled) {
-          finish(new Error('YouTube Music giriş penceresi kapatıldı.'));
-        }
-      });
-
-      void loginWin.loadURL(
-        'https://accounts.google.com/ServiceLogin?service=youtube&passive=true&continue=https%3A%2F%2Fmusic.youtube.com%2F',
-        { userAgent: WEB_REMIX_PROFILE.userAgent }
+    if (!browserPath) {
+      // Google, gömülü pencereleri "tarayıcı güvenli olmayabilir" diye reddeder
+      throw new Error(
+        'YouTube Music girişi için Chromium tabanlı bir tarayıcı (Chrome, Edge, Brave veya Vivaldi) gerekli.'
       );
-    });
+    }
+    return this.connectWithBrowserWindowLogin(browserPath);
   }
 
   /** İstemci bilgisi verilmişse resmi Google OAuth'u, aksi halde tek tıkla Web girişini açar. */

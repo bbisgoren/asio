@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { pickAutoplayTracks } from '../lib/playlist';
 import {
   getAsioBridge,
   getRealElectronBridge,
@@ -8,7 +9,12 @@ import {
   setDemoSimulation,
   type DemoSimulation
 } from '../data/demoData';
-import { resolveRequestedSource } from '../../electron/playbackRules';
+import {
+  resolveRequestedSource,
+  shuffleNext,
+  shufflePrevious,
+  type ShuffleState
+} from '../../electron/playbackRules';
 import { EMPTY_GUARD, evaluateEngineReport, type PlaybackGuard } from '../lib/playbackGuard';
 import {
   DEFAULT_APP_SETTINGS,
@@ -23,6 +29,8 @@ import {
   type PlaybackSource,
   type PlaybackStreamInfo,
   type Playlist,
+  type PlaylistPatch,
+  type PlaylistTarget,
   type RemoteCommandPayload,
   type RemotePlaybackState,
   type RepeatMode,
@@ -97,7 +105,8 @@ function updateMediaSessionState(isPlaying: boolean, currentTimeMs: number, dura
   }
 }
 
-export type RightPanelTab = 'upnext' | 'lyrics' | 'related';
+export type RightPanelTab = 'upnext' | 'lyrics';
+export type PlaylistDialogState = { mode: 'create' } | { mode: 'edit'; playlistId: string } | null;
 export type FullscreenTab = 'artwork' | 'artist' | 'lyrics';
 
 export type DevLogLevel = 'info' | 'warn' | 'error';
@@ -150,7 +159,7 @@ interface AppState {
   selectedSpotifyDeviceId: string | null;
   spotifyNeedsDevice: boolean;
   /** Spotify ASIO içinde çalamadığında kullanıcıdan seçim beklenen şarkı. */
-  spotifyFallbackPrompt: { title: string; resumeSec: number } | null;
+  spotifyFallbackPrompt: { title: string; resumeSec: number; reason?: string } | null;
   chooseSpotifyFallback: (choice: 'ytmusic' | 'app', remember: boolean) => void;
   dismissSpotifyFallback: () => void;
   sleepTimerEndsAt: number | null;
@@ -183,6 +192,10 @@ interface AppState {
   openAltSourceModal: (track: Track | null) => void;
   openTrackInfo: (track: Track | null) => void;
   showToast: (msg: string) => void;
+  /** Sanatçı sayfasını açar; Spotify kimliği yoksa adıyla aranır. */
+  openArtist: (artist: { id: string; name: string }) => Promise<void>;
+  /** Parçanın albüm sayfasını açar; albüm kimliği yoksa adıyla aranır. */
+  openAlbum: (track: Track) => Promise<void>;
 
   // Auth & Library Actions
   refreshAuth: () => Promise<void>;
@@ -205,7 +218,22 @@ interface AppState {
   mergePlaylists: (title: string, sourcePlaylistIds: string[]) => Promise<void>;
   pushPlaylistToConnected: (playlistId: string) => Promise<void>;
   toggleFavorite: (track: Track) => Promise<void>;
-  createPlaylist: (title: string) => Promise<Playlist | undefined>;
+  playlistDialog: PlaylistDialogState;
+  /** Sayfa geçmişi (geri/ileri) */
+  viewHistory: AppView[];
+  viewFuture: AppView[];
+  goBack: () => void;
+  goForward: () => void;
+  moveInQueue: (from: number, to: number) => void;
+  clearUpcoming: () => void;
+  openPlaylistDialog: (state: PlaylistDialogState) => void;
+  closePlaylistDialog: () => void;
+  updatePlaylist: (playlistId: string, patch: PlaylistPatch) => Promise<void>;
+  reorderPlaylist: (playlistId: string, canonicalIds: string[]) => Promise<void>;
+  createPlaylist: (
+    title: string,
+    options?: { description?: string; target?: PlaylistTarget } & PlaylistPatch
+  ) => Promise<Playlist | undefined>;
   renamePlaylist: (playlistId: string, title: string) => Promise<void>;
   deletePlaylist: (playlistId: string) => Promise<void>;
   addToPlaylist: (playlistId: string, track: Track) => Promise<void>;
@@ -277,8 +305,12 @@ let spotifyPollTimer: ReturnType<typeof setInterval> | null = null;
 let ytMusicPollTimer: ReturnType<typeof setInterval> | null = null;
 let spotifySeekTimer: ReturnType<typeof setTimeout> | null = null;
 let spotifyVolumeTimer: ReturnType<typeof setTimeout> | null = null;
+let volumeSentAt = 0;
+/** Sürükleme sırasında motora en sık bu aralıkla ses komutu gider. */
+const VOLUME_THROTTLE_MS = 100;
 let sleepTimerTimeout: ReturnType<typeof setTimeout> | null = null;
 let unsubscribeDevicesUpdated: (() => void) | null = null;
+let unsubscribeTray: (() => void) | null = null;
 let unsubscribeIncomingCommands: (() => void) | null = null;
 let lastStateReportAt = 0;
 let loadSeq = 0;
@@ -292,6 +324,7 @@ let playbackGuard: PlaybackGuard = EMPTY_GUARD;
 let sourceReloadNeeded = false;
 /** Spotify yerine YouTube Music'ten çalınan şarkı (her Oynat'ta yeniden yüklenmesin). */
 let spotifyFallbackTrackId: string | null = null;
+let shuffleState: ShuffleState = { history: [], upNext: [] };
 /** Bu oturumda şarkı için açıkça yapılan kaynak seçimleri. */
 const sessionPins = new Set<string>();
 
@@ -316,6 +349,80 @@ function lockSeek(targetMs: number): void {
 
 function lockPlayState(isPlaying: boolean): void {
   playbackGuard = { ...playbackGuard, play: { isPlaying, issuedAt: Date.now() } };
+}
+
+/**
+ * Premium Spotify bağlanınca kullanıcı ayar yapmadan Spotify'dan dinler.
+ * Yalnız kaynak seçimi hiç değiştirilmemişse (otomatik) uygulanır.
+ */
+async function useSpotifyAsDefaultSource(auth: { isConnected: boolean; isPremium?: boolean }): Promise<void> {
+  const { settings, updateSettings } = useAppStore.getState();
+  if (!auth.isConnected || auth.isPremium === false) return;
+  if (!settings.autoSourceSelect || settings.preferredPrimarySource !== 'local') return;
+  await updateSettings({ preferredPrimarySource: 'spotify', spotifyDefaultApplied: true });
+}
+
+let autoplayInFlight = false;
+
+/** Sıra bitince: aynı sanatçının ve benzerlerinin parçaları, yoksa kitaplıktan aynı sanatçı. */
+async function continueWithSimilar(): Promise<void> {
+  if (autoplayInFlight) return;
+  autoplayInFlight = true;
+  try {
+    const state = useAppStore.getState();
+    const current = state.currentTrack;
+    if (!current) return;
+    const bridge = getAsioBridge();
+    let candidates: Track[] = [];
+    try {
+      const artist = current.artists[0];
+      const spotifyId = artist?.id.startsWith('sp:') ? artist.id.slice(3) : '';
+      const artistId = /^[0-9A-Za-z]{22}$/.test(spotifyId)
+        ? spotifyId
+        : artist?.id.startsWith('demo_artist:')
+          ? artist.id
+          : artist
+            ? await bridge.catalog.findArtist(artist.name)
+            : null;
+      if (artistId) {
+        const page = await bridge.catalog.getArtist(artistId);
+        const related = page.related.length
+          ? await bridge.catalog.getArtist(page.related[Math.floor(Math.random() * Math.min(5, page.related.length))].id)
+          : null;
+        candidates = [...page.topTracks, ...(related?.topTracks ?? [])];
+      }
+    } catch (err) {
+      state.logDev(`Otomatik devam: ${err instanceof Error ? err.message : String(err)}`, 'warn');
+    }
+    let picked = pickAutoplayTracks(state.queue, candidates);
+    if (picked.length === 0) {
+      const { favorites, recentTracks, playlists } = state.library;
+      picked = pickAutoplayTracks(state.queue, [...favorites, ...recentTracks, ...playlists.flatMap((p) => p.tracks)]);
+    }
+    const latest = useAppStore.getState();
+    // Beklerken kullanıcı başka şarkı seçtiyse araya girilmez
+    if (latest.currentTrack?.canonicalId !== current.canonicalId) return;
+    if (picked.length === 0) {
+      useAppStore.setState({ isPlaying: false });
+      return;
+    }
+    useAppStore.setState({ queue: [...latest.queue, ...picked] });
+    useAppStore.getState().showToast('Benzer şarkılarla devam ediliyor');
+    useAppStore.getState().skipNext();
+  } finally {
+    autoplayInFlight = false;
+  }
+}
+
+let lastMedia = { action: '', at: 0 };
+function runMediaAction(action: 'toggle' | 'next' | 'prev'): void {
+  const now = Date.now();
+  if (lastMedia.action === action && now - lastMedia.at < 400) return;
+  lastMedia = { action, at: now };
+  const state = useAppStore.getState();
+  if (action === 'toggle') state.togglePlayPause();
+  else if (action === 'next') state.skipNext();
+  else state.skipPrevious();
 }
 
 export const useAppStore = create<AppState>((set, get) => {
@@ -481,6 +588,43 @@ export const useAppStore = create<AppState>((set, get) => {
     let lastProgressMs = 0;
     let wasPlaying = true;
     let advancing = false;
+    let mismatchCount = 0;
+
+    /** Telefondan vb. seçilen parçayı arayüze ve sıraya yansıtır. */
+    const adoptRemoteTrack = async (remoteId: string, isStale: () => boolean) => {
+      const known = get().queue.find((q) => q.spotifyId === remoteId);
+      const track = await getAsioBridge()
+        .playback.spotify.getTrack(remoteId)
+        .catch((err: unknown) => {
+          get().logDev(`Parça bilgisi alınamadı: ${err instanceof Error ? err.message : String(err)}`, 'warn');
+          return null;
+        });
+      const next = known ?? track;
+      const cur = get();
+      if (isStale() || !next || !cur.currentTrack || cur.activeEngine !== 'spotify') {
+        mismatchCount = 0;
+        return;
+      }
+      let index = cur.queue.findIndex((q) => q.spotifyId === remoteId);
+      let queue = cur.queue;
+      if (index < 0) {
+        index = cur.currentIndex + 1;
+        queue = [...cur.queue.slice(0, index), next, ...cur.queue.slice(index)];
+      }
+      set({
+        queue,
+        currentIndex: index,
+        currentTrack: next,
+        durationMs: next.durationMs,
+        currentTimeMs: 0,
+        playbackError: null,
+        currentStreamInfo: cur.currentStreamInfo
+          ? { ...cur.currentStreamInfo, canonicalId: next.canonicalId }
+          : null
+      });
+      updateMediaSessionTrack(next);
+      startSpotifyPoll(remoteId);
+    };
 
     spotifyPollTimer = setInterval(() => {
       const st = get();
@@ -504,7 +648,11 @@ export const useAppStore = create<AppState>((set, get) => {
               cur.durationMs > 0 &&
               lastProgressMs >= cur.durationMs - 5000;
             // Kullanıcı şarkıyı Spotify uygulamasından değiştirdiyse araya girilmez
-            if (!finished) return;
+            if (!finished) {
+              // Kısa süreli eski raporlar sayılmaz; kalıcı farklılık (ör. telefondan seçim) benimsenir
+              if (++mismatchCount === 2) void adoptRemoteTrack(remote.trackId, isStaleResponse);
+              return;
+            }
             advancing = true;
             stopSpotifyPoll();
       stopYtMusicPoll();
@@ -520,6 +668,7 @@ export const useAppStore = create<AppState>((set, get) => {
             return;
           }
 
+          mismatchCount = 0;
           const verdict = evaluateEngineReport(playbackGuard, remote, Date.now());
           if (verdict.stale) return;
           playbackGuard = verdict.guard;
@@ -609,8 +758,13 @@ export const useAppStore = create<AppState>((set, get) => {
       const st = get();
       updateMediaSessionState(false, st.currentTimeMs, st.durationMs, st.settings.playbackRate);
     });
-    audio.addEventListener('waiting', () => set({ isBuffering: true }));
-    audio.addEventListener('canplay', () => set({ isBuffering: false }));
+    // Spotify / YouTube Music çalarken boştaki HTML5 öğesi "yükleniyor" durumunu bozmasın
+    audio.addEventListener('waiting', () => {
+      if (get().activeEngine === 'html5') set({ isBuffering: true });
+    });
+    audio.addEventListener('canplay', () => {
+      if (get().activeEngine === 'html5') set({ isBuffering: false });
+    });
     audio.addEventListener('timeupdate', () => {
       if (!audio.getAttribute('src') || get().activeEngine !== 'html5') return;
       const nextTime = audio.currentTime * 1000;
@@ -667,8 +821,8 @@ export const useAppStore = create<AppState>((set, get) => {
       safeSetHandler('pause', () => {
         if (get().isPlaying) get().togglePlayPause();
       });
-      safeSetHandler('previoustrack', () => get().skipPrevious());
-      safeSetHandler('nexttrack', () => get().skipNext());
+      safeSetHandler('previoustrack', () => runMediaAction('prev'));
+      safeSetHandler('nexttrack', () => runMediaAction('next'));
       safeSetHandler('seekto', (details) => {
         if (typeof details.seekTime === 'number') {
           get().seekTo(details.seekTime * 1000);
@@ -809,7 +963,7 @@ export const useAppStore = create<AppState>((set, get) => {
             spotifyDeviceName: null,
             isPlaying: false,
             isBuffering: false,
-            spotifyFallbackPrompt: { title: track.title, resumeSec }
+            spotifyFallbackPrompt: { title: track.title, resumeSec, reason: res.message }
           });
           return;
         }
@@ -987,6 +1141,9 @@ export const useAppStore = create<AppState>((set, get) => {
     isSidebarCollapsed: false,
     isQueueOpen: false,
     rightPanelTab: 'upnext',
+    playlistDialog: null,
+    viewHistory: [],
+    viewFuture: [],
     isFullscreenOpen: false,
     fullscreenTab: 'artwork',
     altSourceTrack: null,
@@ -1172,10 +1329,9 @@ export const useAppStore = create<AppState>((set, get) => {
               break;
           }
         });
-        getAsioBridge().window.onTrayMediaAction((action) => {
-          if (action === 'toggle') get().togglePlayPause();
-          else if (action === 'next') get().skipNext();
-          else if (action === 'prev') get().skipPrevious();
+        unsubscribeTray?.();
+        unsubscribeTray = getAsioBridge().window.onTrayMediaAction((action) => {
+          runMediaAction(action);
         });
 
         const bridge = getAsioBridge();
@@ -1192,6 +1348,12 @@ export const useAppStore = create<AppState>((set, get) => {
           bridge.devices.getInfo().catch(() => null),
           bridge.devices.list().catch(() => [])
         ]);
+        if (!effectiveSettings.spotifyDefaultApplied && !effectiveSettings.demoMode && spAuth.isConnected) {
+          // Daha önce bağlanmış kullanıcı için bir kez; sonraki elle seçimler korunur
+          queueMicrotask(() => {
+            void useSpotifyAsDefaultSource(spAuth).then(() => get().updateSettings({ spotifyDefaultApplied: true }));
+          });
+        }
         set({
           isBootstrapped: true,
           isElectron: electron,
@@ -1232,8 +1394,24 @@ export const useAppStore = create<AppState>((set, get) => {
       return initPromise;
     },
 
+    goBack: () =>
+      set((s) => {
+        const view = s.viewHistory.at(-1);
+        if (!view) return s;
+        return { view, viewHistory: s.viewHistory.slice(0, -1), viewFuture: [s.view, ...s.viewFuture], isFullscreenOpen: false };
+      }),
+    goForward: () =>
+      set((s) => {
+        const [view, ...rest] = s.viewFuture;
+        if (!view) return s;
+        return { view, viewFuture: rest, viewHistory: [...s.viewHistory, s.view], isFullscreenOpen: false };
+      }),
+
     setView: (view) =>
       set((s) => ({
+        ...(JSON.stringify(view) === JSON.stringify(s.view)
+          ? {}
+          : { viewHistory: [...s.viewHistory, s.view].slice(-50), viewFuture: [] }),
         view,
         isFullscreenOpen: false,
         searchQuery: view.type === 'search' ? s.searchQuery : ''
@@ -1266,6 +1444,45 @@ export const useAppStore = create<AppState>((set, get) => {
       }, 3000);
     },
 
+    openArtist: async (artist) => {
+      const spotifyId = artist.id.startsWith('sp:') ? artist.id.slice(3) : '';
+      if (/^[0-9A-Za-z]{22}$/.test(spotifyId)) {
+        get().setView({ type: 'artist', artistId: spotifyId });
+        return;
+      }
+      if (artist.id.startsWith('demo_artist:')) {
+        get().setView({ type: 'artist', artistId: artist.id });
+        return;
+      }
+      try {
+        const id = await getAsioBridge().catalog.findArtist(artist.name);
+        if (id) get().setView({ type: 'artist', artistId: id });
+        else get().showToast(`"${artist.name}" Spotify'da bulunamadı.`);
+      } catch (err) {
+        get().logDev(`Sanatçı aranamadı: ${err instanceof Error ? err.message : String(err)}`, 'warn');
+        get().showToast('Sanatçı sayfası açılamadı. Spotify bağlantını kontrol et.');
+      }
+    },
+
+    openAlbum: async (track) => {
+      if (track.spotifyAlbumId) {
+        get().setView({ type: 'album', albumId: track.spotifyAlbumId });
+        return;
+      }
+      if (!track.albumTitle) {
+        get().showToast('Bu şarkının albüm bilgisi yok.');
+        return;
+      }
+      try {
+        const id = await getAsioBridge().catalog.findAlbum(track.albumTitle, track.artists[0]?.name ?? '');
+        if (id) get().setView({ type: 'album', albumId: id });
+        else get().showToast(`"${track.albumTitle}" Spotify'da bulunamadı.`);
+      } catch (err) {
+        get().logDev(`Albüm aranamadı: ${err instanceof Error ? err.message : String(err)}`, 'warn');
+        get().showToast('Albüm sayfası açılamadı. Spotify bağlantını kontrol et.');
+      }
+    },
+
     refreshAuth: async () => {
       const bridge = getAsioBridge();
       const [spAuth, amAuth, ytAuth] = await Promise.all([
@@ -1284,6 +1501,7 @@ export const useAppStore = create<AppState>((set, get) => {
     connectSpotify: async (clientId) => {
       const auth = await getAsioBridge().auth.connectSpotify(clientId);
       set({ spotifyAuth: auth });
+      await useSpotifyAsDefaultSource(auth);
       get().showToast('Spotify bağlandı, kitaplığın getiriliyor…');
       void get().syncAllPlatforms();
       void get().refreshDiscover(true);
@@ -1292,6 +1510,7 @@ export const useAppStore = create<AppState>((set, get) => {
     connectSpotifyWeb: async () => {
       const auth = await getAsioBridge().auth.connectSpotifyWeb();
       set({ spotifyAuth: auth });
+      await useSpotifyAsDefaultSource(auth);
       get().showToast('Spotify bağlandı, kitaplığın getiriliyor…');
       void get().syncAllPlatforms();
       void get().refreshDiscover(true);
@@ -1348,6 +1567,15 @@ export const useAppStore = create<AppState>((set, get) => {
     },
 
     disconnectYouTubeMusic: async () => {
+      if (get().activeEngine === 'ytmusic') {
+        cancelPendingLoad();
+        stopYtMusicPoll();
+        await getAsioBridge().playback.ytmusic.stop().catch(() => {});
+        set({ activeEngine: 'html5', isPlaying: false, isBuffering: false });
+      }
+      if (get().settings.preferredPrimarySource === 'ytmusic') {
+        await get().updateSettings({ autoSourceSelect: true, preferredPrimarySource: 'local' });
+      }
       const auth = await getAsioBridge().auth.disconnectYouTubeMusic();
       set({ ytMusicAuth: auth });
       get().showToast('YouTube Music bağlantısı kesildi.');
@@ -1450,11 +1678,41 @@ export const useAppStore = create<AppState>((set, get) => {
       get().showToast(isFavorite ? 'Beğenilenlere eklendi' : 'Beğenilenlerden çıkarıldı');
     },
 
-    createPlaylist: async (title) => {
-      const snapshot = await getAsioBridge().library.createPlaylist(title);
+    openPlaylistDialog: (playlistDialog) => set({ playlistDialog }),
+    closePlaylistDialog: () => set({ playlistDialog: null }),
+
+    updatePlaylist: async (playlistId, patch) => {
+      const snapshot = await getAsioBridge().library.updatePlaylist(playlistId, patch);
       set({ library: snapshot });
-      get().showToast(`"${title}" oluşturuldu`);
-      return snapshot.playlists[0];
+    },
+
+    reorderPlaylist: async (playlistId, canonicalIds) => {
+      const snapshot = await getAsioBridge().library.reorderPlaylist(playlistId, canonicalIds);
+      set({ library: snapshot });
+    },
+
+    createPlaylist: async (title, options) => {
+      let snapshot = await getAsioBridge().library.createPlaylist(title, options?.description, options?.target);
+      const created = snapshot.playlists[0];
+      if (created && (options?.color || options?.customArtworkUrl || options?.pinned)) {
+        const { color, customArtworkUrl, pinned } = options;
+        snapshot = await getAsioBridge().library.updatePlaylist(created.id, { color, customArtworkUrl, pinned });
+      }
+      set({ library: snapshot });
+      const target = options?.target;
+      const linked = snapshot.playlists.find((p) => p.id === created?.id)?.linkedRemoteIds;
+      const failedService =
+        target === 'SPOTIFY' && !linked?.spotify
+          ? 'Spotify'
+          : target === 'APPLE_MUSIC' && !linked?.appleMusic
+            ? 'Apple Music'
+            : null;
+      get().showToast(
+        failedService
+          ? `"${title}" yalnız ASIO'da oluşturuldu; ${failedService}'a eklenemedi.`
+          : `"${title}" oluşturuldu`
+      );
+      return snapshot.playlists.find((p) => p.id === created?.id) ?? created;
     },
 
     renamePlaylist: async (playlistId, title) => {
@@ -1839,10 +2097,9 @@ export const useAppStore = create<AppState>((set, get) => {
               break;
           }
         });
-        getAsioBridge().window.onTrayMediaAction((action) => {
-          if (action === 'toggle') get().togglePlayPause();
-          else if (action === 'next') get().skipNext();
-          else if (action === 'prev') get().skipPrevious();
+        unsubscribeTray?.();
+        unsubscribeTray = getAsioBridge().window.onTrayMediaAction((action) => {
+          runMediaAction(action);
         });
 
         const bridge = getAsioBridge();
@@ -2149,7 +2406,12 @@ export const useAppStore = create<AppState>((set, get) => {
         const st = get();
         if (pendingLoad) pendingLoad.wantsPlay = false;
         lockPlayState(false);
-        if (st.activeEngine === 'spotify') {
+        if (st.activeEngine === 'remote' && st.activeRemoteDeviceId) {
+          // PAUSE komutu yoktur: yalnız çalıyorsa aç/kapat gönderilir
+          if (st.isPlaying) {
+            void getAsioBridge().devices.sendCommand(st.activeRemoteDeviceId, { action: 'TOGGLE_PLAY' });
+          }
+        } else if (st.activeEngine === 'spotify') {
           void getAsioBridge().playback.spotify.pause().catch(() => {});
         } else if (st.activeEngine === 'ytmusic') {
           void getAsioBridge().playback.ytmusic.pause().catch(() => {});
@@ -2226,6 +2488,8 @@ export const useAppStore = create<AppState>((set, get) => {
     },
 
     playQueue: async (tracks, startIndex = 0) => {
+      // Kullanıcının başlattığı her çalma yeni bir karışık turdur
+      shuffleState = { history: [], upNext: [] };
       if (tracks.length === 0) return;
       const safeIndex = Math.max(0, Math.min(startIndex, tracks.length - 1));
       const { activeEngine, activeRemoteDeviceId } = get();
@@ -2254,6 +2518,7 @@ export const useAppStore = create<AppState>((set, get) => {
       const nextQueue = [...queue];
       nextQueue.splice(currentIndex + 1, 0, track);
       set({ queue: nextQueue });
+      if (get().isShuffled) shuffleState.upNext.unshift(track.canonicalId);
       get().showToast('Bundan sonra çalınacak');
     },
 
@@ -2270,6 +2535,23 @@ export const useAppStore = create<AppState>((set, get) => {
       }
       set({ queue: [...queue, track] });
       get().showToast('Sıraya eklendi');
+    },
+
+    moveInQueue: (from, to) => {
+      const { queue, currentIndex, activeEngine } = get();
+      // Yalnız henüz çalmamış parçalar taşınır; uzak cihazın sırası burada değiştirilmez
+      if (activeEngine === 'remote') return;
+      if (from <= currentIndex || to <= currentIndex || from >= queue.length || to >= queue.length || from === to) return;
+      const next = [...queue];
+      next.splice(to, 0, ...next.splice(from, 1));
+      set({ queue: next });
+    },
+
+    clearUpcoming: () => {
+      const { queue, currentIndex, activeEngine } = get();
+      if (activeEngine === 'remote' || currentIndex < 0) return;
+      shuffleState = { history: shuffleState.history, upNext: [] };
+      set({ queue: queue.slice(0, currentIndex + 1) });
     },
 
     removeFromQueue: (queueIndex) => {
@@ -2440,14 +2722,21 @@ export const useAppStore = create<AppState>((set, get) => {
         const { settings, activeEngine } = get();
         const effectivePct =
           (settings.developerMode && settings.devSilentLock) || muted ? 0 : Math.round(clamped * 100);
+        // İlk hareket hemen gider; sürükleme sürerken de ses değişir, son değer her zaman gönderilir
         if (spotifyVolumeTimer) clearTimeout(spotifyVolumeTimer);
-        spotifyVolumeTimer = setTimeout(() => {
+        spotifyVolumeTimer = null;
+        const send = () => {
+          spotifyVolumeTimer = null;
+          volumeSentAt = Date.now();
           const call =
             activeEngine === 'spotify'
               ? getAsioBridge().playback.spotify.setVolume(effectivePct)
               : getAsioBridge().playback.ytmusic.setVolume(effectivePct);
           void call.catch(() => {});
-        }, 180);
+        };
+        const wait = VOLUME_THROTTLE_MS - (Date.now() - volumeSentAt);
+        if (wait <= 0) send();
+        else spotifyVolumeTimer = setTimeout(send, wait);
       }
       if (volumeSaveTimer) clearTimeout(volumeSaveTimer);
       volumeSaveTimer = setTimeout(() => {
@@ -2492,15 +2781,28 @@ export const useAppStore = create<AppState>((set, get) => {
       if (queue.length === 0) return;
 
       let nextIndex: number;
+      let shuffled: number | null = null;
       if (isShuffled && queue.length > 1) {
-        do {
-          nextIndex = Math.floor(Math.random() * queue.length);
-        } while (nextIndex === currentIndex);
-      } else if (currentIndex + 1 < queue.length) {
+        const picked = shuffleNext(
+          queue.map((q) => q.canonicalId),
+          currentIndex,
+          shuffleState,
+          repeatMode === 'all'
+        );
+        shuffleState = picked.state;
+        shuffled = picked.index;
+      }
+      if (shuffled !== null) {
+        nextIndex = shuffled;
+      } else if (!(isShuffled && queue.length > 1) && currentIndex + 1 < queue.length) {
         nextIndex = currentIndex + 1;
       } else if (repeatMode === 'all') {
         nextIndex = 0;
       } else {
+        if (get().settings.autoplay && repeatMode === 'off') {
+          void continueWithSimilar();
+          return;
+        }
         if (pendingLoad) pendingLoad.wantsPlay = false;
         if (activeEngine === 'spotify') {
           stopSpotifyPoll();
@@ -2532,7 +2834,12 @@ export const useAppStore = create<AppState>((set, get) => {
         get().seekTo(0);
         return;
       }
-      const prevIndex = currentIndex > 0 ? currentIndex - 1 : 0;
+      let prevIndex = currentIndex > 0 ? currentIndex - 1 : 0;
+      if (get().isShuffled) {
+        const picked = shufflePrevious(queue.map((q) => q.canonicalId), shuffleState);
+        shuffleState = picked.state;
+        prevIndex = picked.index ?? currentIndex;
+      }
       void loadAndPlayIndex(queue, prevIndex);
     },
 

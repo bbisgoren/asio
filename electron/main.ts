@@ -1,6 +1,9 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, shell, Tray } from 'electron';
+import type { PlaylistPatch } from './types';
+import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, shell, Tray } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { isAllowedAppNavigation, isSafeExternalUrl } from './windowSecurity';
 import type {
   AppSettings,
   DiscoverFeed,
@@ -180,6 +183,28 @@ function setupTray(): void {
   }
 }
 
+let isQuitting = false;
+let lanRunning = false;
+
+function sendMediaAction(action: 'toggle' | 'next' | 'prev'): void {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('tray:media-action', action);
+  }
+}
+
+/** Ayarlar'daki sistem davranışlarını uygular (açılışta ve her değişiklikte). */
+function applySystemSettings(): void {
+  const settings = store.getSettings();
+  globalShortcut.unregisterAll();
+  if (settings.globalMediaKeys) {
+    globalShortcut.register('MediaPlayPause', () => sendMediaAction('toggle'));
+    globalShortcut.register('MediaNextTrack', () => sendMediaAction('next'));
+    globalShortcut.register('MediaPreviousTrack', () => sendMediaAction('prev'));
+  }
+  // Geliştirme sürümünde kayıt electron.exe'yi başlatırdı
+  if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: settings.launchAtLogin });
+}
+
 function getSnapshot(): ReturnType<LocalDataStore['getLibrarySnapshot']> {
   return audioProxy.enrichSnapshot(store.getLibrarySnapshot());
 }
@@ -200,33 +225,50 @@ function createWindow(): void {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false
+      sandbox: true
     }
   });
 
   let shown = false;
   const showWindowOnce = () => {
+    // Otomatik doğrulama için pencere hiç gösterilmez
+    if (process.env.ASIO_HIDDEN === '1') return;
     if (shown || !mainWindow || mainWindow.isDestroyed()) return;
     shown = true;
     mainWindow.show();
   };
+  mainWindow.on('close', (event) => {
+    if (isQuitting || !store.getSettings().closeToTray) return;
+    setupTray();
+    if (!tray) return;
+    event.preventDefault();
+    mainWindow?.hide();
+  });
   mainWindow.once('ready-to-show', showWindowOnce);
   setTimeout(showWindowOnce, 1500);
 
-  // YouTube kurulum adımlarındaki bağlantılar kullanıcının kendi tarayıcısında açılır
+  const indexPath = path.join(__dirname, '..', 'dist', 'index.html');
+  const devUrl = app.isPackaged
+    ? ''
+    : (process.env.VITE_DEV_SERVER_URL ?? 'http://localhost:5173');
+  const appUrls = [pathToFileURL(indexPath).href, ...(devUrl ? [devUrl] : [])];
+
+  // Uygulama içinde yeni pencere açılmaz; HTTPS bağlantıları sistem tarayıcısına gider
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (!url.startsWith('https://console.cloud.google.com/')) return { action: 'allow' };
-    void shell.openExternal(url);
+    if (isSafeExternalUrl(url)) void shell.openExternal(url);
     return { action: 'deny' };
   });
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    if (!isAllowedAppNavigation(url, appUrls)) event.preventDefault();
+  });
+  mainWindow.webContents.on('will-attach-webview', (event) => event.preventDefault());
 
-  const devUrl = process.env.VITE_DEV_SERVER_URL ?? (!app.isPackaged ? 'http://localhost:5173' : '');
-  if (devUrl && !app.isPackaged) {
+  if (devUrl) {
     void mainWindow.loadURL(devUrl).catch(() => {
-      void mainWindow?.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
+      void mainWindow?.loadFile(indexPath);
     });
   } else {
-    void mainWindow.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
+    void mainWindow.loadFile(indexPath);
   }
 
   mainWindow.on('focus', () => {
@@ -248,6 +290,22 @@ function registerIpcHandlers(): void {
     else mainWindow.maximize();
   });
   ipcMain.handle('window:close', () => mainWindow?.close());
+  let boundsBeforeMini: Electron.Rectangle | null = null;
+  // Mini oynatıcı: küçük, hep üstte pencere (arayüz mobil düzene geçer)
+  ipcMain.handle('window:toggleMini', () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return false;
+    if (boundsBeforeMini) {
+      mainWindow.setAlwaysOnTop(false);
+      mainWindow.setBounds(boundsBeforeMini);
+      boundsBeforeMini = null;
+      return false;
+    }
+    if (mainWindow.isMaximized()) mainWindow.unmaximize();
+    boundsBeforeMini = mainWindow.getBounds();
+    mainWindow.setSize(380, 640);
+    mainWindow.setAlwaysOnTop(true);
+    return true;
+  });
   ipcMain.handle('window:toggleDevTools', () => {
     if (!mainWindow || !store.getSettings().developerMode) return;
     mainWindow.webContents.toggleDevTools();
@@ -316,6 +374,31 @@ function registerIpcHandlers(): void {
   });
 
   // Unified Search (Local + Spotify + YouTube Music)
+  // Spotify kataloğu: sanatçı ve albüm sayfaları, geniş arama
+  const text = (value: unknown, max = 200) => String(value ?? '').trim().slice(0, max);
+  ipcMain.handle('catalog:saved', () => spotify.getSavedLibrary());
+  ipcMain.handle('catalog:search', (_e, query: string) => spotify.searchCatalog(text(query)));
+  ipcMain.handle('catalog:artist', async (_e, artistId: string) => {
+    const page = await spotify.getArtistPage(text(artistId, 40));
+    store.upsertTracks(page.topTracks);
+    return page;
+  });
+  ipcMain.handle('catalog:album', async (_e, albumId: string) => {
+    const page = await spotify.getAlbumPage(text(albumId, 40));
+    store.upsertTracks(page.tracks);
+    return page;
+  });
+  ipcMain.handle('catalog:findArtist', (_e, name: string) => spotify.findArtistId(text(name)));
+  ipcMain.handle('catalog:findAlbum', (_e, title: string, artistName: string) =>
+    spotify.findAlbumId(text(title), text(artistName))
+  );
+  ipcMain.handle('catalog:followArtist', (_e, artistId: string, follow: boolean) =>
+    spotify.setArtistFollowed(text(artistId, 40), Boolean(follow))
+  );
+  ipcMain.handle('catalog:saveAlbum', (_e, albumId: string, saved: boolean) =>
+    spotify.setAlbumSaved(text(albumId, 40), Boolean(saved))
+  );
+
   ipcMain.handle('search:unified', async (_e, query: string, filter: SearchFilter) => {
     const trimmed = String(query ?? '').trim().slice(0, 200);
     if (!trimmed) return [];
@@ -448,9 +531,13 @@ function registerIpcHandlers(): void {
     return getSnapshot();
   });
 
-  ipcMain.handle('library:createPlaylist', (_e, title: string, description?: string) => {
+  ipcMain.handle('library:createPlaylist', async (_e, title: string, description?: string, target?: string) => {
     const created = store.createLocalPlaylist(String(title ?? ''), description);
-    void syncEngine.syncCreatePlaylist(created).catch(() => {});
+    // ASIO listesi hiçbir hesaba yazılmaz; hesap yalnız kullanıcı seçerse kullanılır
+    if (target === 'SPOTIFY' || target === 'APPLE_MUSIC') {
+      // Sonuç beklenir: arayüz hesaba eklenip eklenmediğini bildirir
+      await syncEngine.syncCreatePlaylist(created, target).catch(() => {});
+    }
     return getSnapshot();
   });
 
@@ -473,6 +560,19 @@ function registerIpcHandlers(): void {
     return { playlist: created, snapshot: getSnapshot() };
   });
 
+  ipcMain.handle('library:updatePlaylist', (_e, playlistId: string, patch: PlaylistPatch) => {
+    const id = String(playlistId ?? '');
+    const before = store.getPlaylist(id)?.title;
+    const updated = store.updatePlaylist(id, patch ?? {});
+    if (updated && updated.title !== before) {
+      void syncEngine.syncRenamePlaylist(updated, updated.title).catch(() => {});
+    }
+    return getSnapshot();
+  });
+  ipcMain.handle('library:reorderPlaylist', (_e, playlistId: string, ids: string[]) => {
+    store.reorderPlaylist(String(playlistId ?? ''), Array.isArray(ids) ? ids.map(String) : []);
+    return getSnapshot();
+  });
   ipcMain.handle('library:renamePlaylist', (_e, playlistId: string, title: string) => {
     const updated = store.renamePlaylist(String(playlistId ?? ''), String(title ?? ''));
     if (updated) {
@@ -705,6 +805,11 @@ function registerIpcHandlers(): void {
     spotify.setPlaybackVolume(volumePercent)
   );
   ipcMain.handle('playback:spotify:state', () => spotify.getPlaybackState());
+  ipcMain.handle('playback:spotify:track', async (_e, trackId: string) => {
+    const track = await spotify.getTrack(String(trackId ?? '').slice(0, 40));
+    if (track) store.upsertTracks([track]);
+    return track;
+  });
   ipcMain.handle('playback:spotify:devices', () => spotify.getDevices());
   ipcMain.handle('playback:spotify:openClient', () => spotify.openSpotifyClient());
 
@@ -764,13 +869,20 @@ function registerIpcHandlers(): void {
       asioMb,
       spotifyEngineMb: spMem.mb,
       spotifyProcessCount: spMem.processCount,
-      totalMb: Math.round((asioMb + spMem.mb) * 10) / 10,
+      totalMb: Math.round((asioMb + (spMem.includedInApp ? 0 : spMem.mb)) * 10) / 10,
       spotifyEnginePath: spotify.getEmbeddedEnginePath()
     };
   });
   ipcMain.handle('settings:update', (_e, patch: Partial<AppSettings>) => {
     const prev = store.getSettings();
     const next = store.updateSettings(patch);
+    if (
+      prev.globalMediaKeys !== next.globalMediaKeys ||
+      prev.launchAtLogin !== next.launchAtLogin
+    ) {
+      applySystemSettings();
+    }
+    if (prev.lanControl !== next.lanControl) toggleLanControl(next.lanControl);
     // Spotify kaynağından (veya gerçek moddan) çıkılırken bekleyen onay da iptal edilir
     if (
       (prev.preferredPrimarySource === 'spotify' && next.preferredPrimarySource !== 'spotify') ||
@@ -820,6 +932,8 @@ app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 app.disableHardwareAcceleration();
 app.commandLine.appendSwitch('js-flags', '--optimize-for-size');
 
+let toggleLanControl: (enabled: boolean) => void = () => {};
+
 app.whenReady().then(async () => {
   if (!gotSingleInstanceLock) return;
   store = new LocalDataStore();
@@ -834,7 +948,11 @@ app.whenReady().then(async () => {
   deviceControl = new DeviceControlService(store);
 
   await audioProxy.start();
-  await deviceControl.start({
+  const startLanControl = async () => {
+    if (lanRunning) return;
+    lanRunning = true;
+    // Cihaz kontrolü açılamasa da (ör. tüm portlar dolu) uygulama açılmalı
+    await deviceControl.start({
     onDevicesUpdated: (devices) => {
       if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.webContents.send('devices:updated', devices);
@@ -852,9 +970,22 @@ app.whenReady().then(async () => {
         mainWindow.webContents.send('library:updated', getSnapshot());
       }
     }
+    }).catch((err) => {
+    // Cihaz kontrolü açılamasa da (ör. tüm portlar dolu) uygulama açılmalı
+    console.error('Cihaz Kontrol Sistemi başlatılamadı:', err);
   });
+  };
+  toggleLanControl = (enabled) => {
+    if (enabled) void startLanControl();
+    else if (lanRunning) {
+      lanRunning = false;
+      deviceControl.dispose();
+    }
+  };
+  if (store.getSettings().lanControl) await startLanControl();
   registerIpcHandlers();
   createWindow();
+  applySystemSettings();
 
   setTimeout(() => {
     setupTray();
@@ -886,6 +1017,8 @@ app.whenReady().then(async () => {
 });
 
 app.on('before-quit', () => {
+  isQuitting = true;
+  globalShortcut.unregisterAll();
   deviceControl?.dispose();
   spotify?.dispose();
   ytMusic?.dispose();

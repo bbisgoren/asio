@@ -2,11 +2,14 @@ import { lazy, Suspense, useEffect, useRef } from 'react';
 import { PlayerBar } from './components/PlayerBar';
 import { Sidebar } from './components/Sidebar';
 import { TitleBar } from './components/TitleBar';
+import { useAppearance } from './hooks/useAppearance';
 import { useLayoutMode } from './hooks/useLayoutMode';
 import { HomePage } from './pages/HomePage';
 import { useAppStore } from './store/useAppStore';
 import type { AppView } from './types/asio';
 
+import { PageBoundary, PageLoading } from './components/PageBoundary';
+const PlaylistDialog = lazy(() => import('./components/PlaylistDialog').then((m) => ({ default: m.PlaylistDialog })));
 const SearchPage = lazy(() => import('./pages/SearchPage').then((m) => ({ default: m.SearchPage })));
 const PlaylistPage = lazy(() => import('./pages/PlaylistPage').then((m) => ({ default: m.PlaylistPage })));
 const LocalFilesPage = lazy(() =>
@@ -14,6 +17,8 @@ const LocalFilesPage = lazy(() =>
 );
 const AccountsPage = lazy(() => import('./pages/AccountsPage').then((m) => ({ default: m.AccountsPage })));
 const LibraryPage = lazy(() => import('./pages/LibraryPage').then((m) => ({ default: m.LibraryPage })));
+const ArtistPage = lazy(() => import('./pages/ArtistPage').then((m) => ({ default: m.ArtistPage })));
+const AlbumPage = lazy(() => import('./pages/AlbumPage').then((m) => ({ default: m.AlbumPage })));
 
 const FullscreenPlayer = lazy(() =>
   import('./components/FullscreenPlayer').then((m) => ({ default: m.FullscreenPlayer }))
@@ -68,6 +73,10 @@ function CurrentPage({ view }: { view: AppView }) {
       return <AccountsPage initialTab={view.tab} />;
     case 'library':
       return <LibraryPage />;
+    case 'artist':
+      return <ArtistPage artistId={view.artistId} />;
+    case 'album':
+      return <AlbumPage albumId={view.albumId} />;
   }
 }
 
@@ -81,6 +90,8 @@ export function App() {
   const isShortcutsOpen = useAppStore((s) => s.isShortcutsOpen);
   const spotifyFallbackPrompt = useAppStore((s) => s.spotifyFallbackPrompt);
   const developerMode = useAppStore((s) => s.settings.developerMode);
+  useAppearance();
+  const isPlaylistDialogOpen = useAppStore((s) => s.playlistDialog !== null);
   const togglePlayPause = useAppStore((s) => s.togglePlayPause);
   const skipNext = useAppStore((s) => s.skipNext);
   const skipPrevious = useAppStore((s) => s.skipPrevious);
@@ -133,6 +144,42 @@ export function App() {
       }
 
       if (!isInput) {
+        const store = useAppStore.getState();
+        if (e.altKey && !e.ctrlKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+          e.preventDefault();
+          if (e.key === 'ArrowLeft') store.goBack();
+          else store.goForward();
+          return;
+        }
+        if ((e.ctrlKey || e.metaKey) && !e.shiftKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+          e.preventDefault();
+          store.setVolume(store.volume + (e.key === 'ArrowUp' ? 0.05 : -0.05));
+          return;
+        }
+        // Ok tuşları yalnız odak boştayken sarar; menü, kaydırıcı ve listeler kendi davranışını korur
+        if (
+          !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey &&
+          (e.key === 'ArrowLeft' || e.key === 'ArrowRight') &&
+          !target?.closest?.(SPACE_TARGETS)
+        ) {
+          e.preventDefault();
+          store.seekTo(store.currentTimeMs + (e.key === 'ArrowRight' ? 5000 : -5000));
+          return;
+        }
+        if (!e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey) {
+          const action = {
+            s: store.toggleShuffle,
+            r: store.cycleRepeat,
+            f: () => (store.isFullscreenOpen ? store.closeFullscreen() : store.openFullscreen('artwork')),
+            l: () => store.openFullscreen('lyrics'),
+            q: () => store.toggleQueue()
+          }[e.key.toLowerCase()];
+          if (action) {
+            e.preventDefault();
+            action();
+            return;
+          }
+        }
         if (e.key === '?' || ((e.ctrlKey || e.metaKey) && (e.key === '/' || e.code === 'Slash'))) {
           e.preventDefault();
           toggleShortcutsModal();
@@ -155,11 +202,27 @@ export function App() {
         }
       }
     };
+    // Fare yan tuşları geri/ileri
+    const onMouseUp = (e: MouseEvent) => {
+      if (e.button === 3) useAppStore.getState().goBack();
+      if (e.button === 4) useAppStore.getState().goForward();
+    };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('mouseup', onMouseUp);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('mouseup', onMouseUp);
+    };
   }, [togglePlayPause, toggleDemoMode, toggleDeveloperMode, toggleShortcutsModal, toggleMute, skipNext, skipPrevious]);
 
-  const viewKey = view.type === 'playlist' ? `playlist:${view.playlistId}` : view.type;
+  const viewKey =
+    view.type === 'playlist'
+      ? `playlist:${view.playlistId}`
+      : view.type === 'artist'
+        ? `artist:${view.artistId}`
+        : view.type === 'album'
+          ? `album:${view.albumId}`
+          : view.type;
 
   const toast = toastMessage && (
     <div
@@ -180,6 +243,7 @@ export function App() {
       {infoTrack && <TrackInfoModal />}
       {isShortcutsOpen && <ShortcutsModal />}
       {spotifyFallbackPrompt && <SpotifyFallbackModal />}
+      {isPlaylistDialogOpen && <PlaylistDialog />}
       {developerMode && <DevPanel />}
     </Suspense>
   );
@@ -190,7 +254,11 @@ export function App() {
         <Suspense fallback={null}>
           <MobileShell>
             <div key={viewKey} className="asio-page-enter min-h-full">
-              <CurrentPage view={view} />
+              <PageBoundary>
+                <Suspense fallback={<PageLoading />}>
+                  <CurrentPage view={view} />
+                </Suspense>
+              </PageBoundary>
             </div>
           </MobileShell>
         </Suspense>
@@ -217,9 +285,11 @@ export function App() {
             <div className={`relative flex min-w-0 flex-1 ${compact ? 'mr-3' : 'mr-3 gap-2.5'}`}>
               <main ref={mainRef} className="min-w-0 flex-1 overflow-y-auto rounded-[14px] bg-asio-surface">
                 <div key={viewKey} className="asio-page-enter min-h-full">
-                  <Suspense fallback={null}>
-                    <CurrentPage view={view} />
-                  </Suspense>
+                  <PageBoundary>
+                    <Suspense fallback={<PageLoading />}>
+                      <CurrentPage view={view} />
+                    </Suspense>
+                  </PageBoundary>
                 </div>
               </main>
               {isQueueOpen && (

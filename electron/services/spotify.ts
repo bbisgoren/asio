@@ -4,6 +4,11 @@ import os from 'node:os';
 import { BrowserWindow, session, shell } from 'electron';
 import NodeWebSocket from 'ws';
 import type {
+  AlbumPageData,
+  CatalogAlbumSummary,
+  CatalogArtistSummary,
+  ArtistPageData,
+  CatalogSearchResult,
   DiscoverSection,
   Playlist,
   ShiftSourcePreview,
@@ -14,12 +19,26 @@ import type {
   Track
 } from '../types';
 import type { LocalDataStore } from './store';
+import { normalizeArtist, normalizeTitle, pickSameSong } from './matcher';
+import {
+  isSpotifyId,
+  parseAlbum,
+  parseArtistOverview,
+  parseCatalogSearch,
+  parseSavedLibrary,
+  parseTrackUnion
+} from './spotifyCatalog';
 import {
   SpotifyWebEngine,
   type SpotifyEngineMemory,
   type SpotifyWebEngineAuth,
   type SpotifyWebEngineStartResult
 } from './spotifyWebEngine';
+import {
+  connectProgressMs,
+  offsetFromDateHeader,
+  offsetFromServerTimestamp
+} from './spotifyClock';
 
 /** SpotifyService'in dahili motordan kullandığı yüzey (testlerde sahte motor verilebilir). */
 export type EmbeddedSpotifyEngine = Pick<
@@ -33,7 +52,15 @@ export type EmbeddedSpotifyEngine = Pick<
   | 'stop'
   | 'resetCredentials'
 > &
-  Partial<Pick<SpotifyWebEngine, 'getMemoryUsageMb' | 'getPathDiagnostic'>>;
+  Partial<
+    Pick<
+      SpotifyWebEngine,
+      'getMemoryUsageMb' | 'getPathDiagnostic' | 'getLicenseResultCount' | 'waitForLicenseResult'
+    >
+  >;
+
+const LICENSE_DENIED = 'LICENSE_DENIED';
+const LICENSE_WAIT_MS = 4000;
 
 const EMBEDDED_NOT_PLAYING = 'Dahili Spotify oynatıcısı çalmaya başlamadı.';
 
@@ -58,8 +85,17 @@ const PF_HASH = {
   addToLibrary: '896ebcb47815681340860d121cb5d494e157e2a78d3950385cd54e0393c67148',
   removeFromLibrary: '896ebcb47815681340860d121cb5d494e157e2a78d3950385cd54e0393c67148',
   addToPlaylist: 'b907ad6b088d5bf7680fa81198996d58398c2d55dfcdf59fcc959e0be98a418a',
-  removeFromPlaylist: 'b907ad6b088d5bf7680fa81198996d58398c2d55dfcdf59fcc959e0be98a418a'
+  removeFromPlaylist: 'b907ad6b088d5bf7680fa81198996d58398c2d55dfcdf59fcc959e0be98a418a',
+  // 2026-12-03'te open.spotify.com web oynatıcı paketinden alındı
+  queryArtistOverview: 'eafb1620d783ece118e72fbfede2b0064483e029d3c1aafafa1c2de0e25a89e7',
+  getTrack: 'e7b1bf4e95cb3d733d48b442f93006e9712fd504e8b88d7a82e6e3bac9306a6b',
+  getAlbum: '0b6ce3511e1b02e4a40fa95440f992acbe85080eb308af9194322d708fc1914f',
+  searchDesktop: 'dd4baf2c2759133c5422531bda654eadd8363589991778e0496abb8b9d9a40bc'
 } as const;
+
+const ALBUM_PAGE_SIZE = 50;
+const WEB_LOGIN_REQUIRED =
+  'Bu özellik için Spotify ile web üzerinden giriş gerekli. Ayarlar › Hesaplar bölümünden yeniden bağlan.';
 
 interface AppServerConfig {
   isAnonymous?: boolean;
@@ -81,6 +117,7 @@ interface ConnectDeviceRaw {
 
 interface ConnectCluster {
   timestamp?: string | number;
+  server_timestamp_ms?: string | number;
   active_device_id?: string;
   devices?: Record<string, ConnectDeviceRaw>;
   player_state?: {
@@ -144,6 +181,16 @@ export function pickThisComputer(
   );
 }
 
+function browserRefusalMessage(refusal: string): string {
+  if (refusal === LICENSE_DENIED) {
+    return 'Spotify bu bilgisayardaki tarayıcı bileşenine ses anahtarı vermedi. ASIO içinde çalmak için Microsoft Edge veya Google Chrome kurulu olmalı.';
+  }
+  if (refusal.startsWith('BINARY_MISSING') || refusal.includes('Edge veya Google Chrome')) {
+    return 'ASIO içinde Spotify çalmak için Microsoft Edge veya Google Chrome gerekli.';
+  }
+  return 'Spotify bu şarkıyı ASIO içinde çalmaya izin vermiyor.';
+}
+
 function supersededPlayResult(): SpotifyPlayResult {
   return { ok: false, errorCode: 'SUPERSEDED' };
 }
@@ -182,6 +229,10 @@ export class SpotifyService {
   private dealerReadyPromise: Promise<void> | null = null;
   private readonly observerId = crypto.randomBytes(20).toString('hex');
   private lastCluster: ConnectCluster | null = null;
+  /** Spotify sunucu saati - bilgisayar saati (ms). */
+  private serverClockOffsetMs = 0;
+  /** Küme mesajı sunucu anını taşıdıysa saniye hassasiyetli `Date` başlığı kullanılmaz. */
+  private hasPreciseClockOffset = false;
   private readonly clusterWaiters = new Set<() => void>();
   private lastTargetDeviceId: string | null = null;
   private activePlaybackMode: 'embedded' | 'connect' = 'connect';
@@ -948,6 +999,7 @@ export class SpotifyService {
       ? urlOrPath
       : `https://spclient.wg.spotify.com${urlOrPath}`;
 
+    const sentAt = Date.now();
     const resp = await fetch(url, {
       ...init,
       headers: {
@@ -962,6 +1014,11 @@ export class SpotifyService {
         ...(init.headers ?? {})
       }
     });
+
+    if (!this.hasPreciseClockOffset) {
+      const offset = offsetFromDateHeader(resp.headers?.get('date'), sentAt, Date.now());
+      if (offset !== null) this.serverClockOffsetMs = offset;
+    }
 
     if ((resp.status === 401 || resp.status === 403) && attempt === 0 && !url.includes('/connect-state/')) {
       this.store.updateSecrets({ spotifyClientToken: undefined });
@@ -1069,7 +1126,7 @@ export class SpotifyService {
     let failure: unknown = null;
     for (const query of queries) {
       try {
-        const found = (await this.searchTracks(query, 3))[0]?.spotifyId;
+        const found = pickSameSong(track, await this.searchTracks(query, 5))?.spotifyId;
         if (found) return found;
       } catch (err) {
         failure = err;
@@ -1165,6 +1222,8 @@ export class SpotifyService {
     if (this.isWebAuth()) {
       const created = await this.spclientRequest<{ uri?: string }>('/playlist/v2/playlist', {
         method: 'POST',
+        // `Accept` olmadan yanıt protobuf gelir; gövdede `info` alanı HTTP 400 üretir (2026-12-03)
+        headers: { Accept: 'application/json' },
         body: JSON.stringify({
           ops: [
             {
@@ -1181,8 +1240,7 @@ export class SpotifyService {
                 }
               }
             }
-          ],
-          info: { source: { client: 'WEBPLAYER' } }
+          ]
         })
       });
       const uri = created?.uri;
@@ -1196,6 +1254,7 @@ export class SpotifyService {
           `/playlist/v2/user/${encodeURIComponent(userId)}/rootlist/changes`,
           {
             method: 'POST',
+            headers: { Accept: 'application/json' },
             body: JSON.stringify({
               deltas: [
                 {
@@ -1208,7 +1267,7 @@ export class SpotifyService {
               nonces: []
             })
           }
-        ).catch(() => null);
+        );
       }
       return { id, title: cleanTitle };
     }
@@ -1287,8 +1346,29 @@ export class SpotifyService {
 
   async deleteRemotePlaylist(remotePlaylistId: string): Promise<void> {
     if (this.isWebAuth()) {
-      await this.pathfinderQuery('removeFromLibrary', PF_HASH.removeFromLibrary, {
-        libraryItemUris: [`spotify:playlist:${remotePlaylistId}`]
+      const userId = this.store.getSecrets().spotifyUserId;
+      if (!userId) throw new Error('Spotify kullanıcı kimliği yok.');
+      // Web oynatıcının yolu: listeyi kök listeden çıkarmak. `removeFromLibrary`
+      // başarılı döndüğü halde listeyi kaldırmıyordu (2026-12-03).
+      await this.spclientRequest(`/playlist/v2/user/${encodeURIComponent(userId)}/rootlist/changes`, {
+        method: 'POST',
+        headers: { Accept: 'application/json' },
+        body: JSON.stringify({
+          deltas: [
+            {
+              ops: [
+                {
+                  kind: 'REM',
+                  rem: { itemsAsKey: true, items: [{ uri: `spotify:playlist:${remotePlaylistId}` }] }
+                }
+              ],
+              info: { source: { client: 'WEBPLAYER' } }
+            }
+          ],
+          wantResultingRevisions: false,
+          wantSyncResult: false,
+          nonces: []
+        })
       });
       return;
     }
@@ -1571,6 +1651,14 @@ export class SpotifyService {
     return this.cachedEndpoints;
   }
 
+  private storeCluster(cluster: ConnectCluster): void {
+    this.lastCluster = cluster;
+    const offset = offsetFromServerTimestamp(cluster.server_timestamp_ms, Date.now());
+    if (offset === null) return;
+    this.serverClockOffsetMs = offset;
+    this.hasPreciseClockOffset = true;
+  }
+
   private async ensureConnectObserver(attempt = 0): Promise<{
     spclient: string;
     cluster: ConnectCluster | null;
@@ -1642,14 +1730,14 @@ export class SpotifyService {
                 }
               )
                 .then((cluster) => {
-                  if (cluster) this.lastCluster = cluster;
+                  if (cluster) this.storeCluster(cluster);
                   done();
                 })
                 .catch((err) => done(err instanceof Error ? err : new Error(String(err))));
             }
 
             if (msg.uri?.includes('connect-state/v1/cluster') && msg.payloads?.[0]?.cluster) {
-              this.lastCluster = msg.payloads[0].cluster;
+              this.storeCluster(msg.payloads[0].cluster);
               for (const wake of this.clusterWaiters) wake();
               this.clusterWaiters.clear();
             }
@@ -1840,7 +1928,7 @@ export class SpotifyService {
       return {
         ok: false,
         errorCode: 'FALLBACK_CHOICE_REQUIRED',
-        message: 'Spotify bu şarkıyı ASIO içinde çalmaya izin vermiyor.',
+        message: browserRefusalMessage(this.embeddedRefusal),
         spotifyId,
         detail: this.embeddedRefusal
       };
@@ -1875,13 +1963,27 @@ export class SpotifyService {
     }
     if (seq !== this.playSeq) return supersededPlayResult();
 
+    if (!chosen && !externalChoice && !this.embeddedRefusal && !this.embedded.isAvailable()) {
+      // Tarayıcı motoru yok ve açık Spotify cihazı da yok: YouTube Music / Spotify uygulaması sorulur
+      this.embeddedRefusal = 'BINARY_MISSING';
+      return {
+        ok: false,
+        errorCode: 'FALLBACK_CHOICE_REQUIRED',
+        message: browserRefusalMessage(this.embeddedRefusal),
+        spotifyId,
+        detail: this.embeddedRefusal
+      };
+    }
+
     if (!chosen) {
       return {
         ok: false,
         errorCode: 'NO_ACTIVE_DEVICE',
         message: this.embeddedRefusal
           ? "Bu bilgisayarda Spotify uygulaması bulunamadı. Spotify'ı açıp giriş yap, sonra tekrar dene."
-          : "Aktif Spotify cihazı bulunamadı. Spotify'ı açıp tekrar dene.",
+          : this.embedded.isAvailable()
+            ? "Aktif Spotify cihazı bulunamadı. Spotify'ı açıp tekrar dene."
+            : 'ASIO içinde Spotify çalmak için Microsoft Edge veya Google Chrome gerekli.',
         ...(this.embeddedRefusal ? { detail: this.embeddedRefusal } : {})
       };
     }
@@ -2072,6 +2174,7 @@ export class SpotifyService {
 
     const isSuperseded = () => seq !== this.playSeq;
 
+    const licenseMark = this.embedded.getLicenseResultCount?.() ?? 0;
     try {
       if (this.isWebAuth()) {
         const { spclient } = await this.ensureConnectObserver();
@@ -2123,7 +2226,7 @@ export class SpotifyService {
           ]);
         } else {
           await sendPlay();
-          if (!(await this.waitUntilPlayingOn(remoteDeviceId, seq))) {
+          if (!(await this.waitUntilPlayingOn(remoteDeviceId, seq, spotifyId))) {
             if (seq !== this.playSeq) return supersededPlayResult();
             await sendPlay();
             if (!(await this.waitUntilPlayingOn(remoteDeviceId, seq))) {
@@ -2160,6 +2263,23 @@ export class SpotifyService {
         ]);
       }
       if (seq !== this.playSeq) return supersededPlayResult();
+      // Lisans reddedilirse Spotify şarkıyı atlayıp kendi önerilerini çalar: motor hemen kapatılır
+      const license = this.embedded.waitForLicenseResult
+        ? await this.embedded.waitForLicenseResult(licenseMark, LICENSE_WAIT_MS)
+        : 'unknown';
+      if (seq !== this.playSeq) return supersededPlayResult();
+      if (license === 'denied') {
+        this.embedded.stop();
+        this.embeddedRefusal = LICENSE_DENIED;
+        this.activePlaybackMode = 'connect';
+        return {
+          ok: false,
+          errorCode: 'FALLBACK_CHOICE_REQUIRED',
+          message: browserRefusalMessage(LICENSE_DENIED),
+          spotifyId,
+          detail: LICENSE_DENIED
+        };
+      }
     } catch (err) {
       const detail = err instanceof Error ? err.message : String(err);
       if (seq !== this.playSeq) return supersededPlayResult();
@@ -2204,14 +2324,19 @@ export class SpotifyService {
   }
 
   /** Spotify'ın bildirdiği durumda hedef cihazın gerçekten çaldığını bekler. */
-  private async waitUntilPlayingOn(deviceId: string, seq: number): Promise<boolean> {
+  private async waitUntilPlayingOn(
+    deviceId: string,
+    seq: number,
+    spotifyId?: string
+  ): Promise<boolean> {
     const deadline = Date.now() + Math.min(3500, Math.max(1200, this.desktop.pollMs * 6));
     while (Date.now() < deadline && seq === this.playSeq) {
       const state = this.lastCluster?.player_state;
       if (
         this.lastCluster?.active_device_id === deviceId &&
         state?.is_playing &&
-        !state.is_paused
+        !state.is_paused &&
+        (!spotifyId || !state.track?.uri || state.track.uri.endsWith(`:${spotifyId}`))
       ) {
         return true;
       }
@@ -2234,6 +2359,12 @@ export class SpotifyService {
 
   async pausePlayback(): Promise<void> {
     this.playSeq++;
+    // 403/404: zaten duraklatılmış veya cihaz yok. Diğer hatalar arayüze iletilir.
+    const ignoreAlreadyStopped = (err: unknown) => {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (msg.includes('HTTP 403') || msg.includes('HTTP 404')) return;
+      throw err;
+    };
     if (this.activePlaybackMode === 'embedded') {
       const targetId = this.embedded.getDeviceId();
       if (!this.embedded.isRunning() || !targetId) return;
@@ -2246,12 +2377,12 @@ export class SpotifyService {
             method: 'POST',
             body: JSON.stringify({ command: { endpoint: 'pause' } })
           }
-        ).catch(() => {});
+        ).catch(ignoreAlreadyStopped);
         return;
       }
       await this.apiRequest(`/me/player/pause?device_id=${encodeURIComponent(targetId)}`, {
         method: 'PUT'
-      }).catch(() => {});
+      }).catch(ignoreAlreadyStopped);
       return;
     }
     if (this.isWebAuth()) {
@@ -2264,15 +2395,11 @@ export class SpotifyService {
           method: 'POST',
           body: JSON.stringify({ command: { endpoint: 'pause' } })
         }
-      ).catch(() => {});
+      ).catch(ignoreAlreadyStopped);
       return;
     }
 
-    await this.apiRequest('/me/player/pause', { method: 'PUT' }).catch((err) => {
-      const msg = err instanceof Error ? err.message : String(err);
-      if (msg.includes('HTTP 403') || msg.includes('HTTP 404')) return;
-      throw err;
-    });
+    await this.apiRequest('/me/player/pause', { method: 'PUT' }).catch(ignoreAlreadyStopped);
   }
 
   async resumePlayback(deviceId?: string): Promise<void> {
@@ -2421,11 +2548,8 @@ export class SpotifyService {
         const activeId = this.lastCluster?.active_device_id;
         if (ps && activeId === embeddedId) {
           const isPlaying = Boolean(ps.is_playing && !ps.is_paused);
-          const basePos = Number(ps.position_as_of_timestamp ?? ps.position ?? 0);
-          const ts = Number(ps.timestamp ?? 0);
           const dur = Number(ps.duration ?? 0);
-          const elapsed = isPlaying && ts > 0 ? Math.max(0, Date.now() - ts) : 0;
-          const progressMs = dur > 0 ? Math.min(dur, basePos + elapsed) : basePos + elapsed;
+          const progressMs = connectProgressMs(ps, Date.now() + this.serverClockOffsetMs);
           state = {
             isPlaying,
             progressMs,
@@ -2473,11 +2597,8 @@ export class SpotifyService {
         return null;
       }
       const isPlaying = Boolean(ps.is_playing && !ps.is_paused);
-      const basePos = Number(ps.position_as_of_timestamp ?? ps.position ?? 0);
-      const ts = Number(ps.timestamp ?? 0);
       const dur = Number(ps.duration ?? 0);
-      const elapsed = isPlaying && ts > 0 ? Math.max(0, Date.now() - ts) : 0;
-      const progressMs = dur > 0 ? Math.min(dur, basePos + elapsed) : basePos + elapsed;
+      const progressMs = connectProgressMs(ps, Date.now() + this.serverClockOffsetMs);
       const activeId = this.lastCluster?.active_device_id;
       const activeDev = activeId ? this.lastCluster?.devices?.[activeId] : undefined;
       return {
@@ -2513,6 +2634,145 @@ export class SpotifyService {
     } catch {
       await shell.openExternal('https://open.spotify.com/');
     }
+  }
+
+  // --- Katalog: sanatçı, albüm, geniş arama (yalnız web girişiyle) ---
+
+  private requireWebAuth(): void {
+    if (!this.getAuthState().isConnected) throw new Error('Spotify hesabı bağlı değil.');
+    if (!this.isWebAuth()) throw new Error(WEB_LOGIN_REQUIRED);
+  }
+
+  async getArtistPage(artistId: string): Promise<ArtistPageData> {
+    if (!isSpotifyId(artistId)) throw new Error('Geçersiz Spotify sanatçı kimliği.');
+    this.requireWebAuth();
+    const res = await this.pathfinderQuery('queryArtistOverview', PF_HASH.queryArtistOverview, {
+      uri: `spotify:artist:${artistId}`,
+      locale: '',
+      includePrerelease: true
+    });
+    const page = parseArtistOverview(res, artistId);
+    if (!page) throw new Error('Sanatçı bilgisi alınamadı.');
+    return page;
+  }
+
+  async getAlbumPage(albumId: string): Promise<AlbumPageData> {
+    if (!isSpotifyId(albumId)) throw new Error('Geçersiz Spotify albüm kimliği.');
+    this.requireWebAuth();
+    const fetchPage = (offset: number) =>
+      this.pathfinderQuery<{ data?: { albumUnion?: { tracksV2?: { totalCount?: number } } } }>(
+        'getAlbum',
+        PF_HASH.getAlbum,
+        { uri: `spotify:album:${albumId}`, locale: '', offset, limit: ALBUM_PAGE_SIZE }
+      );
+    const first = await fetchPage(0);
+    const page = parseAlbum(first, albumId);
+    if (!page) throw new Error('Albüm bilgisi alınamadı.');
+    const total = Number(first.data?.albumUnion?.tracksV2?.totalCount ?? page.tracks.length);
+    // Uzun albümler (derlemeler) sayfa sayfa gelir
+    for (let offset = ALBUM_PAGE_SIZE; offset < total && offset < 1000; offset += ALBUM_PAGE_SIZE) {
+      const more = parseAlbum(await fetchPage(offset), albumId);
+      if (!more || more.tracks.length === 0) break;
+      page.tracks.push(...more.tracks);
+    }
+    return page;
+  }
+
+  async searchCatalog(query: string, limit = 10): Promise<CatalogSearchResult> {
+    const searchTerm = query.trim();
+    if (!searchTerm) return { albums: [], artists: [], playlists: [] };
+    this.requireWebAuth();
+    const res = await this.pathfinderQuery('searchDesktop', PF_HASH.searchDesktop, {
+      searchTerm,
+      offset: 0,
+      limit,
+      numberOfTopResults: 5,
+      includeAudiobooks: false,
+      includeArtistHasConcertsField: false,
+      includePreReleases: false,
+      includeLocalConcertsField: false,
+      includeAuthors: false
+    });
+    return parseCatalogSearch(res);
+  }
+
+  /** Kimliği bilinmeyen sanatçıyı (YouTube, yerel dosya) adıyla bulur; tam ad eşleşmesi şarttır. */
+  async findArtistId(name: string): Promise<string | null> {
+    const wanted = normalizeArtist(name);
+    if (!wanted) return null;
+    const { artists } = await this.searchCatalog(name, 5);
+    return artists.find((a) => normalizeArtist(a.name) === wanted)?.id ?? null;
+  }
+
+  async findAlbumId(title: string, artistName: string): Promise<string | null> {
+    const wantedTitle = normalizeTitle(title);
+    const wantedArtist = normalizeArtist(artistName);
+    if (!wantedTitle) return null;
+    const { albums } = await this.searchCatalog(`${title} ${artistName}`.trim(), 10);
+    const sameTitle = albums.filter((a) => normalizeTitle(a.title) === wantedTitle);
+    return (
+      sameTitle.find((a) => normalizeArtist(a.artistNames ?? '').includes(wantedArtist))?.id ??
+      (wantedArtist ? null : sameTitle[0]?.id ?? null)
+    );
+  }
+
+  private async setLibraryItem(uri: string, saved: boolean): Promise<void> {
+    this.requireWebAuth();
+    if (saved) {
+      await this.pathfinderQuery('addToLibrary', PF_HASH.addToLibrary, {
+        libraryItemUris: [uri],
+        interactionId: null
+      });
+    } else {
+      await this.pathfinderQuery('removeFromLibrary', PF_HASH.removeFromLibrary, {
+        libraryItemUris: [uri]
+      });
+    }
+  }
+
+  /** Kitaplıktaki albümler ve takip edilen sanatçılar (yalnız web girişiyle). */
+  async getSavedLibrary(): Promise<{ albums: CatalogAlbumSummary[]; artists: CatalogArtistSummary[] }> {
+    this.requireWebAuth();
+    const query = (filter: 'Albums' | 'Artists') =>
+      this.pathfinderQuery('libraryV3', PF_HASH.libraryV3, {
+        filters: [filter],
+        order: null,
+        textFilter: '',
+        features: ['LIKED_SONGS', 'YOUR_EPISODES_V2', 'PRERELEASES', 'EVENTS'],
+        limit: 100,
+        offset: 0,
+        flatten: true,
+        expandedFolders: [],
+        folderUri: null,
+        includeFoldersWhenFlattening: false
+      });
+    const [albums, artists] = await Promise.all([query('Albums'), query('Artists')]);
+    return { albums: parseSavedLibrary(albums).albums, artists: parseSavedLibrary(artists).artists };
+  }
+
+  async setArtistFollowed(artistId: string, follow: boolean): Promise<void> {
+    if (!isSpotifyId(artistId)) throw new Error('Geçersiz Spotify sanatçı kimliği.');
+    await this.setLibraryItem(`spotify:artist:${artistId}`, follow);
+  }
+
+  async setAlbumSaved(albumId: string, saved: boolean): Promise<void> {
+    if (!isSpotifyId(albumId)) throw new Error('Geçersiz Spotify albüm kimliği.');
+    await this.setLibraryItem(`spotify:album:${albumId}`, saved);
+  }
+
+  /** Başka cihazdan seçilen parçanın bilgisi (web girişi yoksa resmi API). */
+  async getTrack(trackId: string): Promise<Track | null> {
+    if (!isSpotifyId(trackId)) return null;
+    if (this.lastEmbedded && this.lastCluster?.player_state?.track?.uri?.endsWith(`:${trackId}`)) {
+      this.lastEmbedded.spotifyId = trackId;
+    }
+    if (!this.isWebAuth()) {
+      return mapSpotifyTrack(await this.apiGet<SpotifyTrackRaw>(`/tracks/${trackId}`));
+    }
+    const res = await this.pathfinderQuery('getTrack', PF_HASH.getTrack, {
+      uri: `spotify:track:${trackId}`
+    });
+    return parseTrackUnion(res);
   }
 
   async searchTracks(query: string, limit = 20): Promise<Track[]> {
@@ -2876,6 +3136,7 @@ interface PathfinderTrackData {
     }>;
   };
   albumOfTrack?: {
+    uri?: string;
     name?: string;
     coverArt?: {
       sources?: Array<{ url?: string; width?: number; maxWidth?: number }>;
@@ -2904,7 +3165,10 @@ function mapPathfinderTrack(rawUri: string | undefined, data: PathfinderTrackDat
     durationMs: data.duration?.totalMilliseconds ?? data.trackDuration?.totalMilliseconds ?? 0,
     artworkUrl: sources[0]?.url,
     isExplicit: data.contentRating?.label === 'EXPLICIT',
-    spotifyId: id
+    spotifyId: id,
+    ...(data.albumOfTrack?.uri?.startsWith('spotify:album:')
+      ? { spotifyAlbumId: data.albumOfTrack.uri.slice('spotify:album:'.length) }
+      : {})
   };
 }
 

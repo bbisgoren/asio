@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Check, FolderOpen, Link as LinkIcon, MagnifyingGlass, X } from '@phosphor-icons/react';
 import { getAsioBridge } from '../data/demoData';
 import { useAppStore } from '../store/useAppStore';
@@ -48,11 +48,20 @@ export function AltSourceModal() {
   const [loading, setLoading] = useState(false);
   const [resolvedLinkTrack, setResolvedLinkTrack] = useState<Track | null>(null);
   const [resolvingLink, setResolvingLink] = useState(false);
+  const searchRequestId = useRef(0);
 
-  const close = () => openAltSourceModal(null);
+  const close = () => {
+    searchRequestId.current += 1;
+    openAltSourceModal(null);
+  };
 
   useEffect(() => {
-    if (!track) return;
+    const requestId = ++searchRequestId.current;
+    setCandidates([]);
+    if (!track) {
+      setLoading(false);
+      return;
+    }
     const defaultQuery = `${track.artists[0]?.name ?? ''} ${track.title}`.trim();
     setQuery(defaultQuery);
     setResolvedLinkTrack(null);
@@ -60,9 +69,15 @@ export function AltSourceModal() {
     setLoading(true);
     getAsioBridge()
       .playback.findAlternatives(track)
-      .then(setCandidates)
-      .catch(() => setCandidates([]))
-      .finally(() => setLoading(false));
+      .then((results) => {
+        if (requestId === searchRequestId.current) setCandidates(results);
+      })
+      .catch(() => {
+        if (requestId === searchRequestId.current) setCandidates([]);
+      })
+      .finally(() => {
+        if (requestId === searchRequestId.current) setLoading(false);
+      });
   }, [track]);
 
   const directVideoId = track ? parseYouTubeVideoIdClient(query) : null;
@@ -107,19 +122,21 @@ export function AltSourceModal() {
   const handleSearch = async () => {
     const trimmed = query.trim();
     if (!trimmed) return;
+    const requestId = ++searchRequestId.current;
     if (directVideoId) {
       await overrideTrackYtSource(track, directVideoId);
       close();
       return;
     }
+    setCandidates([]);
     setLoading(true);
     try {
       const res = await getAsioBridge().search.unified(trimmed, 'YOUTUBE_MUSIC');
-      setCandidates(res);
+      if (requestId === searchRequestId.current) setCandidates(res);
     } catch {
-      setCandidates([]);
+      if (requestId === searchRequestId.current) setCandidates([]);
     } finally {
-      setLoading(false);
+      if (requestId === searchRequestId.current) setLoading(false);
     }
   };
 

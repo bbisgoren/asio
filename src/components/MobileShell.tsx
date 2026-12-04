@@ -17,6 +17,7 @@ import {
 } from '@phosphor-icons/react';
 import { findActiveLyricIndex } from '../data/demoContent';
 import { useSeekScrub } from '../hooks/useSeekScrub';
+import { useLiveTimeMs } from '../hooks/useLiveTime';
 import { useSyncedLyrics } from '../hooks/useSyncedLyrics';
 import { useAppStore } from '../store/useAppStore';
 import { formatArtists, formatDuration } from '../types/asio';
@@ -28,6 +29,12 @@ import { TitleBar } from './TitleBar';
 /** Pencere 720px altına indiğinde kullanılan mobil kabuk. */
 export function MobileShell({ children }: { children: ReactNode }) {
   const isNowPlayingOpen = useAppStore((s) => s.isFullscreenOpen);
+  const view = useAppStore((s) => s.view);
+  const mainRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    mainRef.current?.scrollTo({ top: 0 });
+  }, [view]);
 
   return (
     <div className="flex h-[100dvh] w-screen flex-col overflow-hidden bg-asio-bg text-asio-text">
@@ -36,7 +43,7 @@ export function MobileShell({ children }: { children: ReactNode }) {
         <NowPlaying />
       ) : (
         <>
-          <main className="min-h-0 flex-1 overflow-y-auto">{children}</main>
+          <main ref={mainRef} className="min-h-0 flex-1 overflow-y-auto">{children}</main>
           <MiniPlayer />
           <MobileTabBar />
         </>
@@ -147,7 +154,7 @@ function MiniPlayer() {
         <SkipForward size={22} weight="fill" />
       </button>
       <div className="absolute bottom-0 left-2.5 right-2.5 h-0.5 overflow-hidden rounded-full bg-white/15">
-        <div className="h-full bg-asio-text" style={{ width: `${progress}%` }} />
+        <div className="h-full w-full origin-left bg-asio-text" style={{ transform: `scaleX(${progress / 100})` }} />
       </div>
     </div>
   );
@@ -174,15 +181,27 @@ function NowPlaying() {
   const setFullscreenTab = useAppStore((s) => s.setFullscreenTab);
   const toggleFavorite = useAppStore((s) => s.toggleFavorite);
 
-  const { lines } = useSyncedLyrics(currentTrack);
-  const activeIdx = findActiveLyricIndex(lines, currentTimeMs);
+  const { lines, isSynced } = useSyncedLyrics(currentTrack);
+  const lyricTimeMs = useLiveTimeMs(isSynced);
+  const activeIdx = isSynced ? findActiveLyricIndex(lines, lyricTimeMs) : -1;
   const activeRef = useRef<HTMLButtonElement | null>(null);
+  const manualScrollUntilRef = useRef(0);
   const showLyrics = fullscreenTab === 'lyrics';
   const scrub = useSeekScrub(currentTimeMs, currentTrack?.canonicalId, seekTo);
 
+  const pauseAutoScroll = () => {
+    manualScrollUntilRef.current = Date.now() + 5000;
+  };
+
   useEffect(() => {
-    if (showLyrics) activeRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  }, [activeIdx, showLyrics]);
+    manualScrollUntilRef.current = 0;
+  }, [currentTrack?.canonicalId]);
+
+  useEffect(() => {
+    if (!isSynced || !showLyrics || !activeRef.current) return;
+    if (Date.now() < manualScrollUntilRef.current) return;
+    activeRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [activeIdx, showLyrics, isSynced]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -218,10 +237,17 @@ function NowPlaying() {
         </div>
 
         {showLyrics ? (
-          <div className="mt-6 min-h-0 flex-1 space-y-4 overflow-y-auto pb-6">
+          <div
+            onWheel={pauseAutoScroll}
+            onTouchMove={pauseAutoScroll}
+            onPointerDown={(e) => {
+              if (e.target === e.currentTarget) pauseAutoScroll();
+            }}
+            className="mt-6 min-h-0 flex-1 space-y-4 overflow-y-auto pb-6"
+          >
             {lines.length === 0 ? (
               <div className="pt-8 text-lg font-semibold text-white/60">Bu şarkının sözleri bulunamadı.</div>
-            ) : (
+            ) : isSynced ? (
               lines.map((line, i) => (
                 <button
                   key={`${line.timeMs}-${i}`}
@@ -234,6 +260,12 @@ function NowPlaying() {
                 >
                   {line.text}
                 </button>
+              ))
+            ) : (
+              lines.map((line, i) => (
+                <p key={i} className="text-[18px] font-medium leading-[1.55] text-white/80">
+                  {line.text}
+                </p>
               ))
             )}
           </div>
@@ -343,9 +375,13 @@ function NowPlaying() {
               Sözler
               <ArrowsOutSimple size={16} className="text-white/70" />
             </div>
-            <div className="mt-2.5 truncate text-[17px] font-bold text-white">{lines[previewIdx]?.text}</div>
+            <div className={`mt-2.5 truncate text-[17px] font-bold ${isSynced ? 'text-white' : 'text-white/80'}`}>
+              {lines[previewIdx]?.text}
+            </div>
             {lines[previewIdx + 1] && (
-              <div className="mt-1 truncate text-[17px] font-bold text-white/45">{lines[previewIdx + 1].text}</div>
+              <div className={`mt-1 truncate text-[17px] font-bold ${isSynced ? 'text-white/45' : 'text-white/80'}`}>
+                {lines[previewIdx + 1].text}
+              </div>
             )}
           </button>
         )}

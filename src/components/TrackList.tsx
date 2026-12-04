@@ -3,8 +3,13 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useMenuKeyboard } from '../hooks/useMenuKeyboard';
 import {
+  ArrowDown,
+  ArrowUp,
   ArrowsClockwise,
   CaretRight,
+  Disc,
+  LinkSimple,
+  MicrophoneStage,
   Clock,
   DotsThree,
   FolderOpen,
@@ -28,6 +33,8 @@ interface TrackListProps {
   playlistIdForRemoval?: string;
   isLocalLibrary?: boolean;
   stickyTopClass?: string;
+  /** Verilirse satırlar sürüklenerek ve menüden sıralanır. */
+  onReorder?: (canonicalIds: string[]) => void;
 }
 
 interface ActiveMenu {
@@ -46,8 +53,16 @@ export function TrackList({
   tracks,
   playlistIdForRemoval,
   isLocalLibrary = false,
-  stickyTopClass = 'top-0'
+  stickyTopClass = 'top-0',
+  onReorder
 }: TrackListProps) {
+  const dragFrom = useRef<number | null>(null);
+  const move = (from: number, to: number) => {
+    if (!onReorder || from === to || to < 0 || to >= tracks.length) return;
+    const ids = tracks.map((tr) => tr.canonicalId);
+    ids.splice(to, 0, ...ids.splice(from, 1));
+    onReorder(ids);
+  };
   const currentTrack = useAppStore((s) => s.currentTrack);
   const isPlaying = useAppStore((s) => s.isPlaying);
   const isElectron = useAppStore((s) => s.isElectron);
@@ -68,6 +83,9 @@ export function TrackList({
   const showTrackInFolder = useAppStore((s) => s.showTrackInFolder);
   const openAltSourceModal = useAppStore((s) => s.openAltSourceModal);
   const openTrackInfo = useAppStore((s) => s.openTrackInfo);
+  const openArtist = useAppStore((s) => s.openArtist);
+  const openAlbum = useAppStore((s) => s.openAlbum);
+  const showToast = useAppStore((s) => s.showToast);
 
   const [menu, setMenu] = useState<ActiveMenu | null>(null);
   const [playlistSubOpen, setPlaylistSubOpen] = useState(false);
@@ -170,6 +188,23 @@ export function TrackList({
           return (
             <div
               key={`${track.canonicalId}-${idx}`}
+              draggable={Boolean(onReorder)}
+              onDragStart={(e) => {
+                dragFrom.current = idx;
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData('text/plain', track.canonicalId);
+              }}
+              onDragOver={(e) => {
+                if (onReorder && dragFrom.current !== null) e.preventDefault();
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                if (dragFrom.current !== null) move(dragFrom.current, idx);
+                dragFrom.current = null;
+              }}
+              onDragEnd={() => {
+                dragFrom.current = null;
+              }}
               onDoubleClick={() => void playQueue(tracks, idx)}
               onContextMenu={(e) => {
                 e.preventDefault();
@@ -418,6 +453,48 @@ export function TrackList({
             </div>
           )}
 
+          <div className="my-1 h-px bg-white/[0.06]" />
+
+          {menu.track.artists
+            .filter((artist) => artist.id !== 'sp:unknown')
+            .slice(0, 3)
+            .map((artist, _i, list) => (
+              <MenuItem
+                key={artist.id}
+                icon={<MicrophoneStage size={15} />}
+                label={list.length > 1 ? `Sanatçıya git: ${artist.name}` : 'Sanatçıya git'}
+                onClick={() => {
+                  closeMenu();
+                  void openArtist(artist);
+                }}
+              />
+            ))}
+          {(menu.track.spotifyAlbumId || menu.track.albumTitle) && (
+            <MenuItem
+              icon={<Disc size={15} />}
+              label="Albüme git"
+              onClick={() => {
+                const track = menu.track;
+                closeMenu();
+                void openAlbum(track);
+              }}
+            />
+          )}
+          {shareUrl(menu.track) && (
+            <MenuItem
+              icon={<LinkSimple size={15} />}
+              label="Bağlantıyı kopyala"
+              onClick={() => {
+                const url = shareUrl(menu.track)!;
+                closeMenu();
+                void navigator.clipboard
+                  .writeText(url)
+                  .then(() => showToast('Bağlantı kopyalandı'))
+                  .catch(() => showToast('Bağlantı kopyalanamadı'));
+              }}
+            />
+          )}
+
           {!demoMode && !menu.track.localPath && (
             <MenuItem
               icon={<ArrowsClockwise size={15} />}
@@ -452,6 +529,19 @@ export function TrackList({
           {(playlistIdForRemoval || isLocalLibrary) && (
             <>
               <div className="my-1 h-px bg-white/[0.06]" />
+              {onReorder &&
+                ([['Yukarı taşı', -1], ['Aşağı taşı', 1]] as const).map(([label, step]) => (
+                  <MenuItem
+                    key={label}
+                    icon={step < 0 ? <ArrowUp size={15} /> : <ArrowDown size={15} />}
+                    label={label}
+                    onClick={() => {
+                      const from = tracks.findIndex((tr) => tr.canonicalId === menu.track.canonicalId);
+                      move(from, from + step);
+                      closeMenu();
+                    }}
+                  />
+                ))}
               {playlistIdForRemoval && (
                 <MenuItem
                   icon={<Trash size={15} />}
@@ -481,6 +571,13 @@ export function TrackList({
       )}
     </div>
   );
+}
+
+/** Spotify'daki "Şarkı bağlantısını kopyala"; Spotify kimliği yoksa YouTube Music bağlantısı. */
+function shareUrl(track: Track): string | null {
+  if (track.spotifyId) return `https://open.spotify.com/track/${track.spotifyId}`;
+  if (track.ytVideoId) return `https://music.youtube.com/watch?v=${track.ytVideoId}`;
+  return null;
 }
 
 function MenuItem({

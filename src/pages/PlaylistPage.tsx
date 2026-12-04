@@ -4,6 +4,7 @@ import {
   Check,
   Heart,
   MusicNote,
+  PaintBrush,
   PencilSimple,
   Play,
   Shuffle,
@@ -12,6 +13,7 @@ import {
 } from '@phosphor-icons/react';
 import { AppleMusicGlyph, SpotifyGlyph, YouTubeMusicGlyph } from '../components/PlatformIcons';
 import { TrackList } from '../components/TrackList';
+import { playlistArtwork } from '../lib/playlist';
 import { useAppStore } from '../store/useAppStore';
 
 interface PlaylistPageProps {
@@ -29,6 +31,8 @@ export function PlaylistPage({ mode, playlistId }: PlaylistPageProps) {
   const deletePlaylist = useAppStore((s) => s.deletePlaylist);
   const pushPlaylistToConnected = useAppStore((s) => s.pushPlaylistToConnected);
 
+  const openPlaylistDialog = useAppStore((s) => s.openPlaylistDialog);
+  const reorderPlaylist = useAppStore((s) => s.reorderPlaylist);
   const [pushing, setPushing] = useState(false);
 
   const playlist = mode === 'playlist' ? library.playlists.find((p) => p.id === playlistId) : undefined;
@@ -38,7 +42,8 @@ export function PlaylistPage({ mode, playlistId }: PlaylistPageProps) {
   const title = mode === 'liked' ? 'Beğenilenler' : playlist?.title ?? 'Çalma listesi';
   const description = mode === 'liked' ? 'Beğendiğin tüm şarkılar tek yerde.' : playlist?.description;
   const tracks = mode === 'liked' ? library.favorites : playlist?.tracks ?? [];
-  const artwork = playlist?.artworkUrl ?? tracks[0]?.artworkUrl;
+  const artwork = playlist ? playlistArtwork(playlist) : tracks[0]?.artworkUrl;
+  const canReorder = mode === 'playlist' && playlist?.source === 'LOCAL';
   const minutes = Math.round(tracks.reduce((sum, t) => sum + t.durationMs, 0) / 60000);
 
   const [isRenaming, setIsRenaming] = useState(false);
@@ -76,7 +81,10 @@ export function PlaylistPage({ mode, playlistId }: PlaylistPageProps) {
           ) : artwork ? (
             <img src={artwork} alt="" className="h-full w-full object-cover" />
           ) : (
-            <div className="flex h-full w-full items-center justify-center bg-asio-elevated text-asio-faint">
+            <div
+              style={playlist?.color ? { backgroundColor: playlist.color, color: '#fff' } : undefined}
+              className="flex h-full w-full items-center justify-center bg-asio-elevated text-asio-faint"
+            >
               <MusicNote size={48} />
             </div>
           )}
@@ -158,6 +166,17 @@ export function PlaylistPage({ mode, playlistId }: PlaylistPageProps) {
               <span className="hidden sm:inline">Karıştır</span>
             </button>
 
+            {playlist && (
+              <button
+                type="button"
+                onClick={() => openPlaylistDialog({ mode: 'edit', playlistId: playlist.id })}
+                className="flex h-10 items-center gap-2 rounded-full bg-white/[0.07] px-4 text-[13px] font-medium text-asio-text transition-colors hover:bg-white/[0.13]"
+              >
+                <PaintBrush size={15} />
+                Kişiselleştir
+              </button>
+            )}
+
             {isEditableLocal && playlist && (
               <>
                 {anyRemoteConnected && tracks.length > 0 && (
@@ -227,7 +246,15 @@ export function PlaylistPage({ mode, playlistId }: PlaylistPageProps) {
             Bu listede henüz şarkı yok. Yukarıdaki aramadan şarkı ekleyebilirsin.
           </div>
         ) : (
-          <TrackList tracks={tracks} playlistIdForRemoval={mode === 'playlist' ? playlist?.id : undefined} />
+          <TrackList
+            tracks={tracks}
+            playlistIdForRemoval={mode === 'playlist' ? playlist?.id : undefined}
+            onReorder={
+              canReorder && playlist
+                ? (ids) => void reorderPlaylist(playlist.id, ids)
+                : undefined
+            }
+          />
         )}
       </div>
     </div>

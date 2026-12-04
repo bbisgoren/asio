@@ -8,6 +8,14 @@ const SHORTCUTS: Array<{ keys: string[]; label: string }> = [
   { keys: ['Ctrl', '→'], label: 'Sonraki Şarkı' },
   { keys: ['Ctrl', '←'], label: 'Önceki Şarkı' },
   { keys: ['M'], label: 'Sesi Kapat / Aç' },
+  { keys: ['←', '→'], label: '5 saniye geri / ileri sar' },
+  { keys: ['Ctrl', '↑ ↓'], label: 'Sesi artır / azalt' },
+  { keys: ['S'], label: 'Karıştır' },
+  { keys: ['R'], label: 'Tekrar' },
+  { keys: ['F'], label: 'Tam ekran' },
+  { keys: ['L'], label: 'Şarkı sözleri' },
+  { keys: ['Q'], label: 'Sıra paneli' },
+  { keys: ['Alt', '← →'], label: 'Sayfada geri / ileri' },
   { keys: ['?'], label: 'Klavye Kısayolları' },
   { keys: ['Esc'], label: 'Tam Ekran / Pencereyi Kapat' }
 ];

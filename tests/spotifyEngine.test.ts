@@ -367,3 +367,23 @@ test('Engine memory script measures private bytes of the owned process tree only
   assert.match(script, /\$_\.ProcessId -eq 4321/);
   assert.match(script, /ParentProcessId/);
 });
+
+test('A launch that reports its own memory is measured without a process tree', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'asio-sp-internal-'));
+  const browser = fakeBrowser([]);
+  const engine = new SpotifyWebEngine({
+    profileDir: dir,
+    resolveBrowser: () => 'fake-edge',
+    launchBrowser: (...args) => ({ ...browser.launchBrowser(...args), memory: () => ({ mb: 123.4, processCount: 1 }) })
+  });
+  try {
+    const result = await engine.ensureStarted(WEB);
+    assert.equal(result.ok, true);
+    assert.deepEqual(await engine.getMemoryUsageMb(), { mb: 123.4, processCount: 1 });
+    engine.stop();
+    assert.deepEqual(await engine.getMemoryUsageMb(), { mb: 0, processCount: 0 });
+  } finally {
+    engine.stop();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

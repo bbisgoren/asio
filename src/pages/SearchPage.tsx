@@ -1,11 +1,15 @@
 import { useEffect, useState } from 'react';
 import { ArrowsClockwise, MusicNote, Play } from '@phosphor-icons/react';
+import { AlbumCard, ArtistCard, PlaylistCard, Shelf } from '../components/CatalogShelf';
 import { SpotifyGlyph, YouTubeMusicGlyph } from '../components/PlatformIcons';
 import { TrackList } from '../components/TrackList';
 import { getAsioBridge } from '../data/demoData';
 import { thumbUrl } from '../lib/artwork';
 import { useAppStore } from '../store/useAppStore';
-import { formatArtists, type SearchFilter, type Track } from '../types/asio';
+import { formatArtists, type CatalogSearchResult, type SearchFilter, type Track } from '../types/asio';
+
+const EMPTY_CATALOG: CatalogSearchResult = { albums: [], artists: [], playlists: [] };
+const SHELF_LIMIT = 6;
 
 const QUICK_SUGGESTIONS = [
   'Türkçe Alternatif',
@@ -28,6 +32,9 @@ export function SearchPage() {
   const playQueue = useAppStore((s) => s.playQueue);
   const setView = useAppStore((s) => s.setView);
   const logDev = useAppStore((s) => s.logDev);
+  const importPlaylistUrl = useAppStore((s) => s.importPlaylistUrl);
+  const showToast = useAppStore((s) => s.showToast);
+  const [catalog, setCatalog] = useState<CatalogSearchResult>(EMPTY_CATALOG);
   const [filter, setFilter] = useState<SearchFilter>('ALL');
   const [results, setResults] = useState<Track[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -41,6 +48,7 @@ export function SearchPage() {
     const trimmed = query.trim();
     if (!trimmed) {
       setResults([]);
+      setCatalog(EMPTY_CATALOG);
       setError(null);
       setIsLoading(false);
       return;
@@ -50,9 +58,25 @@ export function SearchPage() {
     const runSearch = async () => {
       setIsLoading(true);
       setError(null);
+      // Sanatçı/albüm/liste sonuçları Spotify kataloğundan gelir; hatası şarkı aramasını bozmaz
+      const wantsCatalog = filter !== 'YOUTUBE_MUSIC' && (spotifyConnected || demoMode);
+      const catalogPromise = wantsCatalog
+        ? getAsioBridge()
+            .catalog.search(trimmed)
+            .catch((err: unknown) => {
+              logDev(`Katalog araması: ${err instanceof Error ? err.message : String(err)}`, 'warn');
+              return EMPTY_CATALOG;
+            })
+        : Promise.resolve(EMPTY_CATALOG);
       try {
-        const tracks = await getAsioBridge().search.unified(trimmed, filter);
-        if (!cancelled) setResults(tracks);
+        const [tracks, found] = await Promise.all([
+          getAsioBridge().search.unified(trimmed, filter),
+          catalogPromise
+        ]);
+        if (!cancelled) {
+          setResults(tracks);
+          setCatalog(found);
+        }
       } catch (err) {
         if (!cancelled) {
           logDev(`Arama hatası: ${err instanceof Error ? err.message : String(err)}`, 'error');
@@ -82,6 +106,23 @@ export function SearchPage() {
     (section) => filter === 'ALL' || section.source === filter
   );
   const hasConnectedDiscoverSource = demoMode || spotifyConnected || ytConnected;
+  const hasCatalogHits =
+    catalog.artists.length > 0 || catalog.albums.length > 0 || catalog.playlists.length > 0;
+
+  /** Başkasının listesi kitaplığa eklenip açılır (Spotify'daki "kitaplığına ekle" gibi). */
+  const openCatalogPlaylist = (playlist: { id: string; title: string }) => {
+    const existing = useAppStore
+      .getState()
+      .library.playlists.find((p) => p.id === playlist.id || p.remoteId === playlist.id);
+    if (existing) {
+      setView({ type: 'playlist', playlistId: existing.id });
+      return;
+    }
+    void importPlaylistUrl(`https://open.spotify.com/playlist/${playlist.id}`).catch((err: unknown) => {
+      logDev(`Liste açılamadı: ${err instanceof Error ? err.message : String(err)}`, 'warn');
+      showToast(`"${playlist.title}" açılamadı.`);
+    });
+  };
   const needsSpotifyConnection = filter === 'SPOTIFY' && !spotifyConnected && !demoMode;
 
   const connectPrompt = (message: string) => (
@@ -92,7 +133,7 @@ export function SearchPage() {
         onClick={() => setView({ type: 'accounts' })}
         className="font-medium text-asio-text underline underline-offset-2 hover:text-white"
       >
-        Bağlantılara git
+        Ayarlara git
       </button>
     </div>
   );
@@ -100,7 +141,7 @@ export function SearchPage() {
   return (
     <div className="min-h-full w-full pb-10">
       {/* Mobil düzende üst çubukta arama yok: sayfa içi arama kutusu */}
-      <div className="px-4 pt-4 sm:hidden">
+      <div className="px-4 pt-4 min-[720px]:hidden">
         <input
           type="search"
           value={query}
@@ -181,12 +222,46 @@ export function SearchPage() {
           </div>
         ) : error ? (
           <div className="rounded-lg bg-white/[0.06] px-4 py-3 text-sm text-amber-300">{error}</div>
-        ) : results.length > 0 ? (
+        ) : results.length > 0 || hasCatalogHits ? (
           <>
-            <h1 className="mb-3 text-[20px] font-bold tracking-[-0.02em] text-white">
-              Şarkılar
-            </h1>
-            <TrackList tracks={results} stickyTopClass="top-[60px]" />
+            {results.length > 0 && (
+              <>
+                <h1 className="mb-3 text-[20px] font-bold tracking-[-0.02em] text-white">
+                  Şarkılar
+                </h1>
+                <TrackList tracks={results} stickyTopClass="top-[60px]" />
+              </>
+            )}
+            {catalog.artists.length > 0 && (
+              <Shelf title="Sanatçılar">
+                {catalog.artists.slice(0, SHELF_LIMIT).map((artist) => (
+                  <ArtistCard
+                    key={artist.id}
+                    artist={artist}
+                    onOpen={(a) => setView({ type: 'artist', artistId: a.id })}
+                  />
+                ))}
+              </Shelf>
+            )}
+            {catalog.albums.length > 0 && (
+              <Shelf title="Albümler">
+                {catalog.albums.slice(0, SHELF_LIMIT).map((album) => (
+                  <AlbumCard
+                    key={album.id}
+                    album={album}
+                    showArtist
+                    onOpen={(a) => setView({ type: 'album', albumId: a.id })}
+                  />
+                ))}
+              </Shelf>
+            )}
+            {catalog.playlists.length > 0 && (
+              <Shelf title="Çalma listeleri">
+                {catalog.playlists.slice(0, SHELF_LIMIT).map((playlist) => (
+                  <PlaylistCard key={playlist.id} playlist={playlist} onOpen={openCatalogPlaylist} />
+                ))}
+              </Shelf>
+            )}
           </>
         ) : query.trim() ? (
           <div className="py-16 text-sm text-[#a7a7a7]">

@@ -8,6 +8,8 @@ import {
   SpotifyBadge,
   YouTubeMusicBadge
 } from '../components/PlatformIcons';
+import { PageLoading } from '../components/PageBoundary';
+import { playlistArtwork, sortPlaylists } from '../lib/playlist';
 import { useAppStore } from '../store/useAppStore';
 import { formatArtists, formatDuration, type Track } from '../types/asio';
 
@@ -42,7 +44,8 @@ export function HomePage() {
   const [urlError, setUrlError] = useState<string | null>(null);
 
   const firstName = spotifyAuth.displayName?.split(/[\s(]/)[0]?.trim();
-  const hero = library.playlists.find((p) => p.tracks.length > 0);
+  const heroList = sortPlaylists(library.playlists).find((p) => p.tracks.length > 0);
+  const hero = heroList && { ...heroList, artworkUrl: playlistArtwork(heroList) };
   const fallbackPool = [...library.favorites, ...library.localTracks];
   const forYou = (library.recentTracks.length > 0 ? library.recentTracks : fallbackPool).slice(0, 7);
   const recent = library.recentTracks.slice(0, 6);
@@ -76,6 +79,8 @@ export function HomePage() {
       setImportingUrl(false);
     }
   };
+
+  if (!isBootstrapped) return <PageLoading />;
 
   return (
     <div className="min-h-full w-full px-4 pb-10 pt-6 sm:px-10 sm:pt-9">

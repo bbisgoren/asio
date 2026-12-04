@@ -277,3 +277,36 @@ export class MetadataMatchingEngine {
     return best;
   }
 }
+
+/**
+ * Arama sonuçlarından gerçekten aynı şarkı olanı seçer; yoksa null döner.
+ * Ad ve sanatçı ayrı ayrı tutmalıdır: yalnız süre ve sanatçı benzerliği başka şarkıyı seçtirmemeli.
+ */
+export function pickSameSong(source: Track, candidates: Track[]): Track | null {
+  const words = (value: string) => ` ${value} `;
+  const sourceTitle = normalizeTitle(source.title);
+  const sourceArtists = source.artists.map((a) => normalizeArtist(a.name)).filter(Boolean);
+  const similar = (a: string, b: string) => jaroWinkler(a, b) >= 0.88;
+  let best: { track: Track; score: number } | null = null;
+  for (const candidate of candidates) {
+    const title = normalizeTitle(candidate.title);
+    const artists = candidate.artists.map((a) => normalizeArtist(a.name)).filter(Boolean);
+    const sameIsrc = Boolean(source.isrc && candidate.isrc?.toUpperCase() === source.isrc.toUpperCase());
+    // "Sanatçı - Şarkı" biçimindeki video/dosya adları için tam sözcük içerme de kabul edilir
+    const titleOk =
+      Boolean(title) && (similar(sourceTitle, title) || words(sourceTitle).includes(words(title)));
+    const artistOk =
+      sourceArtists.length === 0 ||
+      artists.some(
+        (c) =>
+          words(sourceTitle).includes(words(c)) ||
+          sourceArtists.some(
+            (s) => similar(s, c) || words(s).includes(words(c)) || words(c).includes(words(s))
+          )
+      );
+    if (!sameIsrc && !(titleOk && artistOk)) continue;
+    const score = sameIsrc ? 2 : scoreCandidate(source, candidate);
+    if (!best || score > best.score) best = { track: candidate, score };
+  }
+  return best?.track ?? null;
+}

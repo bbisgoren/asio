@@ -1,10 +1,20 @@
 import type { AsioBridge } from '../../electron/preload';
 export type {
+  PlaylistPatch,
+  PlaylistTarget,
+  AccentColor,
+  ThemeMode,
+  AlbumPageData,
   AppBootstrapPayload,
   AppSettings,
   AppleMusicAuthState,
+  ArtistPageData,
   ArtistSummary,
   AsioRemoteDevice,
+  CatalogAlbumSummary,
+  CatalogArtistSummary,
+  CatalogPlaylistSummary,
+  CatalogSearchResult,
   AudioQuality,
   DemoLatency,
   DeviceControlLocalInfo,
@@ -55,7 +65,7 @@ declare global {
   }
 }
 
-export type AccountsTabId = 'accounts' | 'shift' | 'playback' | 'library' | 'advanced';
+export type AccountsTabId = 'accounts' | 'appearance' | 'app' | 'shift' | 'playback' | 'library' | 'advanced';
 
 export type AppView =
   | { type: 'home' }
@@ -64,7 +74,9 @@ export type AppView =
   | { type: 'local' }
   | { type: 'accounts'; tab?: AccountsTabId }
   | { type: 'library' }
-  | { type: 'playlist'; playlistId: string };
+  | { type: 'playlist'; playlistId: string }
+  | { type: 'artist'; artistId: string }
+  | { type: 'album'; albumId: string };
 
 export type RepeatMode = 'off' | 'all' | 'one';
 

@@ -57,18 +57,23 @@ export function createArtworkDataUri(
  */
 export function parseLrc(lrc: string): SyncedLyricLine[] {
   const lines: SyncedLyricLine[] = [];
-  const regex = /\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]\s*(.*)/;
+  const stamp = /^\s*\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]/;
+  // LRC standardı: pozitif offset sözleri daha erken gösterir
+  const offsetMs = Number(/^\s*\[offset:\s*([+-]?\d+)\s*\]/im.exec(lrc)?.[1] ?? 0);
 
   for (const rawLine of lrc.split(/\r?\n/)) {
-    const match = regex.exec(rawLine.trim());
-    if (!match) continue;
-    const min = Number(match[1]);
-    const sec = Number(match[2]);
-    const fracRaw = match[3] ?? '0';
-    const ms = Number(fracRaw.padEnd(3, '0').slice(0, 3));
-    const text = match[4].trim();
+    // Aynı satır birden çok zaman damgası taşıyabilir (tekrarlanan nakarat)
+    let rest = rawLine.trim();
+    const times: number[] = [];
+    let match: RegExpExecArray | null;
+    while ((match = stamp.exec(rest))) {
+      const ms = Number((match[3] ?? '0').padEnd(3, '0'));
+      times.push(Number(match[1]) * 60_000 + Number(match[2]) * 1000 + ms);
+      rest = rest.slice(match[0].length);
+    }
+    const text = rest.trim();
     if (!text) continue;
-    lines.push({ timeMs: min * 60_000 + sec * 1000 + ms, text });
+    for (const time of times) lines.push({ timeMs: Math.max(0, time - offsetMs), text });
   }
 
   return lines.sort((a, b) => a.timeMs - b.timeMs);
